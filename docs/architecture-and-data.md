@@ -1,0 +1,185 @@
+# Architecture and data design
+
+**Design proposal, 1 October 2026. No infrastructure or schema has been deployed.**
+
+## 1. Small architecture, strong boundaries
+
+| Layer | Choice | Responsibility |
+| --- | --- | --- |
+| Mobile | Expo, React Native, TypeScript, Expo Router | One iOS/Android application with role-aware screens |
+| Data access | `supabase-js`, typed domain functions, one query/cache layer | Authorized reads, controlled mutations, predictable refresh |
+| Identity | Supabase Auth with WhatsApp OTP delivery | Identity verification, sessions and recovery; OTP delivery policy enforced server-side |
+| Database | Supabase Postgres | Durable records, constraints, RLS, transactional workflows and entitlement enforcement |
+| Files | Supabase private Storage | Agreements, receipt evidence, inspection photos and strictly necessary verification documents |
+| Server work | A small set of Supabase Edge Functions and Postgres functions | Auth delivery hook, trusted workflow commands, invitation/notification dispatch |
+| Notifications | In-app inbox; Expo push when configured | Best-effort delivery outside the database transaction |
+
+Expo has first-class TypeScript support, and Expo Router supplies file-based navigation. Supabase publishes an Expo/React Native integration guide. This makes a single TypeScript mobile codebase a practical simplicity choice; it does not require shipping Expo's web target. [Expo TypeScript](https://docs.expo.dev/guides/typescript/), [Expo Router](https://docs.expo.dev/router/introduction/), [Supabase Expo guide](https://supabase.com/docs/guides/getting-started/quickstarts/expo-react-native)
+
+Keep domain rules in Postgres transactions, not distributed across screens. Use normal RLS-scoped reads and narrowly permitted user edits directly from the app. Route state transitions, entitlements, role changes, ledger posting, and inventory allocation through authenticated commands. Do not add an ORM, external job platform, search cluster, or microservices without a demonstrated need.
+
+### Trusted command path
+
+1. App sends a named operation, validated payload, expected record version, and idempotency key
+2. Edge Function validates the real user JWT, account status and input; identity never comes from an `actor_user_id` supplied by the client
+3. The function calls one service-only transactional RPC, passing the authenticated actor identity
+4. That transaction rechecks live membership/ownership, assignment, plan entitlement, permitted transition, expected version, and relevant locks/constraints
+5. It commits business changes, audit entry, idempotency result, and notification-outbox event together
+6. A worker delivers notifications separately. Delivery failure does not undo a lease or post duplicate money records
+
+Privileged RPCs can use `SECURITY INVOKER` with execution granted only to the trusted server role. Revoke default `PUBLIC`, `anon`, and `authenticated` execution; never let the mobile client call privileged RPCs directly. Because the server role bypasses RLS, explicit per-operation authorization inside the transaction is mandatory. Ordinary user reads should keep using the user-scoped client. Current Supabase guidance distinguishes these clients and user-versus-service authentication. [Edge Function authentication](https://supabase.com/docs/guides/functions/auth), [Database functions](https://supabase.com/docs/guides/database/functions)
+
+## 2. WhatsApp confirmation and daily quota
+
+**Confirmed requirement:** WhatsApp OTP, at most 3 per user per day. **Provisional interpretation:** phone sign-in/verification, with a request/send cap; confirm whether the intended event was listing confirmation or successful verifications instead.
+
+Supabase remains the OTP and session authority. Its current phone-auth documentation names Twilio/Twilio Verify for native WhatsApp support. However, Twilio's current Verify documentation says WhatsApp requests to India fall back to SMS. Therefore native Twilio Verify is not a suitable default for a WhatsApp-only Indian launch. [Phone login](https://supabase.com/docs/guides/auth/phone-login), [Twilio Verify templates](https://www.twilio.com/docs/verify/verification-templates#whatsapp-authentication-templates)
+
+Recommended path: a Supabase **Send SMS HTTP Auth Hook** replaces normal delivery and sends the generated OTP through Twilio Programmable Messaging with an approved WhatsApp authentication template, or another explicitly approved WhatsApp provider such as Meta Cloud API. Do not confuse Programmable Messaging with Twilio Verify. The hook is the quota boundary: a frontend-only counter, or an Edge wrapper around a publicly callable Auth endpoint, would be bypassable. [Send SMS Auth Hook](https://supabase.com/docs/guides/auth/auth-hooks/send-sms-hook), [Twilio authentication templates](https://www.twilio.com/docs/content/whatsappauthentication)
+
+For the custom-hook design, use Supabase's standard phone-OTP API channel and verify with `type: 'sms'`; the hook supplies the WhatsApp transport. Do not assume `channel: 'whatsapp'` works with an arbitrary custom provider. The UI truthfully says WhatsApp, and must never silently switch to SMS.
+
+Proposed implementation contract:
+
+- Verify raw-body Standard Webhooks signature and timestamp before acting; never log the raw hook body because it contains the OTP. Obtain account/phone from the trusted Auth event, not client metadata
+- Validate the actual deployed hook payload. Use the actual target `sms.phone` when supplied; do not blindly use `user.phone` for phone changes or MFA. Leave phone-change/MFA routes disabled until their payload and quota behavior are tested
+- Normalize phone numbers to E.164. Use a protected canonical account/person key and a keyed digest of the phone to correlate pre-sign-in and account-recreation attempts. Store the phone only where operationally necessary; do not log it
+- Serialize one atomic check-and-reserve operation for the trusted account's daily counter and normalized target phone's daily counter. Both must remain at or below 3; canonical person mapping can join already-established accounts, and independent device/IP velocity limits add protection
+- Persist reservations in the HTTP hook's separate database transaction. Do not require an `auth.users` foreign key or lock a just-created Auth row: a signup transaction may still be uncommitted and may roll back after delivery failure. Keep quota keys durable enough to cover account recreation, under an approved retention policy
+- The day boundary is server-calculated in **Asia/Kolkata**, provisionally. Return a safe reset time to the app; neither the device clock nor timezone changes can reset the quota
+- Reserve a slot before provider delivery. A new resend consumes another slot. A retry of the identical verified delivery event reuses its existing reservation and outcome
+- Do not deduplicate using `webhook-id` alone: the current Auth source regenerates that ID during retries. Prefer stable signed payload `metadata.uuid` with a keyed payload digest; validate that contract against the deployed version. If absent, a keyed digest of the exact signed body can identify the retry without storing the body. Retain received webhook IDs only for replay auditing
+- Conservatively count a failed or ambiguous dispatch against the cap. Do not auto-refund a slot after a timeout, because the provider may have accepted the message. The final failure policy is a product decision
+- Keep a delivery state machine: reserved → dispatching → accepted / failed / unknown. Store a provider correlation ID and safe error code, not OTP content
+- Do not blindly resend an unknown provider outcome. Reconcile it or show a retry-later response; never issue a second provider send while pretending it is the first. The HTTP hook has a short execution budget, documented at about five seconds, so set strict provider timeouts and test failure recovery
+- Enforce the same policy on signup, login, resend, phone change, reauthentication and recovery routes that can send an OTP. Disable production test OTPs/autoconfirm and any unsupported alternate route that could bypass the hook. Phone MFA remains off unless separately designed; do not leave Twilio Verify configured as a placeholder provider under a custom-hook MFA design
+- Add resend cooldown and verification-attempt limits as well as the daily cap. Return generic errors for unknown accounts to reduce phone enumeration
+- Never store, log, or implement custom validation of the generated OTP. Follow the configured Supabase expiry and verification behavior
+
+One verified phone/account is only an operational proxy for one person. Multiple phones can belong to one human, and phones can be recycled. Avoid claiming perfect person-level enforcement without a stronger identity policy. Phone changes, shared phones and account recovery require a documented safe process. Creating multiple accounts must not be an intended way around listing entitlements or daily confirmation limits.
+
+Provider onboarding, sender approval, authentication templates, credentials, message charges, delivery consent, and persistent access require separate setup/approval. No provider has been provisioned by this plan.
+
+The retry and payload details above were checked against current Supabase Auth source, not assumed from the simplified public example. They require deployed-version integration tests. [HTTP retry implementation](https://github.com/supabase/auth/blob/ce9a8eee0cc042be8c7a42981a7ddae631e41d91/internal/hooks/hookshttp/hookshttp.go#L125-L155), [Hook metadata](https://github.com/supabase/auth/blob/ce9a8eee0cc042be8c7a42981a7ddae631e41d91/internal/hooks/v0hooks/v0hooks.go#L38-L54), [Auth hook limits](https://supabase.com/docs/guides/auth/auth-hooks)
+
+## 3. Conceptual data model
+
+Use UUID primary keys, foreign keys, `created_at`/`updated_at` timestamps, and record versions on editable workflow roots. Business timestamps use `timestamptz`; lease and billing boundaries use explicit local `date` values. Monetary amounts are nonnegative integer minor units with an explicit currency; corrections use typed reversal entries, not floating-point subtraction.
+
+| Area | Records and important fields |
+| --- | --- |
+| Identity | `profiles` (Auth user FK, display/contact preferences, account status); `person_accounts` (canonical internal identity, linked Auth user, verified-contact reference) |
+| Operations access | `organizations`; `staff_memberships` (user, org, role, status); `property_assignments` (staff, property, effective dates); `invitations` (purpose, scope, target, expiry, accepted/revoked state, hashed token) |
+| Plans | `plan_definitions` (free=1, pro=5, max=25); `entitlements` (canonical person, plan, status, effective interval, trusted source); `entitlement_events` (append-only changes) |
+| Property | `properties` (org where managed, private address, owner-managed/managed status); `property_owners` (property, canonical person, verified authority, active dates); `units` (property, stable unit identity, type, active state) |
+| Listing | `listings` (unit, primary lister, quota owner, state, public details, rent/deposit proposal, availability, revision); `listing_media` (sanitized asset references); `listing_reviews` and `listing_reports` |
+| Management service | `management_agreements` (property, dates, status, responsible operator, terms/document version); `management_requests` (owner, property, review state) |
+| Demand | `viewings` (listing, applicant, slot, state, responsible actor); `applications` (listing, applicant, desired dates, state, review version); `application_parties` (invited adult participants and consent) |
+| Occupancy | `leases` (unit, parties, term dates, status, signed terms/version); `lease_parties` (user/person, role, access dates); `occupants` (only necessary contact/occupancy details); `unit_allocations` (unit, date range, hold/lease type, source, blocking state, hold expiry) |
+| Financial records | `rent_schedules` (lease, effective period, amount, due rule); `charges` (lease, kind, period, due date, amount, currency); `receipt_submissions` (unverified evidence); `receipts` (verified external receipt); `receipt_allocations` (receipt → charge); `deposit_entries` (collection/deduction/refund/reversal); `expense_records`; `owner_settlement_records` |
+| Property care | `maintenance_requests` (property/unit/lease, reporter, category, urgency, state); `request_updates` (separate shared/staff-only visibility); `expense_approvals`; `inspections`; `inspection_items` (condition, readings, inventory, evidence) |
+| Documents | `documents` (private bucket/path, hash, MIME, size, category, owner/uploader, state, retention deadline); typed association tables such as `lease_documents`, `application_documents`, `inspection_documents`; `document_access_grants` only where needed |
+| Reliability | `idempotency_records`; `audit_events`; `outbox_events`; `notifications`; `device_tokens`; `otp_daily_usage`; `otp_delivery_attempts`; `consent_records`; `deletion_requests` |
+
+These are logical entities, not a requirement to create every table before the first screen. Add each group with its feature, tests and policies. Avoid an untyped universal `entity_type/entity_id` foreign key for security-sensitive associations; use actual foreign keys or rigorously constrained typed links.
+
+### Core database invariants
+
+1. Each unit belongs to exactly one property. Each record that carries both property and unit/lease IDs must use composite references or equivalent checks to prevent cross-property reassignment
+2. A primary lister is a verified person/account, not an arbitrary string. Listing collaborators do not change which person's quota is charged
+3. At most one current listing per unit/primary lister under the chosen whole-home model; duplicate-property review supplements this because text addresses alone cannot prove uniqueness
+4. Positive duration and amount checks; agreed currency is immutable for a posted obligation. A person cannot create their own staff role, entitlement, ownership verification, or managed-service badge
+5. Unique rent generation key per lease, schedule version, charge kind and billing period. Backfills/retries must not generate another month's rent twice
+6. Receipt allocation totals cannot exceed the verified receipt or outstanding eligible charges, unless the explicitly approved overpayment-credit policy supports it. Lock involved rows; all allocations and reversals are transactional
+7. Deposit movements, expenses and owner-settlement records are distinct from rent allocations. A record of a refund is not a refund instruction
+8. Posted financial records and executed terms are immutable to app users; corrections require a linked reversal/new version, reason and audit event
+9. Staff/owner authority is checked at action time. Ownership or management changes never rewrite prior history or silently disclose old tenants' documents to the new owner
+
+### Listing quota transactions
+
+Lock the canonical person's quota/entitlement row before counting or allocating slots. Every create, duplicate, restore, ownership transfer, staff-on-behalf action and entitlement change must use the same enforcement path. A count followed by an unlocked insert is unsafe under concurrent requests.
+
+Proposed counted states are draft, submitted, published, paused, reserved, occupied and rejected. Archived records are historical and excluded. There is no ordinary app hard-delete path. Archiving withdraws discovery and preserves property, application, lease, audit and finance history; restoring must pass the current limit. Published visibility is derived from a valid entitlement and permitted state, not a client boolean.
+
+On downgrade/expiry, determine the retained listing set and archive surplus listings transactionally so current counted listings fit the new cap. Ask owners to choose ahead of a scheduled downgrade; approve a deterministic fallback before launch. Archiving the advertisement must not terminate its lease or erase records. Do not silently grandfather an unlimited active inventory. The UI can still show archived histories separately.
+
+Plan edits are trusted administrative operations. Until pricing and payment integration are approved, there is no self-service paid upgrade or claim that a subscription was purchased. A future billing webhook must be signature-verified, idempotent, and reconciled against the provider before granting an entitlement.
+
+### Prevent double leasing
+
+Use one `unit_allocations` table for reservations and leases, with a Postgres range exclusion constraint on `unit_id` and an overlapping `daterange` for blocking rows. A shared table prevents a hold in one table and a lease in another from conflicting undetected. Use half-open ranges `[start_date, end_date_exclusive)`; the UI must clearly translate any contract's inclusive final date. A renewal starting at the prior exclusive end is adjacent, not overlapping. Postgres documents exclusion constraints for this type of non-overlap rule. [Range constraints](https://www.postgresql.org/docs/current/rangetypes.html#RANGETYPES-CONSTRAINT)
+
+Do not put `now()` into the partial constraint predicate. A transaction expires stale holds while locking the unit, then creates/converts its allocation; a scheduled sweep provides cleanup, not the only correctness guarantee. Convert a hold to a lease atomically. Handle expiry versus acceptance and renewal versus another applicant as concurrency tests. Occupancy can outlast an advertisement; archiving a listing does not release a signed tenancy allocation.
+
+## 4. State transitions
+
+- Listing: draft → submitted → published; submitted → rejected; published ↔ paused; published → reserved/occupied; non-public states → archived; restore → draft with quota check. Managed status is separate from listing state
+- Application: draft → submitted → needs_information → submitted → approved/rejected/withdrawn. Approved → converted/expired; approval is not occupancy
+- Lease: draft → awaiting_execution → ready_for_move_in → active → notice_given → closed; eligible pre-activation states → cancelled. Renewal is a linked successor term
+- Maintenance: open → triaged → awaiting_approval/scheduled → in_progress → resolved → closed; resolved/closed → reopened with a reason
+- Receipt submission: submitted → verified/rejected/needs_information. Verified posting occurs once; later corrections use reversals
+
+Each transition has an allowlisted actor, required fields, expected prior state/version, business guards and a human-readable audit reason. Illegal transitions fail on the server even if an old mobile version shows a button. Status names are proposed and must be finalized with the workflow, not scattered as arbitrary client strings.
+
+## 5. Access and privacy
+
+### Database rules
+
+- Explicit least-privilege grants **and** RLS on every API-exposed table. Configure grants, policies and constraints in the same migration; do not assume new tables are automatically exposed
+- Authorize through live canonical identity, verified property ownership, lease participation, staff memberships and assignments. Never use user-editable JWT `user_metadata` or a role chosen during signup. Token claims alone are insufficient for immediate role revocation
+- An `authenticated` role alone is not authorization. Each policy restricts the actual row; update policies include `USING` and `WITH CHECK`. Protect sensitive columns with grants or transaction-only writes
+- Prefer invoker functions. If a private authorization helper genuinely needs elevated privileges to avoid recursive membership RLS, isolate it in an unexposed schema, restrict execution, fix its search path and explicitly check the caller. Do not add `SECURITY DEFINER` to mask permission errors
+- Views used for authorized detail should be `security_invoker`. For public discovery, use a separate sanitized listing projection with an explicit published-row policy; never grant anonymous access to private property/owner tables
+- Separate public description/photos from private address, contact, documents and staff notes. Public photos must be intentionally published, stripped of EXIF/location details, and free of IDs or occupant information
+- Inactivate accounts/memberships for immediate denial of sensitive operations and revoke sessions. Deleting an Auth user alone does not guarantee existing access tokens stop working immediately
+
+These rules reflect Supabase's documented RLS pitfalls; exact policies still require executable tests. [RLS guide](https://supabase.com/docs/guides/database/postgres/row-level-security), [API security](https://supabase.com/docs/guides/api/securing-your-api)
+
+### Access matrix to test
+
+| Record | Applicant / tenant | Owner | Assigned staff | Administrator |
+| --- | --- | --- | --- | --- |
+| Published listing | Sanitized read | Edit own draft through approved commands | Moderate/operate assigned scope | Moderate organization scope |
+| Application | Own application; each adult controls own sensitive uploads | Necessary application information for own self-managed listing | Assigned managed-property review | Limited to authorized review purpose |
+| Lease and dues | Own contractual records | Their property and permitted financial summary | Assigned property | Authorized organization scope |
+| Identity verification documents | Own documents | No automatic access | Explicit review need only | No casual access; elevated access logged |
+| Maintenance / inspection | Own tenancy and intended shared evidence | Own property, appropriately redacted | Assigned property | Authorized scope |
+| Plans / OTP counters | Own plan and safe remaining-count response | Same | No general editing | Trusted plan operations; no OTP values |
+| Audit / staff notes | Selected visible timeline only | Selected visible timeline only | Assigned operational subset | Full authorized audit, excluding secrets |
+
+Invitation acceptance binds a verified authenticated account to an exact intended scope, not to whatever role the recipient requests. Invitations expire, are single-use and revocable. Bootstrap the first administrator through a separately approved operator process; never via a public signup field or hard-coded secret in the app.
+
+### File and device rules
+
+- Agreements, receipts, inspections and any identity documents use private buckets. Downloads require current authorization; temporary signed links are bearer access and must be short-lived and excluded from logs/notifications. [Storage access model](https://supabase.com/docs/guides/storage/buckets/fundamentals)
+- Storage policies must verify an authorized document association, bucket and path. Folder names or knowing a UUID are not sufficient access control
+- Upload to a pending/quarantine state; validate allowed types and size, verify content, remove image EXIF, and define a scanning/review strategy before sharing uploaded documents. No active HTML uploads or arbitrary executable content
+- Finalize metadata only after successful upload. Clean orphaned pending files using a retention job; never expose partly uploaded documents. Avoid overwrite/upsert for executed documents; new versions get new paths
+- Do not collect Aadhaar numbers, bank account credentials, or full identity scans by default. Confirm the specific lawful need, permitted substitute, recipient access and minimum retention first. No real identity documents in development fixtures
+- Define category-level retention, deletion, legal-hold and dispute rules before launch. Account deletion must handle active contracts and required financial retention without retaining unrelated data indefinitely
+- Keep Auth sessions in a tested secure native storage adapter. Expo SecureStore provides protected key/value storage, but large values can fail; test real session sizes, rotation, restore, reinstall, backup and logout. Do not silently fall back to plaintext token storage. [SecureStore](https://docs.expo.dev/versions/latest/sdk/securestore/)
+- Clear user caches and device-notification bindings on sign-out/account switch. Avoid persistent local copies of identity documents. Use generic lock-screen notification content
+- Only project URL and publishable key belong in the mobile bundle. Secret/service keys, provider credentials, database passwords and signing secrets remain server-side, outside source control
+
+## 6. Reliability and operation
+
+- **Retries:** a unique `(actor, operation, idempotency_key)` records payload hash and committed result. A changed payload with the same key is rejected; a timeout retry returns the original result
+- **Concurrency:** row locks plus database constraints arbitrate quota, inventory, financial posting and role changes; optimistic versions catch stale edits
+- **Jobs:** rent-generation and reminder jobs use stable unique business keys and bounded retries. Outbox events record attempts/next retry and dead-letter state; users can still see the correct in-app record if push fails
+- **Push:** register device tokens only with permission, remove invalid ones and recheck event authorization before delivery. Provider acceptance is not proof of handset delivery. [Expo notifications](https://docs.expo.dev/push-notifications/overview/)
+- **Offline:** cache low-sensitivity reads only. Save non-sensitive form drafts where appropriate; do not show offline approvals or payments as committed
+- **Monitoring:** request IDs, sanitized error codes, job lag, OTP quota/provider failure rates, mutation failures and audit coverage. Exclude OTPs, JWTs, full phones, document contents and signed URLs from logs
+- **Recovery:** choose backup/restore targets and test them. Database backups do not include Storage file bytes, so document-object backup/recovery needs its own approved plan. [Supabase backups](https://supabase.com/docs/guides/platform/backups)
+- **Isolation:** use a dedicated EaseMyLease Supabase project. Prefer local development first; provision separate hosted test/production environments only after cost approval. Never use an unrelated project's users, tables, credentials or storage
+- **Performance:** index foreign keys and policy predicates; start with owner/person, property, lease, due-date/status and outbox-next-attempt indexes. Paginate lists and evaluate representative query plans under RLS
+
+## 7. Current platform changes reviewed
+
+The [Supabase changelog](https://supabase.com/changelog) and current official guides were reviewed on 1 October 2026. Recheck before implementation:
+
+- **Explicit API grants:** new-project defaults changed; table visibility needs a deliberate grant independently of RLS. Include positive and negative API-access tests. [Change details](https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically)
+- **Postgres update:** the September release includes extension/index caveats. Planned UUID/date-range exclusion indexes do not use the affected floating-point `NaN` pattern, but inspect the selected project's actual engine/extensions before migration. [Release details](https://supabase.com/changelog/postgres-15-19-17-11-breaking-changes)
+- **Extension versions:** hosted Supabase ignores explicit version clauses for extension creation/update; use its supported default and verify it. This is separate from pinning application dependencies. [Change details](https://supabase.com/changelog/extension-version-pinning-ignored)
+- **Managed schemas:** do not place app objects in `auth`, `storage`, or `realtime`; use documented APIs and supported policy hooks. [Realtime restriction](https://supabase.com/changelog/realtime-schema-locked-down-against-modification)
+
+No project capacity, service price, sender approval, production delivery SLA, or legal suitability is guaranteed by this architecture. Those are deployment decisions to verify separately.
