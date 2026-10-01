@@ -56,7 +56,7 @@ One person may be both an owner and a tenant. The account menu can switch views,
 
 ## 3. Simple mobile navigation
 
-Keep primary navigation small and reveal actions in context.
+One Flutter/Dart app serves iOS and Android. Keep primary navigation small and reveal actions in context; framework selection does not change the roles, plan allowances, or server-enforced confirmation policy.
 
 - **Tenant:** Homes · My Home · Requests · Account. Before move-in, My Home shows viewings and applications; afterward it shows the active tenancy and next action
 - **Owner:** Overview · Properties · Requests · Account. Overview shows occupancy, recorded collections, pending approvals, and documents needing attention

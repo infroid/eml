@@ -6,7 +6,7 @@ A mobile app to list, find, rent, and optionally professionally manage rental ho
 
 ## Product boundary
 
-- One cross-platform iOS and Android app, recommended stack: **Expo + React Native + TypeScript**
+- One cross-platform iOS and Android app, chosen stack: **Flutter + Dart**
 - One **Supabase backend** for Auth, Postgres, private Storage, and small Edge Functions
 - Tenant, owner, property manager, and administrator experiences inside that same mobile app
 - No web app, no admin website, and no separate custom backend service
@@ -46,6 +46,6 @@ No platform provisioning, credential creation, domain changes, paid subscription
 
 ## Development approach
 
-Keep one repository and one mobile app package. Add the app source and the `supabase/` directory only when implementation starts. Begin with local development and synthetic test data; progress through the acceptance gates before inviting real owners or tenants. Pin tested dependency versions and commit the lockfile when scaffolding. See the roadmap for the proposed layout and quality checks.
+Keep one repository and one Flutter app package, using `supabase_flutter` for backend access. Small Supabase Edge Functions remain server-side Deno/TypeScript; this does not add a second application or separate backend service. Add `lib/`, native iOS/Android projects and the `supabase/` directory only when implementation starts. Begin with local development and synthetic test data; progress through the acceptance gates before inviting real owners or tenants. Pin the tested Flutter SDK and dependency versions and commit `pubspec.lock` when scaffolding. See the roadmap for the proposed layout and quality checks.
 
 Plan researched on **1 October 2026**. Recommendations are design choices, not claims that the product already exists. Technical references and current Supabase changes are linked in the architecture document.
