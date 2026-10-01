@@ -1,5 +1,7 @@
 # Product plan
 
+See the [proposed OpenSpec change](../openspec/changes/establish-easemylease-foundation/proposal.md) and [decision register](../openspec/changes/establish-easemylease-foundation/business-questions.md) for current normative proposals and implementation gates. This narrative is planning context, not approval of unanswered choices.
+
 ## 1. Purpose and operating model
 
 EaseMyLease should make a managed rental understandable from both sides: tenants know what happens next, owners know what is happening to their property, and staff can complete the work from their phones.
@@ -8,13 +10,15 @@ The app combines a rental marketplace with an optional managed-rental service. A
 
 [Nestaway's owner service page](https://app.nestaway.com/welcome/owner) describes owner intake, an agreed service arrangement, tenant visits and move-in, maintenance, and documentation. Those activities support the managed-rental model used here. EaseMyLease's prices, service promises, guarantees, contracts, and brand must be independently defined; competitor claims are not product commitments.
 
-### Working assumptions, awaiting confirmation
+### Confirmed choices and remaining assumptions
 
-- Long-term residential rentals, initially whole-home leasing
+- Confirmed: clearly separate residential and commercial listing/discovery flows; an editable 11-calendar-month residential default; listers may specify terms. No commercial legal duration is invented; explicit term input is required pending an approved template
+- Confirmed: optional management is coordination only, with no rent/deposit custody, collection, refund execution, or owner payout
+- Pending Q25: subtypes, whole-unit/room/bed granularity, commercial entity tenants and representative authority. Holiday/nightly stays are not included
 - A single EaseMyLease operating team, with many independent owners and properties
 - Owners create and maintain their own listings; proposed moderation requires verification/review before first publication. Staff verify the managed-service badge separately
-- INR as the proposed first currency; property-local dates and timezone, provisionally `Asia/Kolkata` for an Indian launch
-- Multiple adult lease parties and occupants can share a home; financial liability is governed by the contract, not inferred from app membership
+- Currency, launch geography, property-local dates/timezone, and daily quota timezone are pending Q05/Q10; INR/Asia/Kolkata are suggestions only, not defaults to implement
+- Residential lease parties/occupants and commercial entity parties/representatives are distinct. Financial liability and signing authority come from approved contracts/evidence, not app membership; Q19/Q25 gate their detailed rules
 - Owners may list directly or request management; owners of staff-onboarded homes are invited to a verified account
 
 ### Confirmed plan and confirmation requirements
@@ -22,15 +26,15 @@ The app combines a rental marketplace with an optional managed-rental service. A
 - Free permits a maximum of **1** listing per person
 - Pro permits a maximum of **5** listings per person
 - Max permits a maximum of **25** listings per person
-- WhatsApp OTP confirmation is limited to **3 per user per day**
+- WhatsApp OTP is required for **both sign-in and listing confirmation**, limited to **3 per user per day**; cross-purpose sharing and counted-event semantics remain pending Q05
 
 These are server-side entitlements, never a client-only counter. There is no approved subscription price, trial, annual discount, or payment provider yet. Do not invent one.
 
-Proposed counting policy: every non-archived listing consumes one slot, including draft, awaiting review, published, paused, reserved, and occupied. Rejected listings continue to count until archived. Edits and renewals of the same listing do not consume another slot. Archiving removes a home from discovery and releases its slot; restoring it must reacquire a slot. A deleted/restored account, a new device, role switch, or extra property collaborator cannot reset the same person's allowance. Creating another listing for the same unit must not evade a reservation or active lease.
+Proposed counting policy: every non-archived listing consumes one slot, including draft, awaiting review, published, and paused; reserved/occupied availability labels derive from the separate rental allocation and do not create a second lease state. Rejected listings continue to count until archived. Edits and renewals of the same listing do not consume another slot. Archiving removes a home from discovery and releases its slot; restoring it must reacquire a slot. A deleted/restored account, a new device, role switch, or extra property collaborator cannot reset the same person's allowance. Creating another listing for the same unit must not evade a reservation or active lease.
 
 On a downgrade or entitlement expiry, preserve tenancy history and access. Proposed policy: ask the owner to select the listings they keep before the change; archive surplus advertisements transactionally when the lower cap takes effect, without deleting data or cancelling leases. Approve a deterministic fallback if they make no choice. Archived histories remain accessible, but restoring one requires an available slot. These counting and downgrade rules need product approval before coding.
 
-Proposed OTP purpose: account phone verification/sign-in through WhatsApp. If confirmation was intended only for listing publication, decide that before implementing Auth. A resend is a new request and consumes a slot; the same idempotent retry does not. Use one server-defined calendar day, provisionally Asia/Kolkata, and display the reset time. The detailed failure, shared-phone, account-recovery, and delivery-provider rules belong in the backend design.
+Confirmed OTP purposes are account sign-in and separate listing confirmation. A login session/code cannot serve as listing proof. The proposed listing challenge binds the accountable lister, verified target phone, purpose, listing, revision, expiry, and single-use consumption. Q26 decides when confirmation occurs, freshness, and material-edit reconfirmation. Q05 decides whether one three-per-day budget is shared (recommended), what counts, the server timezone, failed/unknown delivery treatment, and any fallback. Q04 decides account/phone recovery and identity semantics. No unresolved recommendation is a production default.
 
 ### Explicit exclusions
 
@@ -70,8 +74,8 @@ Use one reusable property detail, lease detail, document viewer, timeline, and t
 ### A. Onboard and publish a property
 
 1. A verified owner creates a listing; the server checks and reserves a plan slot atomically. Staff may enter a home on the verified owner's behalf, using that owner's allowance
-2. Collect property details, authority-to-list attestation/evidence according to policy, rent proposal, deposit information, amenities, photos, and availability
-3. Preview the public listing and submit it for verification/review. Publish only approved, sanitized fields; show owner-managed or EaseMyLease-managed status accurately
+2. Select residential or commercial; collect approved category-specific fields, authority-to-list evidence, term, rent/deposit proposal, amenities, photos, and availability. Preserve the editable 11-month residential default; commercial terms require explicit input until an approved template exists
+3. Complete separate revision-bound WhatsApp listing confirmation at the approved policy point, preview the public listing, and submit it for verification/review. Publish only approved, sanitized fields; show owner-managed or EaseMyLease-managed status accurately
 4. If the owner requests professional management, separately verify authority to manage, inspect the home, agree responsibilities, and record the management agreement, dates, and staff assignment
 5. Pause or withdraw the listing when unavailable, under repair, or no longer managed
 
@@ -93,7 +97,7 @@ For a managed property, assigned staff operate the following workflow. For a sel
 
 1. Staff issue an offer with dates, rent, deposit, due-day rule, included services, and disclosed fees
 2. On acceptance, create a reservation and lease draft atomically; record expiry and next steps
-3. Invite each adult party to verify their own account. A primary applicant cannot sign or consent for another adult
+3. Invite each required contractual party or verified commercial representative under the approved category policy. Residential occupants are separate from liable parties. A primary applicant cannot sign or consent for another adult/entity without verified authority
 4. Attach the reviewed, externally executed agreement and required acknowledgments; electronic signing is a later integration decision
 5. Staff verify lease execution, deposit/rent evidence as required by policy, and the handover checklist
 6. Complete the move-in condition record, photos, meter readings, inventory, and keys/access handover; activate the tenancy
@@ -104,8 +108,8 @@ Do not treat an uploaded document or checked box as proof of legal execution. Re
 
 - Generate agreed rent obligations with clear period, due date, amount, currency, and breakdown
 - Tenants submit evidence of a payment made through a separately agreed method; a submitted receipt stays **unverified** until staff reconcile it
-- Staff record received funds and allocate them to dues. Show unpaid, partly paid, settled, and disputed states derived from the ledger
-- Keep deposit movements separate from rent. Record collection, approved deductions, and refunds made elsewhere, with evidence and approval
+- Authorized staff record externally received funds and allocate those informational receipts to dues. Show unpaid, partly paid, settled, and disputed states derived from the ledger
+- Keep deposit records separate from rent. Record externally completed collection, approved deductions, and refunds made elsewhere, with evidence and approval
 - Owner summaries distinguish billed rent, verified collections, expenses, and recorded settlements; they never imply cash has been transferred
 - Correct mistakes by reversal and replacement, preserving history. Never overwrite a posted receipt or silently change a signed lease's amount
 
@@ -148,3 +152,4 @@ Early termination, withdrawal of notice, occupant changes, ownership changes, an
 Track operational outcomes, not vanity totals: time from approved home to first viewing, application turnaround, occupancy status, verified rent collection completeness, maintenance resolution time, and unresolved move-out disputes. Define each calculation before dashboard implementation. Do not put applicant personal data in analytics events.
 
 The product is ready for a controlled real-world rollout only when an owner, tenant, and staff member can complete the entire managed-rental lifecycle and the security and recovery gates in the roadmap pass.
+

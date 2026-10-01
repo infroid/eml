@@ -1,0 +1,38 @@
+schema: spec-driven
+
+context: |
+  Scope is one Flutter/Dart mobile app for iOS and Android with Supabase as the sole application backend.
+  Do not add a web app, admin website, separate staff app, or independently hosted API service.
+  Public owners can list; the confirmed allowances are Free 1, Pro 5, and Max 25 listings per person.
+  Residential and commercial properties must be clearly separated. Residential terms start at an editable 11-month default; no universal commercial legal default is approved.
+  Managed service means coordination only, with no collection, custody, transfer, or payout of client money.
+  WhatsApp OTP supports both sign-in and listing confirmation; the limit is 3 per user per day. Unapproved details of counting, reset, failure handling, and purpose sharing remain decisions to resolve.
+  All business-changing proposals and external setup require the recorded approval gates before implementation.
+
+rules:
+  proposal:
+    - Distinguish confirmed user requirements from proposed behavior and unresolved decisions.
+    - Name durable capabilities and preserve their exact paths between the proposal and delta specs.
+  specs:
+    - Use stable requirement IDs and at least one concrete four-hash Scenario per requirement with WHEN and THEN outcomes.
+    - Include unauthorized access, failure, retry, concurrency, and interrupted mobile behavior where relevant.
+    - Never turn an unresolved business choice into an authoritative default; identify the decision gate.
+  design:
+    - Keep implementation details in the design and data contracts, not in behavioral requirements.
+    - Identify decisions that block a feature separately from genuinely deferrable open questions.
+    - Explain backend enforcement and how direct API access, stale sessions, and concurrent requests are handled.
+  tasks:
+    - Keep implementation work unchecked until it is implemented and its stated verification passes.
+    - Include verification in every task and keep unit, policy, and contract tests with the work they test.
+    - Resolve relevant blocking decisions before executing or finalizing affected implementation tasks.
+
+operations:
+  apply:
+    guidance:
+      - Read the decision register and honor every approval gate before implementing affected behavior.
+      - Artifact completeness is not business approval, implementation completion, or release readiness.
+      - Do not provision infrastructure, configure provider credentials, alter live data, or publish builds without separate authorization.
+  archive:
+    guidance:
+      - Keep this proposed foundation change active until approved behavior is implemented and verified.
+      - Do not merge proposed delta specs into the main spec baseline merely to make planning appear complete.

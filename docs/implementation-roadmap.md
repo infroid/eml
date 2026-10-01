@@ -2,15 +2,17 @@
 
 This is a staged build plan for the complete intended product. Each stage leaves working, tested functionality; the stages do not imply that incomplete financial or access controls are acceptable for real users.
 
+The [OpenSpec gated task list](../openspec/changes/establish-easemylease-foundation/tasks.md) and [stable question register](../openspec/changes/establish-easemylease-foundation/business-questions.md) now provide the detailed implementation sequence. This narrative does not approve unresolved recommendations.
+
 ## 1. Decisions and external prerequisites
 
 ### Confirm before building the affected feature
 
 1. **Listing policy:** approve which states count toward Free 1 / Pro 5 / Max 25, whether publication requires moderation, and downgrade/expiry behavior. Set prices, taxes, billing period, cancellation/refund policy and the store-compliant subscription purchase approach before adding checkout
-2. **WhatsApp confirmation:** determine whether OTP is for sign-in, listing confirmation, or both; whether the cap means sends or successful confirmations; confirm Asia/Kolkata calendar-day reset, failed-send treatment, phone changes/shared phones and recovery
-3. **Rental model:** whole homes versus rooms; long-term only versus holiday stays; launch geography; independent listings versus the precise optional managed-service offer
-4. **Legal and operation:** operating entity, authority to list/manage, agency versus sublease model, agreement templates/execution, jurisdiction-specific verification/registration, fair applicant-review policy, privacy notice and permitted document retention. Obtain qualified review; the app must not make legal guarantees
-5. **Money records:** rent/deposit/fees, billing dates, proration, late-fee policy if any, partial/overpayment allocation, who verifies receipts, who approves expenditure/deductions, disputes and externally completed refunds. No actual collection/payout integration is implied
+2. **WhatsApp confirmation:** both sign-in and separate listing confirmation are confirmed. Resolve Q04/Q05/Q26: shared budget (recommended) versus per-purpose scope, counted events, day timezone, failed-send policy, recovery, proof timing/freshness, and material revision binding
+3. **Rental model:** residential/commercial bifurcation is confirmed, with editable 11-month residential default and lister-specified terms. Do not invent a commercial legal standard. Resolve Q10/Q25 geography, subtypes, unit granularity, entity representatives, and category fields. Management is coordination only; scope/fees remain Q15. Holiday stays are not included
+4. **Legal and operation:** operating entity, authority to list/manage, coordination-only authority and scope, agreement templates/execution, jurisdiction-specific verification/registration, fair applicant-review policy, privacy notice and permitted document retention. Obtain qualified review; the app must not make legal guarantees
+5. **Money records:** resolve Q16/Q17 rent/deposit/fees, billing dates, proration, partial/overpayment allocation, verification/approval, disputes and externally completed refunds. Coordination only is confirmed: actual rent/deposit collection, custody, refund execution, and owner payout are excluded
 6. **Accounts and infrastructure:** dedicated Supabase organization/project/region and quote, WhatsApp sender/provider/template approval and cost, app identifiers, Flutter build signing, Apple/Google developer accounts, privacy/support URLs, data-recovery targets. Optional FCM/APNs push configuration and any map-provider billing/keys require their own approval
 
 Research and local planning can continue while these are pending. Do not provision paid resources, create persistent credentials, connect a WhatsApp sender, change DNS, or publish to stores until separately authorized. The domain easemylease.in is owned, but no DNS configuration or website is assumed. Required store/support/privacy resources and verified deep-link association files, if needed, must be agreed without adding a web app to the scope.
@@ -79,7 +81,7 @@ Official references: [Android release](https://docs.flutter.dev/deployment/andro
 - Forged user metadata, arbitrary property IDs, reassigned foreign keys, expired invite, role switch, stale access token after removal, and direct Data API calls
 - Concurrent listing creation at 1/5/25 limits; archive/restore; transfer between quota owners; collaborator changes; staff-on-behalf creation; downgrade and entitlement expiry; deleted/recreated-account abuse attempts
 - OTP calls through all enabled Auth routes, 3 simultaneous allowed sends versus a rejected 4th, idempotent hook redelivery, midnight boundary, different device clocks, provider failure/timeout, repeated verification failure and account/phone recovery
-- Verify canonical person/account association and phone limiter across signup/sign-in/recreation; record remaining identity limitations rather than claim impossible detection of every multi-phone human
+- Verify canonical person/account association and approved budget across signup/sign-in/listing/recreation; test mixed-purpose final-slot races after Q05. Listing proof must reject wrong actor/phone/purpose/listing/revision, expiry and replay; record remaining identity limitations
 - Owner/tenant A cannot list, download, count, search, subscribe to, or infer owner/tenant B's private rows or files
 - Missing API grants fail explicitly; deliberate grants do not accidentally grant entire tables/columns; policy changes preserve valid access
 
@@ -97,7 +99,7 @@ Official references: [Android release](https://docs.flutter.dev/deployment/andro
 - Secure native storage with realistic session sizes, refresh rotation, locked-device failures, sign-out, account switch, reinstall and backup restore; no plaintext fallback or previous-user cache leakage
 - Flutter route/auth redirects on cold and warm start, duplicate/expired invitation callbacks, return to intended screen, notification taps and permission loss; verify no competing deep-link handler processes the same callback twice
 - Photo/document picker cancellation and Android process-death recovery; camera/library permission denial; optional map unavailable or location denied; FCM token refresh and APNs/device delivery on approved test accounts
-- Wrong MIME/oversized file, partial upload, malicious document, unapproved public photo, EXIF removal, expired signed URL, deleted access grant and orphan cleanup
+- Wrong MIME/oversized file, partial upload, malicious document, unapproved public photo, EXIF removal, expired signed URL, revoked access with warm CDN/device caches, live-authorized serving, and orphan cleanup
 - Accessibility navigation and large text on key tasks; avoid color-only payment/status indicators
 - Restore database and actual file bytes in an isolated environment; verify grants, user access, document links and outstanding jobs after recovery
 
@@ -127,4 +129,5 @@ Official references: [Android release](https://docs.flutter.dev/deployment/andro
 
 ## 7. Later decisions, not hidden scope
 
-Evaluate in-app subscription billing, rent payment providers, electronic signing, room/bed inventory, vendor accounts, holiday stays, multilingual content or richer accounting only when the business need and responsibilities are explicit. Each can materially change rules, security, cost and store requirements. None requires adding a web application by default.
+Evaluate in-app listing-subscription billing, electronic signing, room/bed inventory, vendor accounts, holiday stays, multilingual content or richer accounting only when the business need and responsibilities are explicit. Rent payment providers, custody, refunds and owner payouts conflict with the confirmed coordination-only boundary and require a new explicit product decision before any future proposal. Each can materially change rules, security, cost and store requirements. None requires adding a web application by default.
+

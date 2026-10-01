@@ -1,6 +1,6 @@
 # EaseMyLease
 
-A mobile app to list, find, rent, and optionally professionally manage rental homes, with owners, tenants, and the operations team using the same app.
+A mobile app to list, find, rent, and optionally coordinate residential and commercial properties, with owners, tenants, and the operations team using the same app.
 
 **Status: planning only.** This repository contains the product and engineering plan. It does not yet contain a runnable app, deployed backend, database migrations, payment integration, or production configuration.
 
@@ -12,9 +12,9 @@ A mobile app to list, find, rent, and optionally professionally manage rental ho
 - No web app, no admin website, and no separate custom backend service
 - The user owns **easemylease.in**. Owning the domain does not add a website to this scope
 
-Anyone can submit a rental listing, subject to verification and the account's allowance: **Free: 1 listing; Pro: 5 listings; Max: 25 listings**. Prices and billing terms have not been specified. **WhatsApp OTP confirmation is capped at 3 requests per user per day**, enforced on the backend.
+Anyone can submit a rental listing, subject to verification and the account's allowance: **Free: 1 listing; Pro: 5 listings; Max: 25 listings**. Prices and billing terms have not been specified. **WhatsApp OTP is required for both sign-in and listing confirmation, capped at 3 per user per day**, enforced on the backend. Whether that budget is shared across purposes, what counts, and when it resets remain open decisions.
 
-The planning assumption is long-term residential rentals, with a separate opt-in professionally managed service. Goa is a possible market, not a confirmed launch location. Holiday stays are a different operating model and are not silently included.
+Residential and commercial properties have clearly separate listing forms and discovery. Residential listings default to an editable **11-calendar-month** term. Listers may specify terms; commercial listings require an explicit term pending an approved jurisdiction-specific template. No universal commercial term or legal exemption is assumed. Optional management is **coordination only**. Launch geography, commercial subtypes/representatives, and inventory granularity remain open; holiday/nightly stays are outside this lease-focused change.
 
 ## What the app will cover
 
@@ -26,7 +26,17 @@ The planning assumption is long-term residential rentals, with a separate opt-in
 6. Renewals, notices, move-out inspections, and settlement records
 7. Owner summaries, staff work queues, notifications, and an audit trail
 
-This is the complete intended rental-management concept, implemented in small, testable stages. Initial financial features record obligations and payments completed elsewhere; they do not collect, transfer, hold, or refund money.
+This is the proposed rental-coordination concept, to be implemented in small, testable stages. Informational financial features record obligations and verified payments completed elsewhere; EaseMyLease does not collect, transfer, hold, refund, or pay out rent/deposits. No application features are implemented yet.
+
+## Read the specification
+
+- [OpenSpec entry point and workflow](openspec/README.md)
+- [Proposed foundation change](openspec/changes/establish-easemylease-foundation/proposal.md)
+- [Business answers and remaining questions](openspec/changes/establish-easemylease-foundation/business-questions.md)
+- [Detailed capability requirements](openspec/changes/establish-easemylease-foundation/specs/)
+- [Validation evidence](docs/openspec-validation.md)
+
+The OpenSpec change is proposed and unimplemented. Unanswered business choices explicitly block their affected implementation tasks. The older narrative plans below remain supporting context and have been reconciled with the latest confirmed answers.
 
 ## Read the plan
 
@@ -37,9 +47,9 @@ This is the complete intended rental-management concept, implemented in small, t
 ## Decisions before implementation
 
 - Confirm which listing states consume the 1/5/25 allowance, downgrade behavior, plan pricing, and subscription billing approach
-- Confirm whether WhatsApp OTP is account sign-in, listing confirmation, or both; the plan provisionally uses phone sign-in/verification. Confirm the daily reset timezone and failed-delivery policy
-- Are rentals exclusively long-term, and are whole homes sufficient at launch?
-- Confirm operating entity, launch geography, management-versus-sublease model, contract terms, identity-document policy, and financial reconciliation rules
+- Confirm shared-versus-separate OTP budget, daily reset timezone, failed-delivery counting, recovery, and listing-proof timing. Both sign-in and separate listing confirmation are confirmed purposes
+- Define residential/commercial subtypes, rentable-unit granularity, and commercial legal-entity/representative rules; preserve the editable 11-month residential default
+- Confirm operating entity, launch geography, coordination scope, contract terms, identity-document policy, and financial reconciliation rules
 - Confirm a dedicated Supabase project, organization, region, and current cost before provisioning; do not reuse or alter an unrelated project's database
 
 No platform provisioning, credential creation, domain changes, paid subscriptions, or app-store publishing is authorized by this plan alone.
@@ -49,3 +59,4 @@ No platform provisioning, credential creation, domain changes, paid subscription
 Keep one repository and one Flutter app package, using `supabase_flutter` for backend access. Small Supabase Edge Functions remain server-side Deno/TypeScript; this does not add a second application or separate backend service. Add `lib/`, native iOS/Android projects and the `supabase/` directory only when implementation starts. Begin with local development and synthetic test data; progress through the acceptance gates before inviting real owners or tenants. Pin the tested Flutter SDK and dependency versions and commit `pubspec.lock` when scaffolding. See the roadmap for the proposed layout and quality checks.
 
 Plan researched on **1 October 2026**. Recommendations are design choices, not claims that the product already exists. Technical references and current Supabase changes are linked in the architecture document.
+
