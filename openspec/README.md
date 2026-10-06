@@ -1,50 +1,39 @@
-# EaseMyLease OpenSpec workspace
+# EaseMyLease OpenSpec
 
-This is a proposed behavioral contract for a product that has not been implemented. The active foundation change captures the intended scope, implementation approach, acceptance scenarios, and remaining decisions. It does not authorize implementation, provisioning, subscriptions, credentials, or publication.
+**Reconciled 6 October 2026. Documentation only; no app/backend implementation.**
 
-## Start here
+The active change is [establish-easemylease-foundation](changes/establish-easemylease-foundation/proposal.md). It records the approved product decisions and proposed technical design for two Flutter iOS/Android apps sharing Supabase. Main `specs/` remains empty until verified implementation is archived.
 
-- [Foundation proposal](changes/establish-easemylease-foundation/proposal.md)
-- [Technical design](changes/establish-easemylease-foundation/design.md)
-- [Task and decision gates](changes/establish-easemylease-foundation/tasks.md)
-- [Validation evidence and limits](../docs/openspec-validation.md)
+## Reading order
 
-The `specs/` baseline is deliberately empty. All new behavioral requirements live in `changes/establish-easemylease-foundation/specs/<capability>/spec.md` as `ADDED Requirements`. This avoids representing unimplemented proposals as existing system behavior. Keep the change active until the relevant work is approved, implemented, and verified; only then sync/archive according to the reviewed scope.
+1. [Confirmed decisions and original question dispositions](changes/establish-easemylease-foundation/business-questions.md)
+2. [Consolidated remaining points](changes/establish-easemylease-foundation/remaining-points.md)
+3. [Proposal](changes/establish-easemylease-foundation/proposal.md), [design](changes/establish-easemylease-foundation/design.md), [data/command contracts](changes/establish-easemylease-foundation/data-and-command-contracts.md)
+4. [Access and test matrix](changes/establish-easemylease-foundation/access-and-test-matrix.md) and [unchecked implementation tasks](changes/establish-easemylease-foundation/tasks.md)
+5. [Reconciliation/scope history](changes/establish-easemylease-foundation/reconciliation.md) and [technical references](changes/establish-easemylease-foundation/technical-references.md)
 
-## Workflow and tool version
+## Capability map
 
-This workspace uses the official **OpenSpec CLI 1.14.0** and its built-in **spec-driven schema version 1**, verified on 1 October 2026. These are separate versions. Node.js 20.19.0 or newer is required by that CLI release. OpenSpec is a planning tool; it does not add Node.js to the mobile runtime or introduce another application backend.
+- [identity-access](changes/establish-easemylease-foundation/specs/identity-access/spec.md): passkeys, setup OTP, recovery and access
+- [listings-discovery](changes/establish-easemylease-foundation/specs/listings-discovery/spec.md): categories/content/moderation/freshness/search/favourites
+- [plan-entitlements](changes/establish-easemylease-foundation/specs/plan-entitlements/spec.md): quotas, configurable plans, renewals and downgrades
+- [viewing-handoff](changes/establish-easemylease-foundation/specs/viewing-handoff/spec.md): shared availability and user-sent WhatsApp
+- [managed-coordination](changes/establish-easemylease-foundation/specs/managed-coordination/spec.md): fixed quotes, prepaid service cycles and handover
+- [staff-operations](changes/establish-easemylease-foundation/specs/staff-operations/spec.md): self-application, GPS/PIN assignment and central control
+- [mobile-platform](changes/establish-easemylease-foundation/specs/mobile-platform/spec.md): two apps, security/privacy, notifications, reliability and release
 
-The current structure is `config.yaml`, change metadata in `.openspec.yaml`, and the four artifacts `proposal.md`, `specs/`, `design.md`, and `tasks.md`. It does not require the legacy `project.md` or copied legacy agent instructions. Tool-specific integrations can be selected later; none is generated as part of this planning-only addition.
+This revision has 52 requirements and 105 scenarios. G01–G08 separate unresolved inputs from settled D01–D24; T01–T04 are implementer-owned verification. Old broad tenancy/ledger/repair proposals are not active launch requirements.
 
-Use the pinned official npm package from the repository root, for example:
+## Reproduce structural validation
+
+Use the official pinned `@fission-ai/openspec@1.14.1` CLI with a supported Node version. From repository root:
 
 ```sh
-npx --yes --package @fission-ai/openspec@1.14.0 openspec --version
-npx --yes --package @fission-ai/openspec@1.14.0 openspec list --specs
-npx --yes --package @fission-ai/openspec@1.14.0 openspec status --change establish-easemylease-foundation --json
-npx --yes --package @fission-ai/openspec@1.14.0 openspec validate establish-easemylease-foundation --type change --strict --json --no-interactive
-npx --yes --package @fission-ai/openspec@1.14.0 openspec validate --all --strict --json --no-interactive
+OPENSPEC_TELEMETRY=0 npx --yes @fission-ai/openspec@1.14.1 validate establish-easemylease-foundation --type change --strict --json --no-interactive
+OPENSPEC_TELEMETRY=0 npx --yes @fission-ai/openspec@1.14.1 validate --all --strict --json --no-interactive
+OPENSPEC_TELEMETRY=0 npx --yes @fission-ai/openspec@1.14.1 status --change establish-easemylease-foundation --json
 ```
 
-For direct CLI use after a separately chosen installation, the equivalent commands start with `openspec`. `OPENSPEC_TELEMETRY=0` can be set for telemetry-free local checks. The exact executed validation commands and results are recorded in the validation report.
+See [validation evidence](../docs/openspec-validation.md). CLI planning-complete status means artifact completeness, not implementation, business approval of an unresolved gate, passing mobile tests, or deployment permission. Requirement prose stays below the v1.14.1 strict 500-character limit.
 
-`status` reports whether artifact files exist. A complete artifact graph or successful syntax validation does **not** mean the business decisions are approved, the requirements are implemented, or the application is secure. Review the decision gates and scenario-to-test coverage before executing tasks.
-
-## Editing requirements
-
-- Use the capability paths declared in the proposal and a `spec.md` filename inside each capability folder
-- Start a new capability delta with a meaningful `## Purpose`, followed by `## ADDED Requirements`
-- Use `### Requirement: <stable ID and name>`, normative SHALL/MUST wording, and at least one exactly `#### Scenario:` heading per requirement
-- State observable inputs/outcomes in WHEN/THEN scenarios; keep classes, SQL details, and execution steps in design/contracts/tasks
-- Preserve requirement IDs in scenario coverage and future implementation tests
-- After approval changes a decision, update every affected spec, design section, task, and earlier planning document, then rerun validation
-- For a later modification of an existing capability, include its entire affected requirement and scenarios under `MODIFIED Requirements`; do not silently discard earlier cases
-
-## Official references
-
-- [OpenSpec repository](https://github.com/Fission-AI/OpenSpec)
-- [Verified v1.14.0 release](https://github.com/Fission-AI/OpenSpec/releases/tag/v1.14.0)
-- [Pinned default schema and artifact instructions](https://github.com/Fission-AI/OpenSpec/blob/v1.14.0/schemas/spec-driven/schema.yaml)
-- [Pinned CLI reference](https://github.com/Fission-AI/OpenSpec/blob/v1.14.0/docs/cli.md)
-- [Pinned workflow guide](https://github.com/Fission-AI/OpenSpec/blob/v1.14.0/docs/workflows.md)
+The change's `.openspec.yaml` retains its original creation date and built-in `spec-driven` schema. No custom schema, legacy generated agent instructions, or speculative runtime scaffolding is needed. Only archive after actual implementation and verification; do not copy proposed deltas into main specs merely because these documents validate.

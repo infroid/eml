@@ -1,37 +1,34 @@
-# Technical reference checks
+# Technical references and verification limits
 
-Reviewed 1 October 2026. Sources support technical constraints, not business/legal approval or claims about an undeployed system. Recheck exact versions/configuration at implementation. No provider account, credential, project, payment, or live migration was created for this specification.
+Reviewed **6 October 2026**. Sources establish technical capabilities/caveats, not product approval, legal guarantees or successful integration in an undeployed app.
 
 ## OpenSpec
 
-- [Official OpenSpec v1.14.0 release](https://github.com/Fission-AI/OpenSpec/releases/tag/v1.14.0): pinned validation tool version used for this documentation
-- [Official repository and current workflow](https://github.com/Fission-AI/OpenSpec): `spec-driven` artifact layout; proposal, capability deltas, design, and unchecked implementation tasks
-- Local validation evidence and actual commands are in [the validation report](../../../docs/openspec-validation.md)
+- [Official v1.14.1 release](https://github.com/Fission-AI/OpenSpec/releases/tag/v1.14.1): pinned for fresh strict validation; requirements over 500 characters fail strict validation
+- [Official repository](https://github.com/Fission-AI/OpenSpec): spec-driven proposal/specs/design/tasks workflow
+- [Validation evidence](../../../docs/openspec-validation.md): actual commands/results, planning-only boundary
 
-## Supabase and WhatsApp
+## Passkeys and setup OTP
 
-- [Supabase changelog index](https://supabase.com/changelog.md): reviewed for current platform changes; selected project defaults/engine still need verification
-- [Phone sign-in](https://supabase.com/docs/guides/auth/phone-login): Auth phone OTP and native WhatsApp provider support; do not infer arbitrary provider/channel compatibility
-- [Send SMS Auth Hook](https://supabase.com/docs/guides/auth/auth-hooks/send-sms-hook) and [Auth Hooks](https://supabase.com/docs/guides/auth/auth-hooks): replace delivery through a trusted hook, validate signatures/payloads, and respect the short execution budget; test target phone and retry identity against the deployed version
-- [Twilio Verify authentication templates](https://www.twilio.com/docs/verify/verification-templates#whatsapp-authentication-templates): current documentation states India WhatsApp verification falls back to SMS, so it is not an assumed WhatsApp-only solution
-- [Twilio WhatsApp authentication content](https://www.twilio.com/docs/content/whatsappauthentication): candidate template-based transport requiring separate provider/sender/template approval, not the same product as Twilio Verify
-- [Dart OTP request](https://supabase.com/docs/reference/dart/auth-signinwithotp) and [Dart OTP verification](https://supabase.com/docs/reference/dart/auth-verifyotp): validate client API/channel semantics against the pinned SDK rather than copying another language's call
+- [Supabase passkeys](https://supabase.com/docs/guides/auth/passkeys) and [Flutter sign-in API](https://supabase.com/docs/reference/dart/auth-signinwithpasskey): native support with supplied authenticator from supabase_flutter 2.15.0+, currently experimental/beta; confirmed nonanonymous account required for enrollment
+- [Supabase Auth passkey configuration source](https://github.com/supabase/auth/blob/ce9a8eee0cc042be8c7a42981a7ddae631e41d91/internal/api/passkey_webauthn.go): reviewed source still uses preferred UV; T01 must prove required server-side verification rather than trust a local prompt
+- [Start authentication](https://supabase.com/docs/reference/dart/auth-passkey-startauthentication) and [verify authentication](https://supabase.com/docs/reference/dart/auth-passkey-verifyauthentication): sign-in ceremonies issue sessions, not listing-specific authorization. Binding a challenge to a listing action is proposed application work
+- [Flutter local_auth](https://pub.dev/packages/local_auth), [Android passkeys](https://developer.android.com/identity/passkeys), [Apple passkeys](https://developer.apple.com/passkeys/): OS biometrics/PIN/passcode and native platform setup; local authentication alone is not backend proof
+- [Send SMS Hook](https://supabase.com/docs/guides/auth/auth-hooks/send-sms-hook): custom WhatsApp delivery with authenticated hook, not a client-only quota
+- [Twilio Verify templates](https://www.twilio.com/docs/verify/verification-templates#whatsapp-authentication-templates): India fallback behavior must be checked before selecting a WhatsApp-only provider
+- [MFA recovery codes](https://supabase.com/docs/reference/javascript/auth-mfa-recovery-codes-verify): upgrades an existing session; not a promised signed-out passkey recovery mechanism. Recovery codes are outside approved scope
 
-## Authorization, files, and data integrity
+## Data, files and operations
 
-- [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) and [API security](https://supabase.com/docs/guides/api/securing-your-api): explicit grants and row predicates; metadata/JWT freshness and view/function privileges require deliberate review
-- [Edge Function authentication](https://supabase.com/docs/guides/functions/auth) and [Database functions](https://supabase.com/docs/guides/database/functions): separate user-scoped access from privileged server execution; validate the actor and function grants
-- [Storage access control](https://supabase.com/docs/guides/storage/security/access-control), [private/public buckets](https://supabase.com/docs/guides/storage/buckets/fundamentals), and [Smart CDN](https://supabase.com/docs/guides/storage/cdn/smart-cdn): private objects need authorization; signed bearer links/cache behavior do not guarantee immediate revocation. Use live-authorized serving and test warm caches for revocation-sensitive evidence; already downloaded copies cannot be recalled
-- [PostgreSQL range constraints](https://www.postgresql.org/docs/current/rangetypes.html#RANGETYPES-CONSTRAINT): exclusion constraints support non-overlap of a single shared allocation domain
-- [Backups](https://supabase.com/docs/guides/platform/backups): database backup alone is not a backup of Storage object bytes; verify both during recovery
+- [Supabase changelog](https://supabase.com/changelog): latest October 5 server framework-adapter deprecation does not require adding an adapter/backend here. Check actual selected project/client versions at implementation; no OrioleDB beta requirement is introduced
+- [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [API security](https://supabase.com/docs/guides/api/securing-your-api), [Edge authentication](https://supabase.com/docs/guides/functions/auth): grants, row scope, token validation and privileged execution boundaries
+- [Smart CDN](https://supabase.com/docs/guides/storage/cdn/smart-cdn): signed-link expiry/revocation does not purge cached content; sensitive evidence requires tested live-authorized serving. Already downloaded copies cannot be recalled
+- [Supabase backups](https://supabase.com/docs/guides/platform/backups): database backup does not replace Storage-object recovery
+- [Flutter architecture](https://docs.flutter.dev/app-architecture/recommendations) and [Flutter accessibility](https://docs.flutter.dev/ui/accessibility-and-internationalization/accessibility): reusable app/data responsibilities and mobile accessibility validation
 
-## Flutter
+## Police documentation: limited legal claim
 
-- [Flutter architecture recommendations](https://docs.flutter.dev/app-architecture/recommendations) and [navigation](https://docs.flutter.dev/ui/navigation): separation of UI/data responsibilities and coherent routing
-- [Supabase Flutter guide](https://supabase.com/docs/guides/getting-started/quickstarts/flutter) and [supabase_flutter package README](https://github.com/supabase/supabase-flutter/blob/main/packages/supabase_flutter/README.md): integration/session storage must use pinned tested APIs
-- [Flutter deep links](https://docs.flutter.dev/ui/navigation/deep-linking): test single link ownership and cold/warm starts
-- [Flutter accessibility](https://docs.flutter.dev/ui/accessibility-and-internationalization/accessibility): platform accessibility must be tested on actual target devices
+- [DoT CEIR](https://ceir.sancharsaathi.gov.in/) describes police-report requirements for its lost/stolen-handset blocking service; that purpose is not a universal private-app recovery law
+- [CEIR accepted complaint identifiers](https://ceir.sancharsaathi.gov.in/Request/CeirRequestStatus.jsp) and [Delhi Police theft/lost-property routing](https://propertytheft.delhipolice.gov.in/) illustrate that loss reports and theft/FIR procedures differ
 
-## Explicit limits of this research
-
-No commercial lease duration, registration exemption, tax treatment, tenant-screening legality, financial custody suitability, provider price, or contractual promise is established here. Those depend on owner choices and jurisdiction-specific professional review. The residential eleven-month value is a requested editable product default only.
+The owner approved appropriate police documentation for actual phone/SIM loss or theft, alternative central review for deactivated/reassigned numbers, and tenant/lister identity evidence. State this as **EML policy** and obtain appropriate privacy/legal review before collection. No blanket FIR mandate, commercial lease standard, tax/registration exemption, fee refund rule or app-store payment route is certified by this document.

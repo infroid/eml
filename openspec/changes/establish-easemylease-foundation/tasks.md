@@ -1,67 +1,65 @@
-## 1. Resolve policy gates and approve the change
+## 1. Resolve bounded gates and establish the implementation baseline
 
-- [ ] 1.1 Review recorded Q01–Q03 answers and answer Q04–Q08 plus Q25–Q26 before implementing identity, listing counts, commercial details, or listing proof; verify every answer updates its requirements and acceptance cases
-- [ ] 1.2 Answer Q10–Q19 for the affected rental, authority, care, financial, and privacy features; verify no business-dependent default remains implicit
-- [ ] 1.3 Decide whether paid checkout/optional integrations are in scope through Q09/Q20/Q24; verify deferred features remain disabled and UI makes no invented offer
-- [ ] 1.4 Approve this proposal/design for implementation after independent review; run pinned strict OpenSpec validation and verify links, requirement IDs, question gates, and traceability
+- [ ] 1.1 Record G06 OTP failure semantics and G08 minimum-photo/form/ranking rules before implementing those defaults; verify D01–D24 remain unchanged and scenarios reflect the answers
+- [ ] 1.2 Resolve G01–G05 commercial/legal/provider/secure-evidence inputs before affected live features; verify unset prices, unapproved data collection and unconfigured providers stay disabled
+- [ ] 1.3 Approve the reviewed engineering design and pin OpenSpec/Flutter/client tooling; verify strict OpenSpec, requirement/test traceability and scope exclusions before coding
 
-## 2. Scaffold and secure the local foundation
+## 2. Shared backend and two app shells
 
-- [ ] 2.1 Create the single Flutter iOS/Android package, pin tested SDK/dependencies and lockfile, and configure analyzer/format/unit/widget checks; verify fresh local setup without production services
-- [ ] 2.2 Add local Supabase migrations, synthetic actor fixtures, explicit grants/RLS, safe function permissions, and typed Dart repository contracts; verify fresh reset and cross-owner/org denial tests
-- [ ] 2.3 Implement session repository, native secure storage, sign-out/account-switch cleanup, and app-link coordinator; verify locked storage, duplicate/expired links, process restart, and stale permission behavior
-- [ ] 2.4 Add command/idempotency/audit/outbox primitives and safe error mapping; verify rollback, lost responses, changed-payload conflicts, no service secrets in app/logs, and direct RPC bypass denial
+- [ ] 2.1 Scaffold customer and staff Flutter apps with shared typed domain/data/design packages and pinned dependencies; verify both iOS/Android builds, analyzer and widget smoke tests
+- [ ] 2.2 Create local synthetic Supabase migrations with constraints, grants/RLS and restricted RPCs; verify fresh reset, direct API denial and cross-account/PIN fixtures
+- [ ] 2.3 Implement secure session storage, routing and account-switch cleanup in both apps; verify locked storage, deep-link cancellation, stale permission and process restart
+- [ ] 2.4 Implement command idempotency/audit/outbox/error primitives; verify replay before stale-version checks, revoked replay denial, payload mismatch and rollback on audit failure
 
-## 3. Implement identity and both WhatsApp purposes
+## 3. Passkeys, setup and recovery
 
-- [ ] 3.1 After Q04/Q05/Q10/Q19, implement identity mapping, reviewed account status/recovery, and scoped invitations/memberships; verify wrong recipients, revoked roles, phone recovery, and cross-account reads
-- [ ] 3.2 After Q05/Q22 provider approval, integrate signed Supabase Auth delivery hook and common budget reservation without relying on uncommitted Auth rows; verify first three/fourth, direct endpoint bypass, parallel final slot, day reset, and accepted/failed/unknown delivery
-- [ ] 3.3 After Q26, implement separate cryptographic listing challenges and action-bound proof consumption through the same approved budget policy; verify wrong actor/phone/purpose/listing/revision, expiry, attempt limits, replay, and sign-in-code rejection
-- [ ] 3.4 Document provider configuration, rollback, secret handling, and monitoring; verify staging delivery only with authorized test destinations and confirm no unintended SMS fallback
+- [ ] 3.1 Complete T01 native passkey spike for both app origins and platforms; verify signed required UV, wrong-account assertion rejection, direct bypass denial and secure RP association configuration
+- [ ] 3.2 Implement signup/new-device phone setup and atomic shared cap of 3/day/phone at Asia/Kolkata midnight after G06; verify parallel last-slot, rollover, same-event retry, direct Auth route and unknown delivery tests
+- [ ] 3.3 Implement action-bound listing proof with expiry/single-use and server-owned intent mapping; verify wrong purpose/listing/revision, replay, cancellation and lost-response recovery
+- [ ] 3.4 After G03/G04, implement central exceptional recovery and purpose-restricted document intake; verify tenant ID versus lister ID+property papers, incident-specific police/alternative evidence and no routine listing document bundle
+- [ ] 3.5 Complete T02 recovery/reset/session revocation and redaction review; verify partial failures cannot grant access and no OTP/credential/evidence contents enter logs
 
-## 4. Implement categories, listings, and entitlement safety
+## 4. Listing content, moderation and discovery
 
-- [ ] 4.1 After Q25, implement property/unit identity and separate residential/commercial forms/search, editable 11-calendar-month residential default, and explicit commercial term input; verify reload, category switch, invalid relationships, and term snapshots
-- [ ] 4.2 After Q06/Q07, implement 1/5/25 quota transactions for create/copy/restore/transfer/downgrade; verify concurrent boundary tests for all tiers and combined category usage
-- [ ] 4.3 After Q08/Q26, implement versioned submission/review/publication, revision-bound confirmation, moderation/report queue, and archive behavior; verify stale approval, proof mismatch, private visibility, and unchanged active leases
-- [ ] 4.4 After Q19, implement quarantine/sanitized listing media and public projections; verify type/size/content checks, EXIF/private-field removal, cross-owner access, and search/count leakage
-- [ ] 4.5 Add plan UI and, only after Q09/Q21/Q22, approved purchase integration; verify no invented price, forged grants, replayed/out-of-order billing events, and effective entitlement reconciliation
+- [ ] 4.1 Implement residential whole-home/room and commercial forms, saved editable 11-month residential default, explicit commercial term and structured charge/amenity fields; verify category switching and schema validation
+- [ ] 4.2 Implement room/area photo sections, maximum 2, YouTube URL validation and optional floor plan; verify quarantine/content checks, interrupted upload and private identifier redaction
+- [ ] 4.3 Implement authority declaration, concern-only proof, manual approval and proposed/approved revision separation; verify immediate price/availability updates survive concurrent older content approval
+- [ ] 4.4 Implement reports, team-first decisions, rejection reasons and resubmission; verify reports cannot auto-hide and reviewer PIN scope is enforced
+- [ ] 4.5 Implement public society/floor search, filters, configured completeness and tie ordering, verified-contact gate and private favourites; verify no unit/contact leakage, no saved-search alerts and tier cannot override relevance
+- [ ] 4.6 Implement reminder/reconfirmation/30-day pause jobs; verify stale sweep races, archive counting and reconfirmation cannot bypass admin/review/plan restrictions
 
-## 5. Implement rental lifecycle and optional coordination
+## 5. Listing entitlements and subscriptions
 
-- [ ] 5.1 After Q11/Q12, implement viewing/application/review states and consent boundaries; verify reschedule/withdrawal races, applicant isolation, and approval without inventory hold
-- [ ] 5.2 After Q13/Q25, implement offers, shared allocation exclusion constraints, hold expiry/conversion, and contract parties/representatives; verify competing accepts, adjacent terms, stale sweep, and unauthorized company representation
-- [ ] 5.3 After Q13/Q19/Q21, implement execution evidence, versioned terms, inspections/handover prerequisites, and lease activation; verify missing evidence, duplicate activation, and immutable executed terms
-- [ ] 5.4 After Q11/Q15/Q21, implement opt-in coordination agreements and scoped staff assignments with truthful badges; verify plan/service separation, self-managed paths, and no money-custody actions
-- [ ] 5.5 After Q14/Q17, implement renewal/notice/party changes/move-out/closure and responsibility handover; verify allocation conflicts, historical document separation, disputes, and advertisement archive independence
+- [ ] 5.1 Implement account-wide 1/5/25 quota create/copy/archive/restore transactions; verify every tier boundary with real simultaneous requests and mixed residential/commercial inventory
+- [ ] 5.2 Implement scheduled paid-end downgrade selection/newest-created fallback and history-preserving disable mapping; verify creation races, stable ties and no automatic draft publication
+- [ ] 5.3 Implement configurable monthly/annual price snapshots and consented renewal/cancellation after G01/G02; verify unset price refusal, shown totals, cancellation retention and provider-compliant purchase flow
+- [ ] 5.4 Implement authenticated order-aware billing reconciliation and entitlement updates; verify duplicate/forged/stale events, uncertain payments and approved failure/expiry/refund mapping
 
-## 6. Implement informational financial records
+## 6. Staff and viewing facilitation
 
-- [ ] 6.1 After Q16, implement approved schedules, local-date math, minor-unit/currency validation, and uniquely generated charges; verify short months/leap years, backfill/retry, and no unapproved fees
-- [ ] 6.2 After Q11/Q17, implement evidence submission, authorized verification, allocations, and immutable reversal/replacement; verify unverified evidence does not change balance, double posting, parallel partial allocations, and cross-lease/currency denial
-- [ ] 6.3 After Q16/Q17, implement separate deposit/deduction/external-refund records and disputes; verify no rent netting or executed refund, overpayment policy, and settlement review gates
-- [ ] 6.4 Implement approved owner/tenant summaries with reconciled source records; verify aggregate isolation and labels that distinguish obligations, verified external events, disputes, and externally recorded settlements
+- [ ] 6.1 Implement staff self-application and consented GPS-to-PIN mapping with central exception review; verify denied/inaccurate location leaves permissions pending
+- [ ] 6.2 Implement fixed one-PIN staff assignments, multiple staff per PIN, central fallback/reassignment and coverage switch; verify stale-token cross-PIN denial and responsibility reconciliation on staff moves
+- [ ] 6.3 Implement recurring/date-exception availability, adjustable default 30-minute slots and correct lister/responsible-staff editors; verify shared slot selections never create exclusive holds
+- [ ] 6.4 Implement verified-contact standard WhatsApp handoff with live assigned/central/lister routing; verify cancelled/missing WhatsApp never appears sent or confirmed and removed slots refresh safely
 
-## 7. Implement care, documents, and privacy
+## 7. Fixed-quote paid coordination
 
-- [ ] 7.1 After Q18, implement maintenance triage, approval ceilings, quote revisions, permitted emergency guidance, and reopen/closure; verify no stale spending permission and no false emergency dispatch promise
-- [ ] 7.2 Implement versioned inspection comparisons/acknowledgments under Q14/Q18; verify acknowledgment does not imply liability or extend to changed findings
-- [ ] 7.3 After Q19, implement private typed document associations, quarantine/finalization, live-authorized serving for revocation-sensitive files, and approved retention; verify guessed paths, wrong grants, interrupted uploads, warm-cache revocation, and no executed overwrite
-- [ ] 7.4 After Q19/Q21, implement consent history, deletion/export requests, legal holds, and category cleanup; verify active-contract retention review and third-party export redaction
+- [ ] 7.1 Implement manual quote/acceptance records and immutable agreed fee; verify no active fee-change flow and separation from listing subscriptions/tenant rent
+- [ ] 7.2 Implement central activation after confirmed advance fee plus assigned staff/coverage; verify one activation-based cycle and payment-before-staff does not start service early
+- [ ] 7.3 After T03/G02, implement consented monthly renewal, reminder/cancellation and paid-end nonpayment transition; verify calendar boundaries, duplicate/out-of-order events and no invented grace/backdating
+- [ ] 7.4 Implement payment-and-staff-gated resumption and central handover of badge/contact/calendar responsibility; verify listing/history survives service end and revoked staff cannot act
 
-## 8. Complete mobile and reliability acceptance
+## 8. Secure mobile delivery and release evidence
 
-- [ ] 8.1 Implement all core loading/empty/offline/error/pending/permission-lost states and safe draft retention; verify network interruption, double tap, Back/Cancel, picker loss, and original-key retry on iOS/Android
-- [ ] 8.2 Verify VoiceOver/TalkBack, large text, focus/error announcements, contrast, touch targets, and OTP paste across core journeys; document and fix blocking accessibility failures
-- [ ] 8.3 After Q20/Q22/Q24, implement approved external notifications using the in-app inbox as source; verify lost push, revoked recipient, duplicate worker attempts, account-switched devices, and safe notification taps
-- [ ] 8.4 Implement sanitized observability, bounded retries, reconciliation/dead-letter tools, and audit checks; verify provider outages, worker crashes, job replay, and redaction
+- [ ] 8.1 Complete private evidence lifecycle, live-authorized file serving and G04 retention/deletion procedures; verify guessed paths, wrong purpose, partial uploads and warm-cache revocation
+- [ ] 8.2 Implement in-app operational inbox and best-effort push only after approved setup; verify lost push, revoked recipients, account-switched devices and no non-OTP platform WhatsApp
+- [ ] 8.3 Complete accessible loading/error/offline/pending states in both apps; verify VoiceOver/TalkBack, large text, Back/Cancel, picker/process interruption and original-key retry
+- [ ] 8.4 Run exact-revision requirement-linked unit/widget/RLS/Edge/concurrency/integration tests; report passed/failed/blocked/not-run evidence without calling document validation application testing
+- [ ] 8.5 Complete G07 performance/support/incident targets and database-plus-Storage recovery/rollback rehearsal; verify restored hashes and wrong-project/MFC target rejection
+- [ ] 8.6 Obtain separate approval for actual environments, credentials, paid services, real-user evidence and store/pilot publication; verify all relevant G/T gates before enabling advertised journeys
 
-## 9. Release only after business and operational approval
+All implementation tasks remain unchecked. This documentation delivery is not approval to provision, collect documents, charge users or deploy.
 
-- [ ] 9.1 Answer Q21–Q23 and approve dedicated EaseMyLease organization/project/region/budget/providers before provisioning; verify target allowlist rejects MFC and every unrelated environment
-- [ ] 9.2 Run the full requirement-linked unit/widget/RLS/Edge/concurrency/integration suite against the exact release candidate; report passed, failed, blocked, and not-run tests without conflating documentation validation with product tests
-- [ ] 9.3 Complete database-plus-Storage recovery drill, migration/rollback rehearsal, dependency/security review, and approved performance/device targets; verify object hashes and RPO/RTO evidence
-- [ ] 9.4 Review legal/privacy/app-store disclosures, provider consent, support ownership, and all unresolved decision gates; verify no advertised journey depends on disabled behavior
-- [ ] 9.5 Obtain explicit operational approval for real-user pilot/store distribution, run approved end-to-end residential/commercial journeys, and only then archive implemented specifications through OpenSpec after verification
+## Workflow follow-up
 
-No implementation task is marked complete by this documentation delivery. Existing writing/CLI checks are recorded in `docs/openspec-validation.md`; they do not authorize or imply any task above was implemented.
+- After implementation is complete and verified, archive the change through OpenSpec and reconcile the implemented main specifications

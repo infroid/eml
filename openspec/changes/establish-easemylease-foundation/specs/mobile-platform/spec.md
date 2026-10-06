@@ -1,113 +1,113 @@
 ## Purpose
 
-Define one dependable Flutter mobile experience and the security, observability, testing, release, and recovery gates required to operate it safely.
+Define the two Flutter applications and shared secure platform contracts, private evidence handling, reliable operations and release acceptance.
 
 ## ADDED Requirements
 
-### Requirement: MOB-01 One role-aware Flutter application
+### Requirement: MOB-01 Two Flutter apps and one application backend
 
-The product SHALL use Flutter/Dart for one iOS/Android app with reusable role-aware property, tenancy, document, request, and account views. Routing MUST preserve a valid intended destination through sign-in and recheck server permission. It MUST NOT add a web app, admin website, or independent custom backend service under this change. Optional experiences are BLOCKED BY Q24.
+The product SHALL provide separate customer/lister and EML staff/admin Flutter/Dart apps for iOS/Android, sharing reusable code and Supabase Auth/Postgres/private Storage/Edge Functions. It MUST NOT add a web/admin website or independent backend. English SHALL be the UI launch language; user-entered text MUST NOT be restricted further by inference.
 
-#### Scenario: Deep link opens a protected document
-- **WHEN** a signed-out user opens a supported app link
-- **THEN** sign-in is requested, the safe destination is preserved, and current document authority is checked before rendering
+#### Scenario: Staff app install
+- **WHEN** an ordinary customer installs the staff app
+- **THEN** the binary grants no staff authority; server-approved scope is still required
 
-#### Scenario: Duplicate or expired invitation link
-- **WHEN** the same invitation opens from a cold/warm start or after expiry
-- **THEN** one link coordinator prevents duplicate acceptance and the app shows the current accepted/expired state without navigation loops
+#### Scenario: Shared account
+- **WHEN** a lister also searches as a tenant
+- **THEN** the customer app supports both roles without a second subscription identity
 
-### Requirement: MOB-02 Accessible and complete screen states
+### Requirement: MOB-02 Accessible complete mobile states
 
-Every core screen SHALL support loading, empty, content, retryable error, offline/stale, permission-lost, and pending-command states as applicable. Forms MUST retain safe input, identify errors accessibly, support text scaling/screen readers, and use adequate platform touch targets/contrast. Phone OTP entry MUST permit paste and accessible correction without logging the code.
+Core screens SHALL expose loading, empty, offline/stale, error, permission-lost and pending states as applicable. They MUST support accessible labels/focus, large text, adequate touch targets/contrast, safe form preservation and cancellation. Passkey cancellation, OTP paste, picker interruption and permission denial MUST never display false success.
 
-#### Scenario: Large text and screen reader
-- **WHEN** the user enables large text and VoiceOver/TalkBack
-- **THEN** core authentication, listing, application, approval, and maintenance journeys remain operable without clipped required controls or unlabeled actions
+#### Scenario: Assistive technology
+- **WHEN** the user enables VoiceOver/TalkBack and large text
+- **THEN** core signup, listing, review, quote/status and handoff flows remain operable with all required controls accessible
 
-#### Scenario: Picker cancellation or interrupted navigation
-- **WHEN** a user cancels a picker, presses Back/Cancel, or resumes after app termination
-- **THEN** the app returns to a coherent screen, retains permitted drafts, and does not falsely report a successful upload or command
+#### Scenario: Interrupted flow
+- **WHEN** a picker/passkey prompt is cancelled or the app backgrounds
+- **THEN** the app returns to a coherent state and preserves only permitted nonsensitive drafts
 
-### Requirement: MOB-03 Offline honesty and safe retries
+### Requirement: MOB-03 Online authoritative mutations
 
-The app SHALL cache only approved low-sensitivity reads and label last refresh time. Reservations, approvals, verification, lease activation, financial posting, and permission changes MUST require authoritative online acknowledgment. Retrying an uncertain command MUST reuse its idempotency key; an offline queue MUST NOT silently commit consequential actions later.
+Consequential publication, role, recovery, entitlement and service commands SHALL require authoritative online acknowledgment. Low-sensitivity cached reads MUST show stale/refresh information. Unknown outcomes MUST retry/query the original idempotency key; offline queues MUST NOT silently execute approvals, renewals or service activation later.
 
-#### Scenario: Network lost after lease activation request
-- **WHEN** the response is lost after submission
-- **THEN** the UI shows an unknown/pending outcome, queries/retries the original command, and displays the authoritative result without a second activation
+#### Scenario: Lost command response
+- **WHEN** the network drops after a service activation or publication request
+- **THEN** the app shows pending/unknown and resolves the original result without issuing a second action
 
-#### Scenario: Cached permission becomes invalid
-- **WHEN** the app resumes with a cached staff screen after revocation
-- **THEN** refreshing fails safely, cached sensitive content is cleared, and unauthorized controls disappear
+#### Scenario: Permission lost
+- **WHEN** a cached staff view resumes after reassignment
+- **THEN** refresh rechecks scope, clears unauthorized private content and removes forbidden controls
 
-### Requirement: MOB-04 Reliable private notifications
+### Requirement: MOB-04 Push and in-app operational updates
 
-The system SHALL make the authorized in-app inbox the durable notification source and treat optional push as best-effort. Delivery MUST recheck recipient eligibility, use generic lock-screen text, and avoid duplicate business notifications. External channels, preferences, and contact sharing are BLOCKED BY Q20, Q22, and Q24.
+Operational updates SHALL be visible in an authorized in-app inbox with best-effort push. Platform-sent WhatsApp SHALL be OTP-only. Notification delivery MUST recheck recipient scope, avoid sensitive lock-screen details and deduplicate events. Saved-search matching alerts MUST NOT be introduced.
 
-#### Scenario: Push delivery fails
-- **WHEN** the provider rejects or loses a push
-- **THEN** the committed business event and in-app notification remain correct and the user can discover them on refresh
+#### Scenario: Push fails
+- **WHEN** push is denied or provider delivery fails
+- **THEN** the durable in-app status remains available and the underlying transaction is not rolled back
 
-#### Scenario: Recipient loses access before dispatch
-- **WHEN** a pending notification is processed after a relationship is revoked
-- **THEN** confidential delivery is suppressed and a tap on any old notification rechecks access
+#### Scenario: Recipient revoked
+- **WHEN** a queued update targets a removed staff member
+- **THEN** private delivery is suppressed and old notification taps reauthorize the destination
 
-### Requirement: MOB-05 Auditable atomic commands and jobs
+### Requirement: MOB-05 Private evidence and file lifecycle
 
-Consequential commands SHALL commit the business change, audit event, idempotency result, and required outbox event together. Jobs MUST have unique business keys, bounded retries, and visible dead-letter/reconciliation states. Audit records MUST identify actor/source, operation, scope, timestamp, reason, and safe before/after reference without secrets or private document contents.
+Government ID, property registration, police/alternative recovery documents and reviewer-requested authority proof SHALL use private typed associations and purpose-restricted access. Uploads MUST be validated/quarantined and never added to public media. Live collection is gated by G03/G04; document possession/path knowledge MUST NOT authorize access.
 
-#### Scenario: Transaction fails while writing audit
-- **WHEN** a required audit/outbox/idempotency write fails
-- **THEN** the business transaction rolls back rather than leaving an unaudited partial mutation
+#### Scenario: Guessed path
+- **WHEN** a user or normal moderator guesses another recovery document object key
+- **THEN** Storage and serving authorization deny access
 
-#### Scenario: Worker crashes after provider acceptance
-- **WHEN** a notification worker restarts after an uncertain provider outcome
-- **THEN** it reconciles or uses the provider-supported idempotency strategy and does not recreate the underlying business event
+#### Scenario: Partial evidence upload
+- **WHEN** an upload fails before validation/finalization
+- **THEN** no usable evidence is exposed and the case stays incomplete without a false recovery approval
 
-### Requirement: MOB-06 Defense-in-depth data boundaries
+### Requirement: MOB-06 Security, retention and revocation
 
-The backend SHALL apply explicit database grants plus RLS, safe views, protected command execution, and private Storage policies. Mobile builds MUST contain no service-role/provider secret. User-editable metadata MUST NOT authorize access. Logs/analytics MUST exclude OTPs, tokens, full phone numbers, signed document URLs, and unnecessary personal data.
+The backend SHALL apply explicit grants/RLS, safe views, restricted RPCs and private Storage. Revocation-sensitive files MUST use live-authorized serving with tested cache behavior; bearer-link expiry alone is insufficient. No secrets/OTPs/document contents may appear in app builds/logs. Retention/deletion/export remain G04; downloaded copies cannot be recalled.
 
-#### Scenario: Direct Data API bypass attempt
-- **WHEN** an authenticated caller avoids the app and invokes tables, RPCs, views, or Storage directly
-- **THEN** they cannot bypass row scope, change protected columns, invoke service-only functions, or obtain private data
+#### Scenario: Direct API bypass
+- **WHEN** a caller avoids either app and accesses tables/views/RPCs/Storage
+- **THEN** the same row, column, function and purpose restrictions hold
 
-#### Scenario: Secret is included in a build or log
-- **WHEN** automated scans detect a forbidden key/token or sensitive payload
-- **THEN** the release gate fails and the incident/rotation process is used where exposure occurred
+#### Scenario: Warm-cache revoked grant
+- **WHEN** a document grant is revoked after prior access
+- **THEN** new access under the tested serving path is denied without claiming already downloaded copies are recoverable
 
-### Requirement: MOB-07 Executable acceptance and regression tests
+### Requirement: MOB-07 Atomic audit and retryable jobs
 
-Implementation SHALL include unit, widget, database/RLS, Edge contract, concurrency, and iOS/Android integration tests tracing these requirements. Tests MUST cover cross-role denial and interrupted/repeated flows, not only happy paths. Device matrix, performance targets, and pilot scale are BLOCKED BY Q23; missing tests cannot be represented as passed.
+Consequential transactions SHALL commit their business state, audit, idempotency result and required outbox event together. Jobs MUST have stable business keys, bounded retries and reconciliation/dead-letter states. External provider uncertainty MUST NOT duplicate charges, sends, grants or activation.
 
-#### Scenario: Listing cap test uses simultaneous requests
-- **WHEN** the quota test runs under real concurrent database transactions
-- **THEN** the final persisted count respects the approved cap and retry results are consistent
+#### Scenario: Audit write failure
+- **WHEN** a required audit/idempotency/outbox write fails
+- **THEN** the associated business mutation rolls back
 
-#### Scenario: New release changes a workflow
-- **WHEN** a release candidate is built
-- **THEN** all affected requirement scenarios and negative permission tests run against that exact revision, with passed/failed/not-run evidence recorded
+#### Scenario: Worker retry
+- **WHEN** a worker restarts after uncertain provider acceptance
+- **THEN** it reconciles the original correlation/business key rather than assuming failure and creating a duplicate side effect
 
-### Requirement: MOB-08 Gated release and isolated environments
+### Requirement: MOB-08 Tested gated release and isolation
 
-The system SHALL develop with synthetic local data, pin tested dependencies/SDKs, and use separately approved EaseMyLease environments. The unrelated MFC project MUST NOT be accessed or modified. Provisioning, persistent credentials, paid providers, domain changes, app signing/store publication, and real-user rollout remain BLOCKED BY Q10, Q19, and Q21–Q23 plus explicit operational approval.
+Implementation SHALL include requirement-linked unit/widget/RLS/contract/concurrency/iOS/Android tests and exact-revision evidence. Local synthetic data SHALL precede approved dedicated EaseMyLease environments. MFC MUST remain untouched. Paid providers, credentials, live data, domain/store publishing and production release are gated by G01–G07 and explicit operational approval.
 
-#### Scenario: Configuration points to another project
-- **WHEN** a migration or deployment target is not the approved EaseMyLease environment
-- **THEN** preflight fails before reading/writing application data or applying migrations
+#### Scenario: Wrong target
+- **WHEN** deployment preflight identifies an unapproved project including MFC
+- **THEN** it stops before reading/mutating application data or applying schema changes
 
-#### Scenario: Business question remains unanswered
-- **WHEN** a release includes behavior with an unresolved blocking question
-- **THEN** that behavior remains disabled and the release is blocked if it is required for the advertised journey
+#### Scenario: Unresolved release gate
+- **WHEN** a required capability depends on unresolved policy/provider/security evidence
+- **THEN** the affected live feature stays disabled and no advertised journey is called ready
 
-### Requirement: MOB-09 Observable and recoverable operation
+### Requirement: MOB-09 Recoverable observable operations
 
-The system SHALL monitor sanitized command failure rates, quota/provider outcomes, job lag, reconciliation needs, and audit coverage, with named incident ownership. Backup/restore MUST cover both database records and Storage objects with verified integrity. Capacity, retention, RPO/RTO, support coverage, and alert thresholds are BLOCKED BY Q19, Q22, and Q23.
+The platform SHALL monitor sanitized auth/provider failures, queue lag, payment uncertainty, access denials and audit coverage. Recovery MUST verify both database records and Storage bytes, with approved incident ownership, capacity and RPO/RTO targets under G07. Structural OpenSpec validation MUST NOT be described as application tests.
 
-#### Scenario: Database restores but a document object is missing
-- **WHEN** a recovery drill finds a metadata reference without matching object bytes
-- **THEN** recovery fails its completeness check and the missing-object procedure is exercised rather than declaring success
+#### Scenario: Missing restored file
+- **WHEN** database recovery succeeds but a referenced private object is missing
+- **THEN** the recovery drill fails completeness rather than reporting a complete restore
 
-#### Scenario: OTP provider outage
-- **WHEN** dispatch errors exceed the approved alert policy
-- **THEN** operations can inspect sanitized outcomes, stop unsafe retries, and communicate truthful availability without exposing OTPs or disabling the quota safeguard
+#### Scenario: Provider outage
+- **WHEN** OTP or payment processing becomes uncertain
+- **THEN** operations can inspect sanitized outcomes, stop unsafe retries and show truthful pending/service states

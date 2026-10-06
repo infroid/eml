@@ -1,71 +1,89 @@
 ## Purpose
 
-Define the confirmed Free, Pro, and Max listing limits and transactional enforcement without inventing prices, billing arrangements, or downgrade policies.
+Define approved listing capacities, atomic enforcement, customer subscription behavior, configurable prices and safe downgrade retention.
 
 ## ADDED Requirements
 
-### Requirement: PLAN-01 Fixed numerical plan limits
+### Requirement: PLAN-01 Account capacities and core parity
 
-The system SHALL enforce Free = 1, Pro = 5, and Max = 25 as backend listing limits for the approved accountable identity. The identity and counted-state predicate are BLOCKED BY Q04 and Q06. A role switch, collaborator, staff-on-behalf action, or device change MUST NOT produce an independent allowance for the same approved quota owner.
+Free, Pro and Max SHALL provide the same core features with respective listing caps 1, 5 and 25. Every non-archived listing, including draft, paused, rejected and pending-review content, SHALL count against its accountable lister. Residential/commercial categories and devices MUST share the allowance. The approved search-tier tie-break is a specific exception, not general feature gating.
 
-#### Scenario: Boundary values for each tier
-- **WHEN** a person has N counted listings under a tier whose cap is N, for N in 1, 5, and 25
-- **THEN** another counted listing is refused with the current cap/usage and no partial listing insertion
+#### Scenario: Capacity boundary
+- **WHEN** an account already has N counted listings under cap N of 1, 5 or 25
+- **THEN** another counted listing is refused without partial creation
 
-#### Scenario: Residential and commercial listings share entitlement
-- **WHEN** the same quota owner lists both residential and commercial units
-- **THEN** both categories participate in the same approved listing allowance rather than silently receiving separate caps
+#### Scenario: Mixed categories
+- **WHEN** an account creates residential and commercial listings on two devices
+- **THEN** all participate in one allowance; no role/category/device creates an extra quota
 
-### Requirement: PLAN-02 Atomic slot acquisition and idempotency
+### Requirement: PLAN-02 Atomic quota mutations
 
-Every operation that increases counted listings SHALL lock/reconcile the quota owner and effective entitlement, evaluate the approved predicate, and commit the listing, usage, audit, and idempotency outcome atomically. Client-provided plan labels or preflight checks MUST NOT grant slots. Implementation of the final predicate is BLOCKED BY Q06.
+Create, copy, restore and every operation increasing counted inventory SHALL serialize on the effective account entitlement, validate capacity and commit business/audit/idempotency results atomically. Client plan labels or preflight counts MUST NOT grant capacity. Archiving SHALL free a slot; restoring MUST reacquire one.
 
-#### Scenario: Two devices create at the last slot
-- **WHEN** two authorized commands race for one remaining slot
-- **THEN** at most one new counted listing commits and the loser receives a deterministic limit conflict
+#### Scenario: Last-slot race
+- **WHEN** two devices create distinct listings with one slot left
+- **THEN** at most one new listing commits and the other receives a limit conflict
 
-#### Scenario: Create succeeds but response is lost
-- **WHEN** the same actor retries the same operation/key/payload after a timeout
-- **THEN** the committed listing ID is returned and no second slot is consumed
-- **AND** a changed payload with the same key is rejected
+#### Scenario: Lost response
+- **WHEN** a create command is retried with the same actor/key/payload
+- **THEN** it returns the committed listing without charging another slot; changed payload under the same key is rejected
 
-### Requirement: PLAN-03 Restore, transfer, and duplicate safeguards
+### Requirement: PLAN-03 History-preserving disable and restore
 
-The system SHALL apply the same enforcement path to restores, copies, primary-lister changes, staff-created listings, and ownership transfers. A transfer MUST lock affected quota owners in a stable order and preserve record history. Archive/duplicate/counting semantics are BLOCKED BY Q06; an archive MUST NOT terminate a lease or release its allocation.
+Plan disabling and archive actions SHALL preserve listing/review/media history. Re-enabling MUST recheck quota, freshness, moderation and current authority. A retained draft or unapproved listing MUST NOT become public merely because a plan permits capacity. No unapproved shared broker workspace or team allowance SHALL be created.
 
-#### Scenario: Restore after capacity filled elsewhere
-- **WHEN** an owner attempts to restore a listing that would exceed the current allowance
-- **THEN** restoration is denied and the archive/history remains intact
+#### Scenario: Restore at capacity
+- **WHEN** a lister restores a disabled/archived listing while full
+- **THEN** restoration fails and existing records remain unchanged
 
-#### Scenario: Transfer targets a full quota owner
-- **WHEN** an otherwise authorized transfer would exceed the receiving owner's allowance
-- **THEN** the whole transfer fails and the original ownership/quota remain unchanged
+#### Scenario: Retained unapproved draft
+- **WHEN** a downgrade retention set includes a draft
+- **THEN** it occupies its allowed slot but stays unapproved and nonpublic
 
-### Requirement: PLAN-04 Safe effective plan changes
+### Requirement: PLAN-04 End-of-period downgrade selection
 
-The system SHALL apply entitlement changes at explicit server times and preserve leases, documents, financial history, and necessary access. Lower-limit timing, grace, retained-set selection, and fallback are BLOCKED BY Q07. It MUST NOT silently delete records, cancel tenancies, or leave unbounded counted inventory after an approved hard-cap change.
+Requested paid-plan downgrades SHALL take effect at the paid-period end. The lister may choose retained listings before that time; otherwise retain the most recently created N permitted by the new tier and disable excess without deletion. Editing MUST NOT change creation-order priority. The transaction MUST reconcile simultaneous listing changes under the same quota lock.
 
-#### Scenario: Downgrade with approved retained set
-- **WHEN** a lower cap becomes effective under an approved policy
-- **THEN** the approved retained advertisements and effective entitlement are applied in one serialized transaction
-- **AND** surplus advertising changes do not modify active lease allocations or balances
+#### Scenario: No selection
+- **WHEN** a paid period ends with no retained set chosen
+- **THEN** the newest-created N are retained, creation-time ties use stable ID order, and excess are disabled with history preserved
 
-#### Scenario: Listing creation races with downgrade
-- **WHEN** creation and an effective downgrade run concurrently
-- **THEN** both use the same quota lock and the final committed state respects the effective policy
+#### Scenario: Creation races with downgrade
+- **WHEN** a listing creation and scheduled downgrade run concurrently
+- **THEN** the final state follows one serialized effective entitlement and never exceeds its counted cap
 
-### Requirement: PLAN-05 Trusted grants and gated billing
+### Requirement: PLAN-05 Configurable monthly and annual offers
 
-The system SHALL accept plan grants only from authorized auditable administration or a separately approved verified billing source. Paid checkout, price displays, trials, refunds, store purchases, and provider integration are BLOCKED BY Q09, Q21, and Q22. The system MUST NOT treat a mobile success screen or unsigned webhook as proof of purchase.
+Pro/Max SHALL support monthly and annual prices as configuration, with actual amounts/currency/taxes decided before launch. Checkout MUST show the approved payable total and period, not an invented price/discount/trial. Purchase integration and store/provider policy remain G01/G02; absent valid price configuration SHALL disable sale rather than treat it as free.
 
-#### Scenario: Forged upgrade request
-- **WHEN** a client writes `plan=Max` or supplies an unverified purchase receipt
-- **THEN** no entitlement change occurs
+#### Scenario: Unset price
+- **WHEN** an administrator has not configured an approved plan amount
+- **THEN** users may view capacity information but cannot buy a guessed/zero-price subscription
 
-#### Scenario: Approved provider event is replayed or out of order
-- **WHEN** a future approved billing integration receives duplicate or stale lifecycle events
-- **THEN** it verifies the source and reconciles authoritative effective entitlement once without extending a cancelled plan by replay
+#### Scenario: Quoted checkout
+- **WHEN** a customer chooses an available period
+- **THEN** the purchase uses a versioned price snapshot and clearly displays its total, currency and recurrence
 
-#### Scenario: Billing has not been approved
-- **WHEN** the app shows account plan information before Q09 is resolved
-- **THEN** it may display the current authorized allowance but cannot advertise invented prices or initiate a paid upgrade
+### Requirement: PLAN-06 Consented renewal and cancellation
+
+Pro/Max subscriptions SHALL auto-renew only with recorded customer consent, renewal reminders and easy cancellation. Cancellation MUST prevent future renewal while preserving paid capacity through the current entitlement end. Provider failure/expiry/refund mapping remains G02 and MUST NOT be invented from a client success screen.
+
+#### Scenario: Cancel renewal
+- **WHEN** a paid customer cancels auto-renewal
+- **THEN** the cancellation is recorded with provider reconciliation and the current paid entitlement is not removed early
+
+#### Scenario: No consent
+- **WHEN** a subscription has no valid recurring authorization
+- **THEN** the system cannot initiate an automatic renewal merely because monthly/annual plans exist
+
+### Requirement: PLAN-07 Trusted billing reconciliation
+
+Entitlements SHALL derive from authorized trusted records and verified provider events. Events MUST be authenticated, idempotent and reconciled against authoritative provider state when out of order or ambiguous. The app MUST NOT grant a tier from user metadata, an unsigned callback, or an unverified receipt.
+
+#### Scenario: Duplicate or delayed event
+- **WHEN** a paid event is replayed after a newer cancellation/expiry
+- **THEN** reconciliation preserves the correct effective entitlement without duplicate extension
+
+#### Scenario: Forged upgrade
+- **WHEN** a client writes plan=Max or claims payment succeeded
+- **THEN** no entitlement changes without trusted verification

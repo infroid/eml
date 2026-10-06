@@ -1,38 +1,28 @@
 schema: spec-driven
-
 context: |
-  Scope is one Flutter/Dart mobile app for iOS and Android with Supabase as the sole application backend.
-  Do not add a web app, admin website, separate staff app, or independently hosted API service.
-  Public owners can list; the confirmed allowances are Free 1, Pro 5, and Max 25 listings per person.
-  Residential and commercial properties must be clearly separated. Residential terms start at an editable 11-month default; no universal commercial legal default is approved.
-  Managed service means coordination only, with no collection, custody, transfer, or payout of client money.
-  WhatsApp OTP supports both sign-in and listing confirmation; the limit is 3 per user per day. Unapproved details of counting, reset, failure handling, and purpose sharing remain decisions to resolve.
-  All business-changing proposals and external setup require the recorded approval gates before implementation.
-
+  EaseMyLease (infroid/eml) is a greenfield documentation-only project.
+  Owner decisions through 2026-10-06 are recorded as D01-D24 in the change's business-questions.md.
+  Two Flutter/Dart iOS/Android apps: customer/lister and EML staff/admin, sharing reusable code and Supabase.
+  Backend: Supabase Auth/Postgres/private Storage/Edge Functions; no independent backend or web/admin website.
+  Routine auth/listing confirmation: passkeys with OS biometrics/PIN fallback. WhatsApp OTP only signup/new-device setup.
+  OTP cap of 3 per phone/day at 00:00 Asia/Kolkata; failure semantics explicitly gated.
+  Nationwide residential/commercial listings; whole homes and rooms; editable 11-calendar-month residential default.
+  Manual moderation; all non-archived count under Free 1 / Pro 5 / Max 25; paid-end downgrade selected/newest-created fallback.
+  Price/availability edits immediate; material content reviewed with previous approved version public.
+  WhatsApp direct user handoff and shared viewing slots; no final in-app booking confirmation/chat.
+  Staff self-apply with GPS-derived PIN, central approval/manual fallback, fixed one-PIN assignment and central oversight.
+  Coordination coverage separately switched per PIN; one responsible staff/property; fixed monthly manual quote, prepaid activation.
+  Consented renewal; paid-end cancellation/nonpayment; payment-and-staff-gated resumption. No fee-change workflow.
+  Configurable paid listing prices with amounts before launch; EML fees separate from tenant rent/deposit custody, which is excluded.
+  Central exceptional recovery evidence and legal wording follow D07 exactly; no blanket FIR-law claim.
+  Do not revive unapproved tenancy/ledger/repair expansion or rejected saved-search alerts/broker workspaces.
+  MFC must not be read, reused or modified. All app implementation and operational setup remain future work.
 rules:
-  proposal:
-    - Distinguish confirmed user requirements from proposed behavior and unresolved decisions.
-    - Name durable capabilities and preserve their exact paths between the proposal and delta specs.
   specs:
-    - Use stable requirement IDs and at least one concrete four-hash Scenario per requirement with WHEN and THEN outcomes.
-    - Include unauthorized access, failure, retry, concurrency, and interrupted mobile behavior where relevant.
-    - Never turn an unresolved business choice into an authoritative default; identify the decision gate.
-  design:
-    - Keep implementation details in the design and data contracts, not in behavioral requirements.
-    - Identify decisions that block a feature separately from genuinely deferrable open questions.
-    - Explain backend enforcement and how direct API access, stale sessions, and concurrent requests are handled.
+    - Use ADDED deltas for the unimplemented foundation; do not pretend main specs already exist.
+    - Every requirement must contain SHALL or MUST and at least one WHEN/THEN scenario.
+    - Keep requirement prose under 500 characters and use consistent test traceability.
+    - Separate approved product behavior from G01-G08 launch/policy gates and T01-T04 engineering verification.
   tasks:
-    - Keep implementation work unchecked until it is implemented and its stated verification passes.
-    - Include verification in every task and keep unit, policy, and contract tests with the work they test.
-    - Resolve relevant blocking decisions before executing or finalizing affected implementation tasks.
-
-operations:
-  apply:
-    guidance:
-      - Read the decision register and honor every approval gate before implementing affected behavior.
-      - Artifact completeness is not business approval, implementation completion, or release readiness.
-      - Do not provision infrastructure, configure provider credentials, alter live data, or publish builds without separate authorization.
-  archive:
-    guidance:
-      - Keep this proposed foundation change active until approved behavior is implemented and verified.
-      - Do not merge proposed delta specs into the main spec baseline merely to make planning appear complete.
+    - Keep implementation tasks unchecked until implemented and verified.
+    - Put tests and negative permission cases beside each implementation task.
