@@ -1,6 +1,6 @@
 # Access and test acceptance
 
-No application tests have run: this repository remains documentation only. The tests below are required implementation evidence, separate from OpenSpec structural validation. Business scope is D01–D24; unresolved release inputs are G01–G08 and technical verification T01–T04.
+No application tests have run: this repository remains documentation only. The tests below are required implementation evidence, separate from OpenSpec structural validation. Business scope is D01–D24; release inputs are G01–G09 (G06 is resolved) and technical verification T01–T04.
 
 ## Server access matrix
 
@@ -18,13 +18,16 @@ Every cell is a proposed least-privilege implementation of the confirmed respons
 | Favourites | Deny | Own | Own customer account only | No blanket private-favourites access |
 | Viewing availability read | Public eligible listings | Read/select | Read | Read |
 | Viewing availability write | Deny | Own self-managed listing | Responsible managed property | Approved handover/reassignment |
-| Passkey action proof / OTP budget | Deny except protected setup flow | Own safe response; no trusted-state direct writes | Same account boundary | No OTP/passkey secret access |
+| Setup OTP budget | Deny setup sends; provider sign-in entry only | Own safe response after verified Google/Apple setup session; no direct counter writes | Same setup account boundary | No OTP values or arbitrary counter resets |
+| Passkey action proof | Deny | Own currently authorized listing/action proof; no provider re-login policy inferred from G09 | Same current-account/action boundary | No passkey secret access |
 | Listing entitlement/billing | Deny | Own summary/purchase/cancel flow | No arbitrary tier grant | Approved billing operations with audit |
 | Coordination quote/service | Deny | Own quote/status/cancel request | Assigned necessary operational subset | Quote/payment-backed transition/assignment |
 | Staff application | Deny | Own application | Own status | Review/approve/reject |
 | PIN/property/coverage assignment | Deny | Deny | Read own; no self-grant | Named audited commands |
 | Notifications/device tokens | Deny | Own | Own | No unrestricted inbox access |
 | Audit | Deny | Curated own timeline | Necessary PIN/property subset | Approved administrative/security scope |
+
+A Google/Apple-authenticated but phone/passkey-setup-incomplete account may access only its permitted setup/profile flow and public browsing; it is not automatically a verified contact-ready account or staff member. Verify same-user phone binding and generic non-enumerating responses to cross-account phone collisions. Linked provider identities share the server-owned EML quota owner.
 
 A recovery intake must not expose an account's old private data to a claimant before verification. Normal listing proof and recovery evidence have separate grants. Verify both database and Storage/serving authorization; no signed URL or folder name acts as a permanent entitlement.
 
@@ -36,7 +39,7 @@ For every exposed relation/view/function/storage route, test valid access plus u
 
 ## Cross-domain acceptance suites
 
-- **A1 Setup/passkey/recovery:** three sends/fourth refusal; shared signup/setup budget; Asia/Kolkata rollover; same-event retry; direct Auth bypass; wrong actor/listing/revision/purpose; UV missing; cancelled enrollment; lost-phone versus deactivated-number evidence; tenant/lister distinction; secure reset partial failure and replay
+- **A1 Setup/passkey/recovery:** Google/Apple before phone entry; same-UID phone verification; three inclusive attempts/fourth refusal for both account and phone; shared signup/setup budgets; failed/unknown outcomes never refunded; different-phone same-account and same-phone different-account concurrency; linked-provider switch; Asia/Kolkata rollover; old-intent retry across midnight without another send; direct Auth bypass; wrong actor/listing/revision/purpose; UV missing; cancelled enrollment; lost-phone versus deactivated-number evidence; tenant/lister distinction; secure reset partial failure and replay
 - **A2 Publication/discovery:** initial manual approval; private proposed edits while approved version remains public; immediate price update concurrent with content approval; public building/floor but no unit number; concern-only proof; report does not hide automatically; rejection/resubmit; photo caps/floor-plan optional; completeness/tier precedence; private favourite visibility
 - **A3 Capacity/subscriptions:** each 1/5/25 boundary under real concurrent transactions; combined categories/devices; create/restore/downgrade races; immutable creation fallback; retained draft not published; undefined price disabled; consent/cancel; signature/duplicate/out-of-order provider events
 - **A4 Viewing:** recurring/date-exception/30-minute default; multiple same-slot selectors; removed slot; no exclusive hold; WhatsApp unavailable/cancelled; no sent/confirmed claim; current staff/central/lister routing
@@ -50,14 +53,15 @@ Every named scenario in each requirement is a mandatory acceptance case. Each re
 
 | Requirement | Planned test group | Required scenario cases |
 | --- | --- | --- |
-| AUTH-01 | T-AUTH-01 | Register after phone verification; Routine sign-in |
-| AUTH-02 | T-AUTH-02 | Concurrent final slot; Daily rollover and replay; Direct endpoint bypass |
+| AUTH-01 | T-AUTH-01 | Provider authentication before phone entry; Register after phone verification; Existing passkey path |
+| AUTH-02 | T-AUTH-02 | Concurrent final slot; Failure is included; Phone and provider switching; Daily rollover and replay; Direct endpoint bypass; Enclosing Auth operation rolls back |
 | AUTH-03 | T-AUTH-03 | Wrong account or revision; Replay and missing verification |
 | AUTH-04 | T-AUTH-04 | Provider timeout; Another phone setup |
 | AUTH-05 | T-AUTH-05 | Cross-account request; Revoked staff token |
 | AUTH-06 | T-AUTH-06 | Tenant recovery; Lister recovery |
 | AUTH-07 | T-AUTH-07 | Lost or stolen device; Deactivated or reassigned number |
 | AUTH-08 | T-AUTH-08 | Storage locked; Account changes during upload |
+| AUTH-09 | T-AUTH-09 | Different provider credential; Phone already bound elsewhere; Session changes during verification |
 | LIST-01 | T-LIST-01 | Editable residential default; Commercial term and room type |
 | LIST-02 | T-LIST-02 | Routine submission; Reviewer concern |
 | LIST-03 | T-LIST-03 | Pending material edit; Price update races with review |

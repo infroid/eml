@@ -1,6 +1,6 @@
 # Confirmed decisions and remaining launch inputs
 
-Reconciled through **6 October 2026**. This replaces the obsolete “three answered, 23 pending” summary. The original Q01–Q26 IDs are retained below for history; answered subquestions are not reopened. Latest explicit owner corrections take precedence over earlier recommendations. Technical safeguards are proposed engineering requirements, not invented business approvals.
+Reconciled through **7 October 2026**. This replaces the obsolete “three answered, 23 pending” summary. The original Q01–Q26 IDs are retained below for history; answered subquestions are not reopened. Latest explicit owner corrections take precedence over earlier recommendations. Technical safeguards are proposed engineering requirements, not invented business approvals.
 
 ## Confirmed product contract
 
@@ -10,8 +10,8 @@ Reconciled through **6 October 2026**. This replaces the obsolete “three answe
 | D02 | Nationwide listings; coordination eligibility controlled by PIN code, independently enabled by central admin | Oct 3–4 |
 | D03 | Separate residential/commercial flows. Residential entire homes and individual rooms. Editable residential default 11 calendar months; lister may specify terms. Commercial offices, shops/showrooms and warehouses plus broad subtype coverage direction; no invented universal legal term | Oct 1, Oct 3 |
 | D04 | Owners, authorized brokers and property-management businesses may list; roles and brokerage disclosed. One account can list and enquire. No shared broker/business staff workspace or team billing | Oct 3 |
-| D05 | Routine sign-in and listing confirmation use passkeys. Biometrics or OS PIN/passcode accepted. WhatsApp OTP verifies the phone for signup and new-device passkey setup, not routine listing actions | Oct 3 |
-| D06 | Signup/new-device setup share three WhatsApp OTPs per phone number per day, reset 00:00 Asia/Kolkata. Remaining allowance/reset should be clear | Oct 3 |
+| D05 | Google/Apple sign-in establishes the account before phone entry and WhatsApp setup OTP. Passkey enrollment and listing/sensitive-action verification remain; OS PIN/passcode accepted. Future ordinary social-versus-passkey login role is G09, not silently decided | Oct 3, Oct 7 |
+| D06 | All-inclusive maximum three new OTP attempts per account AND per phone/day across signup/new-device setup; failed/unknown sends included. Both counters reset 00:00 Asia/Kolkata. One immutable transport retry does not count/send twice. Phone or linked-provider switching creates no extra account allowance | Oct 3, Oct 7 |
 | D07 | Central-admin exceptional recovery when all passkeys and old phone are inaccessible: tenants government ID; listers additionally property registration document. Actual lost/stolen phone/SIM requires appropriate police documentation such as loss report/FIR as applicable. Deactivated/reassigned numbers allow central-admin alternative evidence. This is EML policy, not a blanket Indian-law FIR mandate | Oct 6 |
 | D08 | Authority-to-list declaration routinely; documentary proof only when a reviewer finds concern. Exceptional recovery evidence is a separate policy | Oct 6 |
 | D09 | Every listing needs manual EML approval. Photos, description, location and type edits require re-review; price/availability edits are immediate. Prior approved version stays public while changes are reviewed; owner can pause immediately | Oct 3 |
@@ -39,7 +39,7 @@ Reconciled through **6 October 2026**. This replaces the obsolete “three answe
 | Q02 | Answered D24; EML's own service subscriptions D22–23 are not rent custody |
 | Q03 | Superseded: October 1 OTP-for-both replaced by D05 |
 | Q04 | Core account and recovery choices D04–07 answered; evidence handling/provider details gated below |
-| Q05 | Purposes, shared phone budget and timezone answered D05–06; failed/unknown-delivery counting remains G06 |
+| Q05 | Answered D05–06: Google/Apple precedes phone/OTP, account AND phone cap3, all failures included, existing India midnight reset. G06 resolved; no failure-count question remains |
 | Q06 | All-non-archived counting answered D11; no broker workspace D04 |
 | Q07 | Requested downgrade timing, retention choice and fallback answered D11; technical disabled/archive mapping in design |
 | Q08 | Lister eligibility, authority declaration, review/edit/report/rejection rules answered D04/D08–10 |
@@ -71,17 +71,19 @@ No currently unanswered chat question is asserted here. These are bounded launch
 - **G03 — Operator/legal launch details:** operating entity/contact, jurisdiction-appropriate terms/privacy/consent, eligibility/age, currency display and lawful sensitive-document handling. No universal commercial duration, 11-month legal exemption, or blanket FIR mandate
 - **G04 — Private evidence lifecycle:** approve minimal fields, permitted central reviewers, redaction, retention/deletion/holds and secure collection instructions for government ID, property papers and police/alternative evidence. No automatic collection in routine listing flow
 - **G05 — Infrastructure and service inputs:** dedicated EaseMyLease test/production targets/region/budget, stable passkey RP domain/app signing associations, WhatsApp sender/templates/cost, push credentials, GPS/PIN provider and actual enabled PIN/work-contact data. Do not access or modify MFC
-- **G06 — OTP failure counting:** approved cap/reset/purposes are settled. Decide treatment of definitively failed versus unknown dispatches before live delivery. Conservative technical recommendation: reserve before sending, count ambiguous outcomes, deduplicate the same event; a failed/unknown dispatch is never an excuse for unbounded sends
+- **G06 — Resolved 7 October: inclusive OTP counting.** All admitted new attempts consume both account and phone budgets, including definitive failures and ambiguous outcomes. No refunds/free resends. Deduplicate the same intent without an additional send. Earlier recommendations to exempt known pre-dispatch failures are superseded; implementation verification remains T02
 - **G07 — Release operations:** supported OS/device matrix, measurable performance/support/backup targets and incident owner; verify both database and Storage recovery
 - **G08 — Form/ranking details:** finalize commercial subtype field schema and how photo sections apply to open/non-room inventory; the owner specified 1–2 photos per room, but mandatory minimum one versus maximum two needs explicit validation wording. Floor plan is already optional. Choose transparent completeness weights and deterministic relevance bands without changing approved precedence
+
+- **G09 — Ordinary returning-login role:** Google/Apple-before-phone/setup is confirmed. Clarify whether returning users should be offered Google/Apple alongside passkeys, or whether Google/Apple is only an onboarding/new-device prerequisite. Preserve approved passkey enrollment and listing/sensitive-action proof; do not invent mandatory social sign-in on every ordinary return or treat OAuth alone as sensitive-action approval
 
 ## Technical validation gates
 
 - **T01:** prove native passkeys, required server-verified user verification and action-bound listing proofs on both apps/platforms. Supabase's experimental native support and default preferred UV do not establish mandatory fresh verification. No local biometric boolean or client flag authorizes publication
-- **T02:** prove OTP hook bypass resistance, per-phone atomic counter and recovery/session revocation; no plaintext OTP, document contents or credentials in logs
+- **T02:** prove Google/Apple session validation, same-account authenticated phone binding, safe provider identity linking, atomic account-plus-phone counters, inclusive failure accounting, hook/direct-endpoint bypass denial and recovery/session revocation. A provider account must not accidentally become a separate phone-only account; no plaintext OTP, document contents or credentials in logs
 - **T03:** prove payment authenticity/idempotency/out-of-order reconciliation, stable monthly boundaries, cancelled mandates and recovery from uncertain provider outcomes before enabling recurring charges
 - **T04:** prove PIN/property RLS, private-file serving/cache revocation, public unit-number exclusion and staff revocation with existing tokens
 
 ## Explicit corrections preserved
 
-Saved-search approval was corrected to **no**. Floor-plan “must” was corrected to **optional**. The proposed same-app staff section was replaced by **two apps**. An accepted fee-change idea was later overridden by **fixed fee/no change flow**. OTP-for-both was replaced by **passkey actions plus signup/setup OTP**. Appropriate police documentation is a deliberate **EML recovery policy**, not an asserted legal obligation applying to every lost number.
+Saved-search approval was corrected to **no**. Floor-plan “must” was corrected to **optional**. The proposed same-app staff section was replaced by **two apps**. An accepted fee-change idea was later overridden by **fixed fee/no change flow**. OTP-for-both was replaced by **passkey actions plus signup/setup OTP**, then refined to **Google/Apple before phone setup and all-inclusive account-plus-phone limits** on October 7. The previous failed-send exemption recommendation is superseded. Appropriate police documentation is a deliberate **EML recovery policy**, not an asserted legal obligation applying to every lost number.

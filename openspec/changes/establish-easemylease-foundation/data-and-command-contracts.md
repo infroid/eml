@@ -8,8 +8,8 @@ UUID keys; server timestamps; immutable `created_at`; optimistic integer version
 
 | Domain | Logical records / key fields | Invariants |
 | --- | --- | --- |
-| Identity | profiles(Auth ID,status,setup state); protected verified phone references; approved passkey/session assurance records | One account owns its listing allowance; phone budget survives account recreation; UI role never grants privilege |
-| Setup OTP | phone-day usage(phone digest,Asia/Kolkata day,count); delivery attempts(event key,purpose,outcome,provider ref) | Unique trusted event; atomic cap of 3; no plaintext OTP; no FK dependence on uncommitted signup Auth row |
+| Identity | profiles(Auth ID,status,setup state); server-owned EML account mapping; verified provider identities; protected verified phone references; passkey/session assurance records | Google/Apple session precedes phone entry; phone binds to that same account; linked providers preserve quota owner; no client-driven identity merge |
+| Setup OTP | account-day usage(account,day,count); phone-day usage(phone digest,day,count); immutable setup intents(account,target,purpose,key,payload hash,day,state); delivery attempts(intent,event key,outcome,provider ref) | Both counters cap3, locked/incremented atomically before dispatch; failures included/no refunds; one logical retry never sends twice; no plaintext OTP |
 | Action proof | intents(actor,operation,listing,revision,challenge ID,expiry,state); proof consumption | Required signed UV and Auth-verified actor; one permitted action/revision; single-use, short-lived; backend-only writes |
 | Recovery | cases(account,role,reason,state,reviewer,decision); typed recovery documents | Central-purpose access only; required tenant/lister/incident evidence; no automatic document-only account takeover |
 | Staff | applications(applicant,GPS-mapped PIN,mapping status); memberships(user,status); PIN assignments; PIN coverage flags | Staff pending until central approval; one current PIN per regular staff; fixed until central reassignment; many per PIN |
@@ -35,7 +35,7 @@ Safe error categories: AUTH_REQUIRED, SETUP_REQUIRED, FORBIDDEN_OR_NOT_FOUND, VA
 
 | Command | Mandatory checks | Lock/result contract |
 | --- | --- | --- |
-| Begin/finish setup | Approved setup purpose, trusted phone, account relation, signature/attempt limits | Sorted phone-day keys; unique delivery event; durable reservation; Auth remains OTP verifier |
+| Begin/finish setup | Verified Google/Apple-backed account before phone, same-account target binding, server-owned immutable intent, signature/attempt limits | Sorted account-day and phone-day locks; either exhausted means no dispatch/partial debit; increment both before accepted send; failures remain consumed in an independently committed reservation even if Auth rolls back; Auth verifies phone for same user |
 | Begin/finish action proof | Verified account, operation/listing/revision, actual Auth challenge/assertion, signed UV | Intent then listing/proof locks in a documented consistent order across verification/consumption; store verified server result, never client boolean |
 | Create/copy/restore listing | Current lister scope, category/schema, effective quota | Quota owner then listing; count under lock; create/restore and result once |
 | Submit/approve content | Declaration, required action proof, media validation, exact proposed revision, reviewer scope | Quota owner if count changes, listing then proof/revision; preserve immediate fields; publish only approved projection |
@@ -68,6 +68,8 @@ These are proposed technical state names, not additional owner policy. No generi
 **Publication concurrency:** bind review to content revision and price/availability to a separate version. If content approval loses a race, return STALE_VERSION or publish only the exact reviewed version. Unit/type/location moves recheck resulting PIN review scope. A pending move cannot expose its proposed content under an unrelated staff assignment.
 
 **Freshness:** server time, not device time, drives the 30-day age. Store a distinct reconfirmed timestamp; sweep condition is rechecked under row lock. Once approved, initial publication's freshness anchor must be explicit in implementation tests. User reconfirmation must not undo admin hiding, unapproved content or plan disabling.
+
+**Setup OTP budgets:** failed/unknown admitted sends count at account AND phone level. Provider/session/phone changes cannot reset a known quota owner. An old intent crossing midnight keeps its original charge; a changed payload with the same key is rejected. A new resend after a definitive failure is a new counted request. Concurrent requests for different phones contend on the same account counter; different accounts targeting one phone contend on its phone counter. Verify all Auth/direct-call paths and callback account consistency.
 
 **Quotas:** use the same account lock for all count-increasing operations and effective plan transitions. Counting is account-based, not perfect human deduplication; protected phone identity limits address known account recreation, but do not claim detection of every multi-phone person. No collaborators silently acquire their own duplicate capacity for a listing.
 

@@ -1,6 +1,6 @@
 # EaseMyLease OpenSpec
 
-**Reconciled 6 October 2026. Documentation only; no app/backend implementation.**
+**Reconciled 7 October 2026. Documentation only; no app/backend implementation.**
 
 The active change is [establish-easemylease-foundation](changes/establish-easemylease-foundation/proposal.md). It records the approved product decisions and proposed technical design for two Flutter iOS/Android apps sharing Supabase. Main `specs/` remains empty until verified implementation is archived.
 
@@ -14,7 +14,7 @@ The active change is [establish-easemylease-foundation](changes/establish-easemy
 
 ## Capability map
 
-- [identity-access](changes/establish-easemylease-foundation/specs/identity-access/spec.md): passkeys, setup OTP, recovery and access
+- [identity-access](changes/establish-easemylease-foundation/specs/identity-access/spec.md): social-first setup, passkeys, dual-budget inclusive OTP, recovery and access
 - [listings-discovery](changes/establish-easemylease-foundation/specs/listings-discovery/spec.md): categories/content/moderation/freshness/search/favourites
 - [plan-entitlements](changes/establish-easemylease-foundation/specs/plan-entitlements/spec.md): quotas, configurable plans, renewals and downgrades
 - [viewing-handoff](changes/establish-easemylease-foundation/specs/viewing-handoff/spec.md): shared availability and user-sent WhatsApp
@@ -22,7 +22,7 @@ The active change is [establish-easemylease-foundation](changes/establish-easemy
 - [staff-operations](changes/establish-easemylease-foundation/specs/staff-operations/spec.md): self-application, GPS/PIN assignment and central control
 - [mobile-platform](changes/establish-easemylease-foundation/specs/mobile-platform/spec.md): two apps, security/privacy, notifications, reliability and release
 
-This revision has 52 requirements and 105 scenarios. G01–G08 separate unresolved inputs from settled D01–D24; T01–T04 are implementer-owned verification. Old broad tenancy/ledger/repair proposals are not active launch requirements.
+This revision has 53 requirements and 112 scenarios. G01–G09 distinguish remaining inputs, with G06 resolved; these are separate from settled D01–D24; T01–T04 are implementer-owned verification. Old broad tenancy/ledger/repair proposals are not active launch requirements.
 
 ## Reproduce structural validation
 

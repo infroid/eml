@@ -1,11 +1,11 @@
 schema: spec-driven
 context: |
   EaseMyLease (infroid/eml) is a greenfield documentation-only project.
-  Owner decisions through 2026-10-06 are recorded as D01-D24 in the change's business-questions.md.
+  Owner decisions through 2026-10-07 are recorded as D01-D24 in the change's business-questions.md.
   Two Flutter/Dart iOS/Android apps: customer/lister and EML staff/admin, sharing reusable code and Supabase.
   Backend: Supabase Auth/Postgres/private Storage/Edge Functions; no independent backend or web/admin website.
-  Routine auth/listing confirmation: passkeys with OS biometrics/PIN fallback. WhatsApp OTP only signup/new-device setup.
-  OTP cap of 3 per phone/day at 00:00 Asia/Kolkata; failure semantics explicitly gated.
+  Google/Apple authentication precedes phone entry and setup OTP. Passkey enrollment/listing proof and OS PIN fallback remain; ordinary returning-login role is G09.
+  OTP inclusive cap of 3 per EML account AND per phone/day at 00:00 Asia/Kolkata. Failed/unknown sends count; immutable retries do not duplicate count/send; linked-provider/phone switching creates no budget.
   Nationwide residential/commercial listings; whole homes and rooms; editable 11-calendar-month residential default.
   Manual moderation; all non-archived count under Free 1 / Pro 5 / Max 25; paid-end downgrade selected/newest-created fallback.
   Price/availability edits immediate; material content reviewed with previous approved version public.
@@ -22,7 +22,7 @@ rules:
     - Use ADDED deltas for the unimplemented foundation; do not pretend main specs already exist.
     - Every requirement must contain SHALL or MUST and at least one WHEN/THEN scenario.
     - Keep requirement prose under 500 characters and use consistent test traceability.
-    - Separate approved product behavior from G01-G08 launch/policy gates and T01-T04 engineering verification.
+    - Separate approved product behavior from G01-G09 launch/policy gates (G06 resolved) and T01-T04 engineering verification.
   tasks:
     - Keep implementation tasks unchecked until implemented and verified.
     - Put tests and negative permission cases beside each implementation task.

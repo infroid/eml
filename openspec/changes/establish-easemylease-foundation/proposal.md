@@ -2,7 +2,7 @@
 
 ## Why
 
-EaseMyLease needs a precise implementation contract for the business decisions confirmed on 1–6 October 2026. The October 1 document mixed confirmed marketplace requirements with a proposed full rental-management lifecycle. This reconciliation incorporates the subsequent answers, preserves their overrides, and keeps unapproved expansion out of the active build plan.
+EaseMyLease needs a precise implementation contract for the business decisions confirmed on 1–7 October 2026. The October 1 document mixed confirmed marketplace requirements with a proposed full rental-management lifecycle. This reconciliation incorporates the subsequent answers, preserves their overrides, and keeps unapproved expansion out of the active build plan.
 
 **Status: approved product decisions, proposed technical implementation, no implemented application.** This remains a greenfield OpenSpec change. Documentation publication does not provision services, accept provider terms, authorize payments, or deploy software.
 
@@ -10,8 +10,8 @@ EaseMyLease needs a precise implementation contract for the business decisions c
 
 - Two Flutter/Dart iOS/Android apps: customer/lister and separate EML staff/admin, sharing Supabase and reusable code
 - Nationwide residential/commercial listings; whole homes and individual rooms; broad commercial categories with structured fields
-- Passkeys for routine sign-in and listing confirmation, including OS PIN/passcode fallback; WhatsApp OTP only for signup/new-device passkey setup
-- One atomic three-per-phone-per-day OTP budget, resetting at midnight Asia/Kolkata; controlled exceptional recovery with the approved evidence policy
+- Google/Apple authentication before phone entry/setup OTP; passkey enrollment and listing/sensitive-action proof remain, including OS PIN/passcode fallback. Ordinary returning-login role is explicitly unresolved G09
+- Atomic all-inclusive limits of three setup OTP attempts per account AND per phone/day, including failed sends, resetting at midnight Asia/Kolkata; no extra allowance from phone/provider switching; controlled exceptional recovery
 - Manual listing approval, revision-aware edit review, all-non-archived listing quotas, creation-date downgrade fallback, and 30-day availability freshness
 - Free/Pro/Max 1/5/25 with equal core features; configurable Pro/Max monthly/annual pricing and consented auto-renewal; relevance/completeness/tier tie ordering
 - Free browsing and tenant enquiries; verified-account WhatsApp contact; availability calendar with direct user-sent WhatsApp handoff rather than in-app booking confirmation
@@ -23,7 +23,7 @@ EaseMyLease needs a precise implementation contract for the business decisions c
 
 ### New Capabilities
 
-- `identity-access`: passkey authentication, setup OTP, recovery and live account permissions
+- `identity-access`: social-first account setup, passkeys, dual-budget inclusive OTP, recovery and live permissions
 - `listings-discovery`: categories, structured content, moderation, media, freshness, discovery, favourites and public/private fields
 - `plan-entitlements`: 1/5/25 caps, subscription lifecycle, configurable pricing and downgrade retention
 - `viewing-handoff`: availability rules, shared slots and truthful external WhatsApp handoff

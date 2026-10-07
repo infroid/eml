@@ -1,6 +1,6 @@
 # Product plan
 
-Reconciled 6 October 2026. This is the narrative overview of the [current specification](../openspec/changes/establish-easemylease-foundation/proposal.md), not a second competing requirements source. See the [decision register](../openspec/changes/establish-easemylease-foundation/business-questions.md) and [remaining points](../openspec/changes/establish-easemylease-foundation/remaining-points.md).
+Reconciled 7 October 2026. This is the narrative overview of the [current specification](../openspec/changes/establish-easemylease-foundation/proposal.md), not a second competing requirements source. See the [decision register](../openspec/changes/establish-easemylease-foundation/business-questions.md) and [remaining points](../openspec/changes/establish-easemylease-foundation/remaining-points.md).
 
 ## People and apps
 
@@ -52,7 +52,7 @@ Coordination auto-renews with prior consent, reminder and easy cancellation. Can
 
 ## Authentication and exceptional recovery
 
-Routine sign-in and listing confirmation use passkeys with biometrics or OS PIN/passcode. Setup OTP verifies the phone and authorizes signup/new-device passkey enrollment. The shared cap is three per phone/day, resetting at midnight Asia/Kolkata; delivery-failure counting remains the narrow unresolved policy.
+Google or Apple authentication establishes the EML account before the person enters a phone number or requests WhatsApp setup OTP. Phone verification and passkey enrollment stay on that same account. Passkeys remain for listing/sensitive-action verification with OS biometrics or PIN/passcode; how Google/Apple appears alongside passkeys for future ordinary logins is the narrow G09 clarification. Signup/new-device setup share all-inclusive limits of three attempts per account AND per phone/day, resetting at midnight Asia/Kolkata. Failed and unknown sends count; the same transport retry cannot count or send twice. Changing phones or linked provider identities cannot create another account allowance.
 
 If all passkeys and the old number are inaccessible, central admin handles exceptional recovery: tenant government ID; lister government ID plus property registration document. Lost/stolen phone/SIM additionally requires appropriate police documentation; deactivated/reassigned numbers allow central-admin alternative evidence. This is EML's security policy, not a universal Indian legal FIR requirement. It does not authorize real document collection before secure intake/privacy gates or impose recovery documents on routine listings.
 

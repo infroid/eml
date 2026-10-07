@@ -1,6 +1,6 @@
 ## 1. Resolve bounded gates and establish the implementation baseline
 
-- [ ] 1.1 Record G06 OTP failure semantics and G08 minimum-photo/form/ranking rules before implementing those defaults; verify D01–D24 remain unchanged and scenarios reflect the answers
+- [ ] 1.1 Resolve G08 minimum-photo/form/ranking rules and G09 ordinary returning-login role before those defaults; verify the answered D05/D06 social-first inclusive OTP policy and other D01–D24 decisions remain authoritative
 - [ ] 1.2 Resolve G01–G05 commercial/legal/provider/secure-evidence inputs before affected live features; verify unset prices, unapproved data collection and unconfigured providers stay disabled
 - [ ] 1.3 Approve the reviewed engineering design and pin OpenSpec/Flutter/client tooling; verify strict OpenSpec, requirement/test traceability and scope exclusions before coding
 
@@ -14,10 +14,10 @@
 ## 3. Passkeys, setup and recovery
 
 - [ ] 3.1 Complete T01 native passkey spike for both app origins and platforms; verify signed required UV, wrong-account assertion rejection, direct bypass denial and secure RP association configuration
-- [ ] 3.2 Implement signup/new-device phone setup and atomic shared cap of 3/day/phone at Asia/Kolkata midnight after G06; verify parallel last-slot, rollover, same-event retry, direct Auth route and unknown delivery tests
+- [ ] 3.2 Implement Google/Apple-authenticated signup/new-device phone binding and dual cap of 3/account/day AND 3/phone/day at Asia/Kolkata midnight; verify all failures count, no free resend, concurrent phone/account switching, rollover, same-intent retries and direct Auth denial
 - [ ] 3.3 Implement action-bound listing proof with expiry/single-use and server-owned intent mapping; verify wrong purpose/listing/revision, replay, cancellation and lost-response recovery
 - [ ] 3.4 After G03/G04, implement central exceptional recovery and purpose-restricted document intake; verify tenant ID versus lister ID+property papers, incident-specific police/alternative evidence and no routine listing document bundle
-- [ ] 3.5 Complete T02 recovery/reset/session revocation and redaction review; verify partial failures cannot grant access and no OTP/credential/evidence contents enter logs
+- [ ] 3.5 Complete T02 same-account phone/provider-linking and recovery/reset/session review; verify account collision non-enumeration, partial failures cannot grant access, and no OTP/credential/evidence contents enter logs
 
 ## 4. Listing content, moderation and discovery
 

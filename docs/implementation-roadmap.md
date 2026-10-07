@@ -1,11 +1,11 @@
 # Implementation roadmap
 
-Reconciled 6 October 2026. The authoritative unchecked checklist is [OpenSpec tasks](../openspec/changes/establish-easemylease-foundation/tasks.md); each task includes verification. No task is marked implemented by this documentation update.
+Reconciled 7 October 2026. The authoritative unchecked checklist is [OpenSpec tasks](../openspec/changes/establish-easemylease-foundation/tasks.md); each task includes verification. No task is marked implemented by this documentation update.
 
 ## Build order
 
-1. Resolve narrowly blocking OTP/form rules; establish both Flutter app shells, shared typed models, local synthetic Supabase grants/RLS and transaction/audit/idempotency primitives
-2. Prove native passkey/action verification and setup-hook quotas, then central exceptional recovery with approved secure document/privacy procedures
+1. Resolve remaining form/return-login rules; OTP all-inclusive counting is now settled; establish both Flutter app shells, shared typed models, local synthetic Supabase grants/RLS and transaction/audit/idempotency primitives
+2. Prove Google/Apple-first setup with same-account phone verification, atomic inclusive account-plus-phone quotas and native passkey/action verification, then central exceptional recovery with approved secure document/privacy procedures
 3. Implement residential/commercial listings, structured media, declaration/concern evidence, manual revision-aware moderation, public projection and freshness
 4. Implement 1/5/25 concurrency-safe caps, paid-end downgrade selection/fallback, configured monthly/annual offers and approved provider reconciliation
 5. Implement staff applications, GPS/PIN manual fallback, fixed assignments, central queues and independent coordination eligibility

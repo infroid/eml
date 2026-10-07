@@ -1,6 +1,6 @@
 # Technical references and verification limits
 
-Reviewed **6 October 2026**. Sources establish technical capabilities/caveats, not product approval, legal guarantees or successful integration in an undeployed app.
+Authentication/identity and changelog references checked **7 October 2026**; other references retained from the **6 October** review. Sources establish technical capabilities/caveats, not product approval, legal guarantees or successful integration in an undeployed app.
 
 ## OpenSpec
 
@@ -9,6 +9,9 @@ Reviewed **6 October 2026**. Sources establish technical capabilities/caveats, n
 - [Validation evidence](../../../docs/openspec-validation.md): actual commands/results, planning-only boundary
 
 ## Passkeys and setup OTP
+
+- [Supabase Flutter updateUser](https://supabase.com/docs/reference/dart/auth-updateuser) and [verifyOtp](https://supabase.com/docs/reference/dart/auth-verifyotp): use the authenticated user-update/phone-change verification family and test that the existing social Auth UID is preserved. Do not substitute an unauthenticated phone-sign-in flow
+- [Supabase identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking): provider identities can link to an existing user through supported verified flows; this does not authorize merging arbitrary accounts using typed phone/email. Google/Apple subjects, verified-email behavior and Apple relay differences need integration tests
 
 - [Supabase passkeys](https://supabase.com/docs/guides/auth/passkeys) and [Flutter sign-in API](https://supabase.com/docs/reference/dart/auth-signinwithpasskey): native support with supplied authenticator from supabase_flutter 2.15.0+, currently experimental/beta; confirmed nonanonymous account required for enrollment
 - [Supabase Auth passkey configuration source](https://github.com/supabase/auth/blob/ce9a8eee0cc042be8c7a42981a7ddae631e41d91/internal/api/passkey_webauthn.go): reviewed source still uses preferred UV; T01 must prove required server-side verification rather than trust a local prompt
@@ -20,7 +23,7 @@ Reviewed **6 October 2026**. Sources establish technical capabilities/caveats, n
 
 ## Data, files and operations
 
-- [Supabase changelog](https://supabase.com/changelog): latest October 5 server framework-adapter deprecation does not require adding an adapter/backend here. Check actual selected project/client versions at implementation; no OrioleDB beta requirement is introduced
+- [Supabase changelog](https://supabase.com/changelog): the October 5 server framework-adapter deprecation does not require adding an adapter/backend here. Check actual selected project/client versions at implementation; no OrioleDB beta requirement is introduced
 - [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [API security](https://supabase.com/docs/guides/api/securing-your-api), [Edge authentication](https://supabase.com/docs/guides/functions/auth): grants, row scope, token validation and privileged execution boundaries
 - [Smart CDN](https://supabase.com/docs/guides/storage/cdn/smart-cdn): signed-link expiry/revocation does not purge cached content; sensitive evidence requires tested live-authorized serving. Already downloaded copies cannot be recalled
 - [Supabase backups](https://supabase.com/docs/guides/platform/backups): database backup does not replace Storage-object recovery

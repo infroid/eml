@@ -1,6 +1,6 @@
 # Architecture and data overview
 
-**Reconciled 6 October 2026; no implementation or infrastructure deployed.** The detailed contracts are [OpenSpec design](../openspec/changes/establish-easemylease-foundation/design.md), [data/commands](../openspec/changes/establish-easemylease-foundation/data-and-command-contracts.md), and [access/test matrix](../openspec/changes/establish-easemylease-foundation/access-and-test-matrix.md).
+**Reconciled 7 October 2026; no implementation or infrastructure deployed.** The detailed contracts are [OpenSpec design](../openspec/changes/establish-easemylease-foundation/design.md), [data/commands](../openspec/changes/establish-easemylease-foundation/data-and-command-contracts.md), and [access/test matrix](../openspec/changes/establish-easemylease-foundation/access-and-test-matrix.md).
 
 ## Architecture
 
@@ -11,7 +11,7 @@ Use authenticated RLS reads and narrowly allowed edits. Consequential commands v
 ## Critical contracts
 
 - **Passkeys:** Supabase Auth verifies identity; application action proofs bind account/purpose/listing/revision, expire and consume once. Current experimental passkey support and preferred UV default require T01 server-required verification/bypass tests. OS PIN/passcode fallback is approved; a local prompt is not backend proof
-- **OTP:** signup/new-device setup only, one atomic cap of 3 per normalized phone/Asia-Kolkata day. Signed hook validates payload and event identity, reserves before provider effect, deduplicates retries, and reconciles unknown outcomes. Failure-count semantics remain G06. No routine listing OTP or silent SMS fallback
+- **Social setup and OTP:** Google/Apple session before phone entry; authenticated phone verification binds to that same EML/Auth account. Dual atomic account-day and phone-day caps of 3 reset at midnight Asia/Kolkata. All admitted new attempts count, including failed/unknown sends, without refunds. Signed hook plus server-owned setup intents enforce both counters on direct routes, deduplicate retries and prevent extra sends. Provider/phone switching creates no new allowance; future ordinary login role is G09
 - **Recovery:** distinct purpose-restricted cases/documents; central review with approved tenant/lister and incident-specific evidence. Secure session/credential replacement must be tested; document possession alone does not transfer accounts
 - **Listings:** approved and proposed content revisions separate from immediately editable price/availability. Publication requires manual approval/action proof/declaration/quota. Public society/floor projection excludes private unit/contact/evidence
 - **Quota:** all non-archived listings share one account cap. Create/restore/downgrade use the same quota lock. Paid-end selected/newest-created retention disables surplus with history preserved; technical system-archive mapping retains the approved rule

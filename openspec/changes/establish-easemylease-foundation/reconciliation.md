@@ -1,8 +1,8 @@
-# October 6 reconciliation and scope history
+# Reconciliation and scope history through October 7
 
 ## Source and status
 
-Reconciles owner decisions of 1–6 October 2026 into the previously published unimplemented planning change at [4b599807](https://github.com/infroid/eml/commit/4b59980783eb9a60c3708fab15a0950f63ea71bc). There was no application behavior or main spec baseline to migrate. Existing change metadata retains its October 1 creation date; content is updated in place and remains unimplemented.
+Reconciles owner decisions of 1–7 October 2026 into the previously published unimplemented planning change at [4b599807](https://github.com/infroid/eml/commit/4b59980783eb9a60c3708fab15a0950f63ea71bc). There was no application behavior or main spec baseline to migrate. Existing change metadata retains its October 1 creation date; content is updated in place and remains unimplemented.
 
 The D01–D24 contract and Q01–Q26 dispositions in [business-questions.md](business-questions.md) are the current business source. [remaining-points.md](remaining-points.md) consolidates the remaining choices/configuration/verification without reopening settled decisions.
 
@@ -11,7 +11,7 @@ The D01–D24 contract and Q01–Q26 dispositions in [business-questions.md](bus
 | Earlier planning content | Current disposition |
 | --- | --- |
 | One customer/staff app | Two Flutter apps sharing reusable code and Supabase, confirmed Oct 6 |
-| OTP for routine login and listing | Passkeys; OTP only signup/new-device setup, max3 per phone/day at midnight Asia/Kolkata |
+| OTP for routine login/listing and phone-only setup budget | Passkey action proof retained; Google/Apple before phone/setup OTP; all-inclusive max3 per account AND phone/day at midnight Asia/Kolkata |
 | Generic invitation-only staff idea | Self-application, GPS-derived PIN, central approval, fixed one-PIN scope, manual mapping fallback |
 | Approximate locality only | Public society/building/floor and approved location fields; specific unit number stays private |
 | Unresolved listing count/downgrade | All non-archived count; paid-end downgrade; selected retained set or newest-created N |
@@ -43,3 +43,9 @@ The owner explicitly rejected particular features listed above. By contrast, bro
 ## Validation boundary
 
 The [validation report](../../../docs/openspec-validation.md) records strict OpenSpec and independent documentation checks. All code/DB/mobile/provider tests are future tasks. No Supabase resource, MFC project, credential, account permission or payment was changed by reconciliation.
+
+## October 7 authentication refinement
+
+The owner explicitly made the daily three all-inclusive and placed phone entry/OTP after Google or Apple sign-in, so account-level limiting is possible. This supersedes the failed-send exemption recommendation and extends the retained per-phone cap with an independent account cap. Failed/unknown admitted sends consume both; no failure refunds/free resends. Stable identity, same-account phone verification and signed server intents prevent provider/phone switching or direct Auth routes bypassing enforcement. Immutable retries reconcile the original result without another count/send.
+
+G06 is answered. G09 records only the genuine remaining ambiguity about ordinary returning Google/Apple versus passkey login; it does not question the confirmed social-first setup order or remove passkey listing/sensitive-action proof. AUTH-09 adds explicit identity-binding/linking protections and test scenarios. This update changes documentation only and enables no OAuth provider, credential, permission or backend setting.

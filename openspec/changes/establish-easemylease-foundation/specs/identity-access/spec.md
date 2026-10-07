@@ -4,33 +4,49 @@ Define passkey-based identity, bounded WhatsApp setup verification, exceptional 
 
 ## ADDED Requirements
 
-### Requirement: AUTH-01 Passkey-first account lifecycle
+### Requirement: AUTH-01 Social-first setup and passkey policy
 
-The system SHALL use Supabase Auth for identity/session authority and passkeys for routine sign-in and listing confirmation. WhatsApp OTP SHALL be limited to signup and new-device passkey setup. A verified phone MUST NOT imply property ownership or staff authority. OS biometric or PIN/passcode verification is accepted; production is gated by T01/T02.
+The system SHALL authenticate an EML account through Google or Apple before phone entry and WhatsApp setup OTP. Supabase Auth remains identity/session authority. Passkey setup and listing/sensitive-action proof SHALL remain required as previously specified; provider sign-in alone MUST NOT confirm a listing. The role of social versus passkey authentication on future ordinary logins remains G09.
+
+#### Scenario: Provider authentication before phone entry
+- **WHEN** a person starts signup or new-device setup without a verified Google/Apple session
+- **THEN** phone-entry/setup-send functionality is unavailable until provider authentication establishes the current EML account; a client provider flag is insufficient
 
 #### Scenario: Register after phone verification
-- **WHEN** a signup/setup phone OTP succeeds
-- **THEN** the same account proceeds to passkey enrollment; unfinished enrollment is clearly incomplete and cannot impersonate a completed listing confirmation
+- **WHEN** a provider-authenticated account completes its authorized phone verification
+- **THEN** passkey enrollment stays on that account; the phone flow cannot create or switch to a separate phone-only account
 
-#### Scenario: Routine sign-in
-- **WHEN** an enrolled user signs in
-- **THEN** the native passkey flow is used without sending a routine OTP; cancelled/failed ceremonies create no success state
+#### Scenario: Existing passkey path
+- **WHEN** an enrolled user uses the previously approved passkey authentication path
+- **THEN** the app sends no routine OTP; G09 does not silently remove that path or establish OAuth-only permission for listing actions
 
-### Requirement: AUTH-02 Atomic per-phone setup OTP budget
+### Requirement: AUTH-02 Atomic account-and-phone inclusive budget
 
-The system SHALL enforce one shared maximum of three WhatsApp OTPs per normalized phone number per Asia/Kolkata calendar day across signup/new-device setup. Enforcement MUST occur before delivery on every enabled route, including direct Auth calls. Failure-count semantics remain G06; device clock, reinstall or account recreation MUST NOT reset the phone budget.
+The system SHALL enforce at most three new WhatsApp setup OTP attempts per EML account AND per normalized phone per Asia/Kolkata day. Signup/new-device attempts share both counters. Accepted attempts SHALL consume both budgets before dispatch, including failed and unknown sends, with no failure refund. Every enabled route MUST enforce both limits; a retry of the same immutable intent MUST NOT count twice or cause an extra send.
 
 #### Scenario: Concurrent final slot
-- **WHEN** two distinct setup sends compete for the last daily slot
-- **THEN** at most one reserves permission to dispatch; the other receives remaining allowance and server reset time
+- **WHEN** two distinct setup intents compete for the last account or phone allowance
+- **THEN** a transaction locks both budgets and admits at most one; if either is full, neither budget partially increments and no send occurs
+
+#### Scenario: Failure is included
+- **WHEN** an accepted OTP intent fails before or during provider delivery, or its outcome is unknown
+- **THEN** both consumed slots remain spent until the approved day reset; a newly requested resend consumes a new slot
+
+#### Scenario: Phone and provider switching
+- **WHEN** one account changes target phones or uses another linked Google/Apple identity, or several accounts target one phone
+- **THEN** the same canonical account budget or shared target-phone budget still applies; neither change creates extra allowance
 
 #### Scenario: Daily rollover and replay
-- **WHEN** the same delivery event is retried across a timeout or the phone uses another account/device
-- **THEN** the original reservation/outcome is reused; only the approved server day transition opens a new budget
+- **WHEN** an old immutable intent is retried after timeout or day rollover
+- **THEN** it returns/reconciles its original budget reservation and outcome without a second count or additional delivery; only a genuinely new admitted intent uses the current day
 
 #### Scenario: Direct endpoint bypass
-- **WHEN** a caller invokes an enabled Auth send endpoint outside the app
-- **THEN** the same signed-hook quota/purpose checks apply; unsupported routes remain disabled
+- **WHEN** a caller invokes an Auth send/update/resend endpoint outside the app
+- **THEN** server-side account, provider-setup, intent and dual-budget checks still apply; unsupported routes fail closed
+
+#### Scenario: Enclosing Auth operation rolls back
+- **WHEN** an admitted phone-update/setup attempt fails or its Auth transaction rolls back after the delivery hook reserved the budgets
+- **THEN** the independently committed account and phone debits remain consumed, even if no delivery succeeded; retry cannot restore the allowance or trigger an extra send
 
 ### Requirement: AUTH-03 Fresh action-bound passkey proof
 
@@ -50,7 +66,7 @@ The system SHALL authenticate delivery hooks, keep OTPs out of storage/logs, lim
 
 #### Scenario: Provider timeout
 - **WHEN** a provider may have accepted a setup message but the response is lost
-- **THEN** the attempt remains unknown for reconciliation, with its durable reservation retained according to G06
+- **THEN** the attempt remains unknown for reconciliation, with both account and phone slots consumed and no free retry/send
 
 #### Scenario: Another phone setup
 - **WHEN** a user with access to their registered phone sets up a new device
@@ -103,3 +119,19 @@ The apps SHALL use tested native secure session storage, clear private account c
 #### Scenario: Account changes during upload
 - **WHEN** one user logs out while an evidence upload is pending and another signs in
 - **THEN** the old upload cannot attach to the new account and no previous private content remains visible
+
+### Requirement: AUTH-09 Stable identity and same-account phone binding
+
+Provider identities and phone setup SHALL resolve to a server-owned EML account identity; client IDs/emails/metadata MUST NOT choose the quota owner. Verified provider linking MUST preserve account usage and data. Distinct users MUST NOT be merged solely on a typed phone or unverified email. Linking/recovery/account recreation MUST NOT reset known account/phone usage or expose another account's private phone data.
+
+#### Scenario: Different provider credential
+- **WHEN** an account signs in through another verified linked provider identity
+- **THEN** it retains the same EML account, quota usage, listings and setup state; an unlinked distinct identity requires the tested ownership/linking route instead of an automatic data merge
+
+#### Scenario: Phone already bound elsewhere
+- **WHEN** a signed-in account supplies a phone associated with another account
+- **THEN** the system follows its controlled linking/recovery process with generic safe responses, never revealing the other account or attaching its data merely because the number was typed
+
+#### Scenario: Session changes during verification
+- **WHEN** the authenticated account changes between OTP request and completion
+- **THEN** verification cannot attach the phone or passkey enrollment to the replacement session/account

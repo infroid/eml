@@ -2,7 +2,7 @@
 
 A nationwide residential and commercial property marketplace with optional, separately paid local coordination.
 
-**Status: planning/specification only.** No runnable apps, deployed backend, migrations, production credentials or payment integration are present. The specification reflects owner decisions through **6 October 2026**.
+**Status: planning/specification only.** No runnable apps, deployed backend, migrations, production credentials or payment integration are present. The specification reflects owner decisions through **7 October 2026**.
 
 ## Product boundary
 
@@ -11,7 +11,7 @@ A nationwide residential and commercial property marketplace with optional, sepa
 - Owners, authorized brokers and property-management businesses can list; one account can list and enquire, without shared broker-team workspaces
 - Residential whole homes and rooms; clearly separate commercial discovery/forms; residential term defaults to an editable 11 calendar months, with explicit commercial terms
 - Free/Pro/Max share core features with **1/5/25** non-archived listings. Pro/Max offer monthly/annual subscriptions with consented auto-renewal. Prices are configurable and amounts remain a prelaunch input
-- Passkeys for routine sign-in and listing confirmation, using biometrics or OS PIN/passcode. WhatsApp OTP only for signup/new-device setup: **three per phone/day**, reset midnight **Asia/Kolkata**
+- Google/Apple sign-in before phone entry and WhatsApp setup OTP. Passkey enrollment and listing/sensitive-action verification remain, with biometrics or OS PIN/passcode. OTP: **three attempts per account AND per phone/day, all failures included**, reset midnight **Asia/Kolkata**. Future ordinary social-versus-passkey login role remains explicit G09
 - Manual EML listing approval; material content edits reviewed while approved content stays public; price/availability updates immediate
 - Verified-account WhatsApp contact and viewing-calendar handoff. Users send their own messages; EML does not confirm bookings or provide in-app chat
 - PIN-scoped staff, central moderation fallback, and a separate per-PIN coordination switch
