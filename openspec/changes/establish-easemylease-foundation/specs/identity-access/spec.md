@@ -6,7 +6,7 @@ Define passkey-based identity, bounded WhatsApp setup verification, exceptional 
 
 ### Requirement: AUTH-01 Social-first setup and passkey policy
 
-The system SHALL authenticate an EML account through Google or Apple before phone entry and WhatsApp setup OTP. Supabase Auth remains identity/session authority. Passkey setup and listing/sensitive-action proof SHALL remain required as previously specified; provider sign-in alone MUST NOT confirm a listing. The role of social versus passkey authentication on future ordinary logins remains G09.
+The system SHALL require Google/Apple authentication before phone entry and WhatsApp setup OTP. Returning users SHALL be able to sign in with Google, Apple or an enrolled passkey. Supabase Auth remains identity/session authority. Listing and other specified sensitive actions SHALL still require fresh passkey proof; ordinary social sign-in MUST NOT substitute. Routine returning sign-in MUST NOT send an OTP.
 
 #### Scenario: Provider authentication before phone entry
 - **WHEN** a person starts signup or new-device setup without a verified Google/Apple session
@@ -18,7 +18,11 @@ The system SHALL authenticate an EML account through Google or Apple before phon
 
 #### Scenario: Existing passkey path
 - **WHEN** an enrolled user uses the previously approved passkey authentication path
-- **THEN** the app sends no routine OTP; G09 does not silently remove that path or establish OAuth-only permission for listing actions
+- **THEN** the app permits passkey sign-in without a routine OTP; listing/sensitive actions still require their fresh action-bound proof
+
+#### Scenario: Returning social sign-in
+- **WHEN** a returning user signs in with their verified linked Google or Apple identity
+- **THEN** the same EML account is restored without routine OTP, while listing/sensitive-action commands still require fresh passkey proof and incomplete setup is not silently completed
 
 ### Requirement: AUTH-02 Atomic account-and-phone inclusive budget
 

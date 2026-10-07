@@ -14,7 +14,7 @@ The D01–D24 contract and Q01–Q26 dispositions in [business-questions.md](bus
 | OTP for routine login/listing and phone-only setup budget | Passkey action proof retained; Google/Apple before phone/setup OTP; all-inclusive max3 per account AND phone/day at midnight Asia/Kolkata |
 | Generic invitation-only staff idea | Self-application, GPS-derived PIN, central approval, fixed one-PIN scope, manual mapping fallback |
 | Approximate locality only | Public society/building/floor and approved location fields; specific unit number stays private |
-| Unresolved listing count/downgrade | All non-archived count; paid-end downgrade; selected retained set or newest-created N |
+| Unresolved listing count/downgrade | All non-archived count; paid-end downgrade; always newest-created N, superseding the earlier owner-selection option; failed renewal → Free1 |
 | In-app viewing confirmation lifecycle | Shared availability and direct WhatsApp handoff only; no final booking state |
 | Optional favourites/push language choices | Favourites and operational push/in-app approved; saved-search alerts rejected; English UI |
 | Mandatory floor plan suggestion | Explicitly corrected to optional; any drawing type accepted |
@@ -48,4 +48,12 @@ The [validation report](../../../docs/openspec-validation.md) records strict Ope
 
 The owner explicitly made the daily three all-inclusive and placed phone entry/OTP after Google or Apple sign-in, so account-level limiting is possible. This supersedes the failed-send exemption recommendation and extends the retained per-phone cap with an independent account cap. Failed/unknown admitted sends consume both; no failure refunds/free resends. Stable identity, same-account phone verification and signed server intents prevent provider/phone switching or direct Auth routes bypassing enforcement. Immutable retries reconcile the original result without another count/send.
 
-G06 is answered. G09 records only the genuine remaining ambiguity about ordinary returning Google/Apple versus passkey login; it does not question the confirmed social-first setup order or remove passkey listing/sensitive-action proof. AUTH-09 adds explicit identity-binding/linking protections and test scenarios. This update changes documentation only and enables no OAuth provider, credential, permission or backend setting.
+G06 is answered. G09 initially recorded the ordinary returning-login ambiguity, then was answered: Google/Apple or passkey sign-in are allowed while sensitive actions retain fresh passkey proof and social-first setup order remains. AUTH-09 adds explicit identity-binding/linking protections and test scenarios. This update changes documentation only and enables no OAuth provider, credential, permission or backend setting.
+
+## Later October 7 policy answers
+
+The owner approved one–two photographs per applicable room/area, with relevant area-based sections for non-room properties; floor plan optional is unchanged. The owner also accepted Google/Apple or passkey returning sign-in, with passkey verification for listing/specified sensitive actions and OTP only for new setup. The phrase “industry standard” accepts that proposed product choice; it is not a claim of universal standards compliance or authorization to weaken action verification. The payment-policy answers below are also included in this batch.
+
+The latest October 7 rule extends deterministic newest-created retention to all downgrades. The earlier owner-selection/default distinction is superseded; failed renewal falls to Free at paid end, and Max→Pro retains five. Excess deactivate with history; retained drafts are not published automatically.
+
+The owner approved no automatic prorated refund for voluntary mid-cycle Pro/Max cancellation, retaining access through the paid month/year end and honoring refunds required by law or the payment provider/app store. All current product-policy questions in remaining-points.md are closed; real launch configuration and technical verification remain explicit.

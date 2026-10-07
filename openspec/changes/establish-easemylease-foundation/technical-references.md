@@ -8,8 +8,9 @@ Authentication/identity and changelog references checked **7 October 2026**; oth
 - [Official repository](https://github.com/Fission-AI/OpenSpec): spec-driven proposal/specs/design/tasks workflow
 - [Validation evidence](../../../docs/openspec-validation.md): actual commands/results, planning-only boundary
 
-## Passkeys and setup OTP
+## Passkeys, social sign-in and setup OTP
 
+- [Supabase Google sign-in](https://supabase.com/docs/guides/auth/social-login/auth-google), [Apple sign-in](https://supabase.com/docs/guides/auth/social-login/auth-apple), and the passkey guide below document supported authentication methods. Offering these alternatives is the owner-approved UX, not a claim that a universal industry standard mandates it; provider authentication does not replace action-bound passkey verification
 - [Supabase Flutter updateUser](https://supabase.com/docs/reference/dart/auth-updateuser) and [verifyOtp](https://supabase.com/docs/reference/dart/auth-verifyotp): use the authenticated user-update/phone-change verification family and test that the existing social Auth UID is preserved. Do not substitute an unauthenticated phone-sign-in flow
 - [Supabase identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking): provider identities can link to an existing user through supported verified flows; this does not authorize merging arbitrary accounts using typed phone/email. Google/Apple subjects, verified-email behavior and Apple relay differences need integration tests
 

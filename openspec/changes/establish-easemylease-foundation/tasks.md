@@ -1,6 +1,6 @@
 ## 1. Resolve bounded gates and establish the implementation baseline
 
-- [ ] 1.1 Resolve G08 minimum-photo/form/ranking rules and G09 ordinary returning-login role before those defaults; verify the answered D05/D06 social-first inclusive OTP policy and other D01–D24 decisions remain authoritative
+- [ ] 1.1 Finalize G08 technical subtype/ranking configuration; verify answered returning-login choice, required one–two photos per applicable room/area and D05/D06 social-first inclusive OTP policy remain authoritative
 - [ ] 1.2 Resolve G01–G05 commercial/legal/provider/secure-evidence inputs before affected live features; verify unset prices, unapproved data collection and unconfigured providers stay disabled
 - [ ] 1.3 Approve the reviewed engineering design and pin OpenSpec/Flutter/client tooling; verify strict OpenSpec, requirement/test traceability and scope exclusions before coding
 
@@ -13,7 +13,7 @@
 
 ## 3. Passkeys, setup and recovery
 
-- [ ] 3.1 Complete T01 native passkey spike for both app origins and platforms; verify signed required UV, wrong-account assertion rejection, direct bypass denial and secure RP association configuration
+- [ ] 3.1 Complete T01 Google/Apple-or-passkey returning login and native passkey spike for both app origins/platforms; verify no routine OTP, fresh sensitive-action proof, required signed UV, wrong-account rejection and direct bypass denial
 - [ ] 3.2 Implement Google/Apple-authenticated signup/new-device phone binding and dual cap of 3/account/day AND 3/phone/day at Asia/Kolkata midnight; verify all failures count, no free resend, concurrent phone/account switching, rollover, same-intent retries and direct Auth denial
 - [ ] 3.3 Implement action-bound listing proof with expiry/single-use and server-owned intent mapping; verify wrong purpose/listing/revision, replay, cancellation and lost-response recovery
 - [ ] 3.4 After G03/G04, implement central exceptional recovery and purpose-restricted document intake; verify tenant ID versus lister ID+property papers, incident-specific police/alternative evidence and no routine listing document bundle
@@ -22,7 +22,7 @@
 ## 4. Listing content, moderation and discovery
 
 - [ ] 4.1 Implement residential whole-home/room and commercial forms, saved editable 11-month residential default, explicit commercial term and structured charge/amenity fields; verify category switching and schema validation
-- [ ] 4.2 Implement room/area photo sections, maximum 2, YouTube URL validation and optional floor plan; verify quarantine/content checks, interrupted upload and private identifier redaction
+- [ ] 4.2 Implement required one–two photos per applicable room/area and area-based non-room sections, YouTube URL validation and optional floor plan; verify missing/third-photo rejection, inapplicable-section handling, quarantine and private identifier redaction
 - [ ] 4.3 Implement authority declaration, concern-only proof, manual approval and proposed/approved revision separation; verify immediate price/availability updates survive concurrent older content approval
 - [ ] 4.4 Implement reports, team-first decisions, rejection reasons and resubmission; verify reports cannot auto-hide and reviewer PIN scope is enforced
 - [ ] 4.5 Implement public society/floor search, filters, configured completeness and tie ordering, verified-contact gate and private favourites; verify no unit/contact leakage, no saved-search alerts and tier cannot override relevance
@@ -31,9 +31,9 @@
 ## 5. Listing entitlements and subscriptions
 
 - [ ] 5.1 Implement account-wide 1/5/25 quota create/copy/archive/restore transactions; verify every tier boundary with real simultaneous requests and mixed residential/commercial inventory
-- [ ] 5.2 Implement scheduled paid-end downgrade selection/newest-created fallback and history-preserving disable mapping; verify creation races, stable ties and no automatic draft publication
-- [ ] 5.3 Implement configurable monthly/annual price snapshots and consented renewal/cancellation after G01/G02; verify unset price refusal, shown totals, cancellation retention and provider-compliant purchase flow
-- [ ] 5.4 Implement authenticated order-aware billing reconciliation and entitlement updates; verify duplicate/forged/stale events, uncertain payments and approved failure/expiry/refund mapping
+- [ ] 5.2 Implement deterministic newest-created retention for every paid-end downgrade and failed-renewal→Free, without owner selection; verify Max→Pro5, paid→Free1, creation races, preserved history and no automatic draft publication
+- [ ] 5.3 Implement configurable monthly/annual price snapshots and consented renewal/cancellation after G01/G02; verify unset price refusal, shown totals, paid access through cancellation period, no automatic proration, mandatory-refund exceptions and provider-compliant purchase flow
+- [ ] 5.4 Implement authenticated order-aware billing reconciliation and entitlement updates; verify duplicate/forged/stale events, uncertain payments and approved failed-renewal Free transition and verified required-refund/provider entitlement mapping
 
 ## 6. Staff and viewing facilitation
 

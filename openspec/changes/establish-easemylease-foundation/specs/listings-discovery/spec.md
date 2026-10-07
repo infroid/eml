@@ -78,11 +78,15 @@ Listings SHALL separate rent, maintenance, deposit and brokerage, with a mainten
 
 ### Requirement: LIST-07 Organized photos and optional floor plan
 
-The system SHALL organize photos by room/area, with at most two per section, including bathroom, kitchen, balcony and shared areas. YouTube links SHALL be supported instead of uploaded video. Floor plans SHALL be encouraged but optional, accepting any drawing type without explicit provenance messaging. Minimum-photo and non-room validation details remain G08.
+Listings SHALL require one or two photos per applicable room/area, including applicable bathroom, kitchen, balcony and shared areas. Non-room properties SHALL use relevant area-based sections. YouTube links SHALL replace uploaded video. Floor plans SHALL remain encouraged but optional, accepting any drawing type without explicit provenance messaging. Inapplicable rooms MUST NOT be invented to meet the photo rule.
 
 #### Scenario: Photo cap
 - **WHEN** a lister adds a third image to one section
 - **THEN** the app requests replacement/removal rather than accepting an overcrowded section
+
+#### Scenario: Missing applicable photo
+- **WHEN** an applicable room or area has no photograph at submission
+- **THEN** validation identifies the missing section and requires at least one photo, without asking non-room properties for nonexistent rooms
 
 #### Scenario: No floor plan
 - **WHEN** a complete listing has no floor plan

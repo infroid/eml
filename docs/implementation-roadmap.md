@@ -4,10 +4,10 @@ Reconciled 7 October 2026. The authoritative unchecked checklist is [OpenSpec ta
 
 ## Build order
 
-1. Resolve remaining form/return-login rules; OTP all-inclusive counting is now settled; establish both Flutter app shells, shared typed models, local synthetic Supabase grants/RLS and transaction/audit/idempotency primitives
+1. Finalize remaining technical form/ranking configuration; photo, returning-login and OTP-counting rules are settled; establish both Flutter app shells, shared typed models, local synthetic Supabase grants/RLS and transaction/audit/idempotency primitives
 2. Prove Google/Apple-first setup with same-account phone verification, atomic inclusive account-plus-phone quotas and native passkey/action verification, then central exceptional recovery with approved secure document/privacy procedures
 3. Implement residential/commercial listings, structured media, declaration/concern evidence, manual revision-aware moderation, public projection and freshness
-4. Implement 1/5/25 concurrency-safe caps, paid-end downgrade selection/fallback, configured monthly/annual offers and approved provider reconciliation
+4. Implement 1/5/25 concurrency-safe caps, paid-end deterministic newest-created downgrade/failed-renewal Free fallback, configured monthly/annual offers and approved provider reconciliation
 5. Implement staff applications, GPS/PIN manual fallback, fixed assignments, central queues and independent coordination eligibility
 6. Implement availability and shared-slot direct WhatsApp handoff, with no in-app booking confirmation or invented send status
 7. Implement manual fixed coordination quotes, confirmed-payment-plus-staff activation, activation-based month, consented renewals and paid-end cancellation/nonpayment/handover

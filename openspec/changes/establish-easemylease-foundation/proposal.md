@@ -10,10 +10,10 @@ EaseMyLease needs a precise implementation contract for the business decisions c
 
 - Two Flutter/Dart iOS/Android apps: customer/lister and separate EML staff/admin, sharing Supabase and reusable code
 - Nationwide residential/commercial listings; whole homes and individual rooms; broad commercial categories with structured fields
-- Google/Apple authentication before phone entry/setup OTP; passkey enrollment and listing/sensitive-action proof remain, including OS PIN/passcode fallback. Ordinary returning-login role is explicitly unresolved G09
+- Google/Apple authentication before phone entry/setup OTP; passkey enrollment and listing/sensitive-action proof remain, including OS PIN/passcode fallback. Returning users may choose Google/Apple or passkey sign-in; sensitive-action passkey proof remains
 - Atomic all-inclusive limits of three setup OTP attempts per account AND per phone/day, including failed sends, resetting at midnight Asia/Kolkata; no extra allowance from phone/provider switching; controlled exceptional recovery
-- Manual listing approval, revision-aware edit review, all-non-archived listing quotas, creation-date downgrade fallback, and 30-day availability freshness
-- Free/Pro/Max 1/5/25 with equal core features; configurable Pro/Max monthly/annual pricing and consented auto-renewal; relevance/completeness/tier tie ordering
+- Manual listing approval, revision-aware edit review, all-non-archived listing quotas, deterministic newest-created downgrade retention and failed-renewal Free fallback, and 30-day availability freshness
+- Free/Pro/Max 1/5/25 with equal core features; configurable Pro/Max monthly/annual pricing and consented auto-renewal; relevance/completeness/tier tie ordering; no automatic voluntary-cancellation proration with paid access preserved and required refund exceptions honored
 - Free browsing and tenant enquiries; verified-account WhatsApp contact; availability calendar with direct user-sent WhatsApp handoff rather than in-app booking confirmation
 - PIN-scoped staff applications, GPS-to-PIN onboarding, central oversight, per-PIN coordination switch, and one responsible staff member per managed property
 - Separate fixed-quote monthly coordination service, advance payment, activation-based cycle, consented auto-renewal, and paid-period-end cancellation/nonpayment behavior

@@ -22,7 +22,7 @@ The active change is [establish-easemylease-foundation](changes/establish-easemy
 - [staff-operations](changes/establish-easemylease-foundation/specs/staff-operations/spec.md): self-application, GPS/PIN assignment and central control
 - [mobile-platform](changes/establish-easemylease-foundation/specs/mobile-platform/spec.md): two apps, security/privacy, notifications, reliability and release
 
-This revision has 53 requirements and 112 scenarios. G01–G09 distinguish remaining inputs, with G06 resolved; these are separate from settled D01–D24; T01–T04 are implementer-owned verification. Old broad tenancy/ledger/repair proposals are not active launch requirements.
+This revision has 54 requirements and 117 scenarios. G01–G09 distinguish remaining inputs, with G06 and G09 resolved; these are separate from settled D01–D24; T01–T04 are implementer-owned verification. Old broad tenancy/ledger/repair proposals are not active launch requirements.
 
 ## Reproduce structural validation
 

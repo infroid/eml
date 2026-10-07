@@ -1,6 +1,6 @@
 # Access and test acceptance
 
-No application tests have run: this repository remains documentation only. The tests below are required implementation evidence, separate from OpenSpec structural validation. Business scope is D01–D24; release inputs are G01–G09 (G06 is resolved) and technical verification T01–T04.
+No application tests have run: this repository remains documentation only. The tests below are required implementation evidence, separate from OpenSpec structural validation. Business scope is D01–D24; release inputs are G01–G09 (G06 and G09 are resolved) and technical verification T01–T04.
 
 ## Server access matrix
 
@@ -19,7 +19,7 @@ Every cell is a proposed least-privilege implementation of the confirmed respons
 | Viewing availability read | Public eligible listings | Read/select | Read | Read |
 | Viewing availability write | Deny | Own self-managed listing | Responsible managed property | Approved handover/reassignment |
 | Setup OTP budget | Deny setup sends; provider sign-in entry only | Own safe response after verified Google/Apple setup session; no direct counter writes | Same setup account boundary | No OTP values or arbitrary counter resets |
-| Passkey action proof | Deny | Own currently authorized listing/action proof; no provider re-login policy inferred from G09 | Same current-account/action boundary | No passkey secret access |
+| Passkey action proof | Deny | Own fresh listing/action passkey proof after either permitted ordinary sign-in method | Same current-account/action boundary | No passkey secret access |
 | Listing entitlement/billing | Deny | Own summary/purchase/cancel flow | No arbitrary tier grant | Approved billing operations with audit |
 | Coordination quote/service | Deny | Own quote/status/cancel request | Assigned necessary operational subset | Quote/payment-backed transition/assignment |
 | Staff application | Deny | Own application | Own status | Review/approve/reject |
@@ -41,7 +41,7 @@ For every exposed relation/view/function/storage route, test valid access plus u
 
 - **A1 Setup/passkey/recovery:** Google/Apple before phone entry; same-UID phone verification; three inclusive attempts/fourth refusal for both account and phone; shared signup/setup budgets; failed/unknown outcomes never refunded; different-phone same-account and same-phone different-account concurrency; linked-provider switch; Asia/Kolkata rollover; old-intent retry across midnight without another send; direct Auth bypass; wrong actor/listing/revision/purpose; UV missing; cancelled enrollment; lost-phone versus deactivated-number evidence; tenant/lister distinction; secure reset partial failure and replay
 - **A2 Publication/discovery:** initial manual approval; private proposed edits while approved version remains public; immediate price update concurrent with content approval; public building/floor but no unit number; concern-only proof; report does not hide automatically; rejection/resubmit; photo caps/floor-plan optional; completeness/tier precedence; private favourite visibility
-- **A3 Capacity/subscriptions:** each 1/5/25 boundary under real concurrent transactions; combined categories/devices; create/restore/downgrade races; immutable creation fallback; retained draft not published; undefined price disabled; consent/cancel; signature/duplicate/out-of-order provider events
+- **A3 Capacity/subscriptions:** each 1/5/25 boundary under real concurrent transactions; combined categories/devices; create/restore/downgrade races; deterministic newest-created retention without owner choice; failed-renewal Free1; retained draft not published; undefined price disabled; consent/cancel/no automatic proration and required-refund exceptions; signature/duplicate/out-of-order provider events
 - **A4 Viewing:** recurring/date-exception/30-minute default; multiple same-slot selectors; removed slot; no exclusive hold; WhatsApp unavailable/cancelled; no sent/confirmed claim; current staff/central/lister routing
 - **A5 Staff/coordination:** pending application has no access; GPS failure central resolution; fixed PIN despite travel; one PIN/many staff; central unstaffed moderation; separate coverage switch; responsible property restriction; reassignment reconciles PIN and property responsibilities without cross-PIN orphan access
 - **A6 Paid service:** manually evidenced accepted fixed quote; payment before staffing; single activation and activation-based paid cycle; no fee change; consented renewal; cancelled/nonpayment cessation at paid end; duplicate charge protection; resumed payment/staff checks; badge/calendar/contact handover; service fee cannot settle tenant rent
@@ -53,7 +53,7 @@ Every named scenario in each requirement is a mandatory acceptance case. Each re
 
 | Requirement | Planned test group | Required scenario cases |
 | --- | --- | --- |
-| AUTH-01 | T-AUTH-01 | Provider authentication before phone entry; Register after phone verification; Existing passkey path |
+| AUTH-01 | T-AUTH-01 | Provider authentication before phone entry; Register after phone verification; Existing passkey path; Returning social sign-in |
 | AUTH-02 | T-AUTH-02 | Concurrent final slot; Failure is included; Phone and provider switching; Daily rollover and replay; Direct endpoint bypass; Enclosing Auth operation rolls back |
 | AUTH-03 | T-AUTH-03 | Wrong account or revision; Replay and missing verification |
 | AUTH-04 | T-AUTH-04 | Provider timeout; Another phone setup |
@@ -68,7 +68,7 @@ Every named scenario in each requirement is a mandatory acceptance case. Each re
 | LIST-04 | T-LIST-04 | Malicious report; Rejected listing corrected |
 | LIST-05 | T-LIST-05 | Society search; Contact from public listing |
 | LIST-06 | T-LIST-06 | Maintenance included; Unknown amenity |
-| LIST-07 | T-LIST-07 | Photo cap; No floor plan |
+| LIST-07 | T-LIST-07 | Photo cap; Missing applicable photo; No floor plan |
 | LIST-08 | T-LIST-08 | Spoofed file; YouTube link |
 | LIST-09 | T-LIST-09 | Stale listing; Concurrent refresh and sweep |
 | LIST-10 | T-LIST-10 | Tier tie-break; Irrelevant paid result |
@@ -92,10 +92,11 @@ Every named scenario in each requirement is a mandatory acceptance case. Each re
 | PLAN-01 | T-PLAN-01 | Capacity boundary; Mixed categories |
 | PLAN-02 | T-PLAN-02 | Last-slot race; Lost response |
 | PLAN-03 | T-PLAN-03 | Restore at capacity; Retained unapproved draft |
-| PLAN-04 | T-PLAN-04 | No selection; Creation races with downgrade |
+| PLAN-04 | T-PLAN-04 | Deterministic downgrade; Creation races with downgrade; Failed renewal falls back to Free |
 | PLAN-05 | T-PLAN-05 | Unset price; Quoted checkout |
 | PLAN-06 | T-PLAN-06 | Cancel renewal; No consent |
 | PLAN-07 | T-PLAN-07 | Duplicate or delayed event; Forged upgrade |
+| PLAN-08 | T-PLAN-08 | Voluntary mid-cycle cancellation; Required provider or legal refund |
 | STAFF-01 | T-STAFF-01 | Application submitted; Preferred PIN injection |
 | STAFF-02 | T-STAFF-02 | GPS denied or inaccurate; Staff travels |
 | STAFF-03 | T-STAFF-03 | Cross-PIN attempt; Reassign PIN |
