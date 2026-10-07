@@ -1,0 +1,22 @@
+name: eml_core
+description: Shared EaseMyLease domain, secure sessions, and Supabase adapters.
+publish_to: none
+version: 0.1.0
+resolution: workspace
+environment:
+  sdk: '>=3.9.0 <4.0.0'
+  flutter: '>=3.35.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  supabase_flutter: 2.18.0
+  flutter_secure_storage: 11.2.0
+  passkeys: 2.23.1
+  url_launcher: 6.3.2
+  uuid: 4.5.1
+  http: 1.6.0
+  image_picker: 1.2.2
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: 6.0.0

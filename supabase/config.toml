@@ -1,0 +1,53 @@
+project_id = "eml-local-only"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["com.easemylease.customer://login-callback/", "com.easemylease.staff://login-callback/"]
+jwt_expiry = 900
+enable_signup = true
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enable_signup = false
+
+[auth.sms]
+enable_signup = false
+enable_confirmations = true
+max_frequency = "60s"
+
+[auth.external.google]
+enabled = false
+client_id = ""
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+
+[auth.external.apple]
+enabled = false
+client_id = ""
+secret = "env(SUPABASE_AUTH_EXTERNAL_APPLE_SECRET)"
+
+[auth.passkey]
+enabled = false
+
+[auth.hook.send_sms]
+enabled = true
+uri = "http://host.docker.internal:54321/functions/v1/send-whatsapp-hook"
+secrets = "env(SEND_SMS_HOOK_SECRET)"
+
+[functions.eml-auth]
+verify_jwt = false
+
+[functions.send-whatsapp-hook]
+verify_jwt = false

@@ -2,7 +2,7 @@
 
 A nationwide residential and commercial property marketplace with optional, separately paid local coordination.
 
-**Status: planning/specification only.** No runnable apps, deployed backend, migrations, production credentials or payment integration are present. The specification reflects owner decisions through **7 October 2026**.
+**Status: incomplete implementation checkpoint, not runnable or release-ready.** Partial Flutter, migration and Edge Function sources are preserved for continuation in the requested dedicated coding environment. No backend has been deployed and no production credentials or payments are included. The specification reflects owner decisions through **7 October 2026**; see the [checkpoint handoff](docs/implementation-checkpoint.md) and [planned setup and verification](docs/phase-one.md).
 
 ## Product boundary
 
@@ -21,6 +21,8 @@ EML does not collect/hold tenant rent or deposits, execute tenant refunds, or pa
 
 ## Start here
 
+- [Run and verify the first implementation](docs/phase-one.md)
+- [Phase-one API contract](docs/phase-one-api.md)
 - [OpenSpec workflow and capability map](openspec/README.md)
 - [Confirmed decisions and historical question dispositions](openspec/changes/establish-easemylease-foundation/business-questions.md)
 - [Consolidated remaining points](openspec/changes/establish-easemylease-foundation/remaining-points.md)
