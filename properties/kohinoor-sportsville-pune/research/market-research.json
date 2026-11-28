@@ -1,0 +1,82 @@
+{
+  "$schema": "../../../schema/market-research.schema.json",
+  "schemaVersion": 1,
+  "slug": "kohinoor-sportsville-pune",
+  "researchedOn": "2026-11-28",
+  "subject": {
+    "configuration": null,
+    "carpetAreaSqft": null,
+    "furnishing": null,
+    "locality": "Hinjewadi Phase 3 (Maan Road), Pune"
+  },
+  "comparables": [
+    { "society": "Kohinoor Sportsville", "sameSociety": true, "configuration": "1 BHK", "areaSqft": null, "areaType": "unknown", "furnishing": "unknown", "rent": 18000, "deposit": null, "distanceKm": 0, "postedOn": null, "source": "Square Yards (low end of listed 1 BHK cards)", "url": "https://www.squareyards.com/rent/1-bhk-flat-in-vilas-javdekar-yashone-maan-pune" },
+    { "society": "Kohinoor Sportsville", "sameSociety": true, "configuration": "1 BHK", "areaSqft": null, "areaType": "unknown", "furnishing": "unknown", "rent": 26000, "deposit": null, "distanceKm": 0, "postedOn": null, "source": "Square Yards (high end of listed 1 BHK cards)", "url": "https://www.squareyards.com/rent/1-bhk-flat-in-vilas-javdekar-yashone-maan-pune" },
+    { "society": "Kohinoor Coral", "sameSociety": false, "configuration": "2 BHK", "areaSqft": 664, "areaType": "carpet", "furnishing": "unfurnished", "rent": 23000, "deposit": 50000, "distanceKm": null, "postedOn": "2025-08", "source": "Housing.com", "url": "https://housing.com/rent/18048486-670-sqft-2-bhk-apartment-on-rent-in-phase-3-pune" },
+    { "society": "Kohinoor Coral", "sameSociety": false, "configuration": "2 BHK", "areaSqft": 705, "areaType": "built-up", "furnishing": "semi-furnished", "rent": 23000, "deposit": 100000, "distanceKm": null, "postedOn": "2025-04", "source": "Housing.com", "url": "https://housing.com/rent/14195737-705-sqft-2-bhk-apartment-on-rent-in-phase-3-pune" },
+    { "society": "Kohinoor Tinsel County", "sameSociety": false, "configuration": "2 BHK", "areaSqft": 512, "areaType": "carpet", "furnishing": "fully-furnished", "rent": 25999, "deposit": 51998, "distanceKm": null, "postedOn": "2025-06", "source": "Housing.com", "url": "https://housing.com/rent/17681080-680-sqft-2-bhk-apartment-on-rent-in-phase-3-pune" },
+    { "society": "Kohinoor Tinsel Town Phase I", "sameSociety": false, "configuration": "2 BHK", "areaSqft": 796, "areaType": "carpet", "furnishing": "semi-furnished", "rent": 25000, "deposit": 50000, "distanceKm": null, "postedOn": "2025-05", "source": "Housing.com", "url": "https://housing.com/rent/14408157-1065-sqft-2-bhk-apartment-on-rent-in-phase-3-pune" },
+    { "society": "Pegasus Megapolis Serenity", "sameSociety": false, "configuration": "2 BHK", "areaSqft": 636, "areaType": "carpet", "furnishing": "semi-furnished", "rent": 26000, "deposit": null, "distanceKm": null, "postedOn": null, "source": "Square Yards", "url": "https://www.squareyards.com/rent/house-for-lease-in-hinjewadi-pune" },
+    { "society": "Megapolis Splendour", "sameSociety": false, "configuration": "2 BHK", "areaSqft": 1000, "areaType": "unknown", "furnishing": "unfurnished", "rent": 27000, "deposit": 40000, "distanceKm": null, "postedOn": null, "source": "NoBroker (owner)", "url": "https://www.nobroker.in/property/2-bhk-apartment-for-rent-in-hinjewadi-phase-3-pune-for-rs-27000/8aa9b320a201511a01a2021031287468/detail" },
+    { "society": "TCG The Cliff Garden", "sameSociety": false, "configuration": "2 BHK", "areaSqft": 650, "areaType": "built-up", "furnishing": "semi-furnished", "rent": 23900, "deposit": null, "distanceKm": null, "postedOn": "2026-11", "source": "Housing.com", "url": "https://housing.com/rent/21496856-650-sqft-2-bhk-apartment-on-rent-in-phase-3-pune" },
+    { "society": "TCG The Cliff Garden", "sameSociety": false, "configuration": "2 BHK", "areaSqft": 750, "areaType": "built-up", "furnishing": "semi-furnished", "rent": 26500, "deposit": null, "distanceKm": null, "postedOn": null, "source": "Housing.com", "url": "https://housing.com/rent/21368855-750-sqft-2-bhk-apartment-on-rent-in-phase-3-pune" },
+    { "society": "Megapolis Sunway", "sameSociety": false, "configuration": "2 BHK", "areaSqft": 1065, "areaType": "built-up", "furnishing": "semi-furnished", "rent": 27000, "deposit": null, "distanceKm": null, "postedOn": "2026-11", "source": "Housing.com", "url": "https://housing.com/rent/21461029-1065-sqft-2-bhk-apartment-on-rent-in-phase-3-pune" },
+    { "society": "Vilas Javdekar Yashone Eternitee", "sameSociety": false, "configuration": "3 BHK", "areaSqft": 878, "areaType": "carpet", "furnishing": "semi-furnished", "rent": 28000, "deposit": null, "distanceKm": null, "postedOn": null, "source": "Square Yards (summary, unverified)", "url": "https://www.squareyards.com/rent/house-for-lease-in-hinjewadi-pune" },
+    { "society": "Vilas Javdekar Yashone Eternitee", "sameSociety": false, "configuration": "3 BHK", "areaSqft": 878, "areaType": "carpet", "furnishing": "fully-furnished", "rent": 35000, "deposit": null, "distanceKm": null, "postedOn": null, "source": "Square Yards (summary, unverified)", "url": "https://www.squareyards.com/rent/house-for-lease-in-hinjewadi-pune" },
+    { "society": "Pride Purple Park Titan", "sameSociety": false, "configuration": "3 BHK", "areaSqft": 1212, "areaType": "carpet", "furnishing": "semi-furnished", "rent": 38000, "deposit": null, "distanceKm": null, "postedOn": null, "source": "Square Yards (summary, unverified)", "url": "https://www.squareyards.com/rent/house-for-lease-in-hinjewadi-pune" }
+  ],
+  "bands": [
+    { "configuration": "1 BHK", "furnishing": "unfurnished", "low": 16000, "high": 19000, "perSqftLow": 33, "perSqftHigh": 40, "basis": "~480 sq ft carpet. Few Phase 3 1 BHK comps; Sportsville 1 BHK cards ₹18–26K. Low confidence." },
+    { "configuration": "1 BHK", "furnishing": "semi-furnished", "low": 18000, "high": 21000, "perSqftLow": 38, "perSqftHigh": 44, "basis": "Hinjewadi 1 BHK semi ₹21K (Yashone, Menlo Estella)." },
+    { "configuration": "1 BHK", "furnishing": "fully-furnished", "low": 21000, "high": 25000, "perSqftLow": 44, "perSqftHigh": 52, "basis": "Upper end of Sportsville 1 BHK cards." },
+    { "configuration": "2 BHK", "furnishing": "unfurnished", "low": 22000, "high": 25000, "perSqftLow": 31, "perSqftHigh": 36, "basis": "~694–725 sq ft carpet. Kohinoor Coral unfurnished ₹23K; Megapolis ₹27K for larger 1,000 sq ft. Newer society supports top of band." },
+    { "configuration": "2 BHK", "furnishing": "semi-furnished", "low": 24000, "high": 27000, "perSqftLow": 34, "perSqftHigh": 39, "basis": "Most Phase 3 semi-furnished 2 BHK comps sit at ₹23–27K." },
+    { "configuration": "2 BHK", "furnishing": "fully-furnished", "low": 27000, "high": 32000, "perSqftLow": 38, "perSqftHigh": 46, "basis": "Tinsel County furnished ₹26K for a smaller 512 sq ft carpet; Hinjewadi furnished 2 BHK ₹29–36K." },
+    { "configuration": "3 BHK", "furnishing": "unfurnished", "low": 28000, "high": 32000, "perSqftLow": 31, "perSqftHigh": 36, "basis": "~897 sq ft carpet. Yashone Eternitee 878 sq ft semi ₹27–28K. Low confidence." },
+    { "configuration": "3 BHK", "furnishing": "semi-furnished", "low": 30000, "high": 35000, "perSqftLow": 33, "perSqftHigh": 39, "basis": "Between Yashone ₹28K and Pride Purple ₹38K (larger)." },
+    { "configuration": "3 BHK", "furnishing": "fully-furnished", "low": 35000, "high": 42000, "perSqftLow": 39, "perSqftHigh": 47, "basis": "Yashone furnished ₹35K; Phase 3 furnished 3 BHK up to ₹53K for 1,400 sq ft." }
+  ],
+  "recommendation": {
+    "askingRent": null,
+    "floorRent": null,
+    "deposit": null,
+    "depositMonths": 2,
+    "reasoning": [
+      "Asking rent depends on configuration and furnishing, which are not confirmed yet. Pick the matching band above: list at the top of the band, accept down to the middle.",
+      "Sportsville is newer than most Phase 3 comps (Coral, Tinsel County), with better sports amenities. That supports the upper half of each band.",
+      "Deposit of 2 months' rent is the Phase 3 norm in these comps (₹40–52K for 2 BHK); 3+ months reduces enquiries.",
+      "Typical terms: 11-month leave and licence, 5% escalation on renewal, 1-month notice."
+    ],
+    "confidence": "medium"
+  },
+  "demand": {
+    "tenantProfile": "IT professionals working in Hinjewadi Phase 2/3 (TCS, Infosys, Wipro, Blue Ridge SEZ): young couples, small families and sharing bachelors. Company leases are common.",
+    "seasonality": "Demand peaks in Jan–Mar (appraisal and joining season) and Jun–Aug (campus joiners and school year). Nov–Dec is slower.",
+    "typicalDaysToRent": "2–4 weeks when priced inside the band",
+    "drivers": [
+      "Walk or short drive to TCS and Phase 3 offices",
+      "Pune Metro Line 3 (Hinjewadi–Shivajinagar) improves city access",
+      "Newer construction and full amenity set"
+    ],
+    "risks": [
+      "Heavy new supply on Maan Road keeps rents competitive",
+      "Many units in the same society may list at once in the first year after possession",
+      "Hybrid work policies soften demand from bachelors"
+    ]
+  },
+  "listingTips": [
+    "Lead with carpet area, floor and view; Phase 3 tenants compare these first.",
+    "Show society amenity photos (pool, courts); they differentiate Sportsville from older societies.",
+    "Mention walking time to the TCS gate and the nearest metro station.",
+    "Say 'no brokerage' and 'owner listed' clearly; it lifts response on NoBroker and Facebook.",
+    "Refresh listings every 3–4 days; 99acres and MagicBricks rank recently updated listings higher."
+  ],
+  "sources": [
+    { "url": "https://housing.com/rent/apartments-for-rent-in-hinjewadi-phase-3-pune-M1P1dv821wkes8rlkn", "accessed": "2026-11-28", "note": "Phase 3 index; 260 listings on 2026-11-28" },
+    { "url": "https://www.squareyards.com/rent/house-for-lease-in-hinjewadi-pune", "accessed": "2026-11-28", "note": "Part of the page summarised by tool; marked unverified" },
+    { "url": "https://www.squareyards.com/rent/1-bhk-flat-in-vilas-javdekar-yashone-maan-pune", "accessed": "2026-11-28" },
+    { "url": "https://www.squareyards.com/pune-residential-property/kohinoor-sportsville/109001/project", "accessed": "2026-11-28", "note": "Estimated Sportsville rent ₹21.9–25.5K/month" },
+    { "url": "https://cityair.in/2BHK-for-rent-in-hinjewadi-pune.html", "accessed": "2026-11-28" },
+    { "url": "https://www.nobroker.in/4bhk-flats-for-rent-in-maan_pune", "accessed": "2026-11-28" }
+  ]
+}

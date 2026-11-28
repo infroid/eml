@@ -1,0 +1,18 @@
+{
+  "name": "eml-property-portfolio",
+  "private": true,
+  "type": "module",
+  "description": "Rental property portfolio: property data, research, listings and the static website.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "validate": "node scripts/validate.mjs",
+    "check": "node scripts/check-completeness.mjs",
+    "new-property": "node scripts/new-property.mjs",
+    "build": "node scripts/validate.mjs && node site/build.mjs",
+    "dev": "node site/build.mjs && node site/serve.mjs"
+  },
+  "devDependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  }
+}

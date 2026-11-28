@@ -1,0 +1,101 @@
+{
+  "$schema": "../../schema/property.schema.json",
+  "schemaVersion": 1,
+  "slug": "__SLUG__",
+  "status": "draft",
+  "lastUpdated": "__DATE__",
+  "title": "__TITLE__",
+  "summary": null,
+  "description": null,
+  "highlights": [],
+  "project": {
+    "name": "__PROJECT__",
+    "developer": null,
+    "reraNumber": null,
+    "landAreaAcres": null,
+    "towers": null,
+    "floorsPerTower": null,
+    "totalUnits": null,
+    "possession": null,
+    "website": null
+  },
+  "location": {
+    "address": {
+      "line": null,
+      "locality": null,
+      "city": "__CITY__",
+      "state": "__STATE__",
+      "pincode": null
+    },
+    "geo": {
+      "lat": null,
+      "lng": null
+    },
+    "mapsUrl": null,
+    "nearby": []
+  },
+  "unit": {
+    "propertyType": null,
+    "configuration": null,
+    "bedrooms": null,
+    "bathrooms": null,
+    "balconies": null,
+    "carpetAreaSqft": null,
+    "builtUpAreaSqft": null,
+    "superBuiltUpAreaSqft": null,
+    "tower": null,
+    "floor": null,
+    "totalFloors": null,
+    "facing": null,
+    "view": null,
+    "furnishing": null,
+    "furnishingItems": [],
+    "flooring": null,
+    "parking": {
+      "covered": null,
+      "open": null,
+      "twoWheeler": null
+    },
+    "powerBackup": null,
+    "waterSupply": null,
+    "gasPipeline": null,
+    "possessionDate": null
+  },
+  "rental": {
+    "expectedRent": null,
+    "negotiable": null,
+    "securityDeposit": null,
+    "maintenanceMonthly": null,
+    "maintenanceIncluded": null,
+    "availableFrom": null,
+    "leaseTermMonths": null,
+    "lockInMonths": null,
+    "noticeMonths": null,
+    "annualEscalationPercent": null,
+    "preferredTenants": null,
+    "petsAllowed": null,
+    "nonVegAllowed": null,
+    "brokerage": null
+  },
+  "amenities": {
+    "society": [],
+    "unit": []
+  },
+  "media": {
+    "images": [],
+    "videos": []
+  },
+  "contact": {
+    "name": null,
+    "phone": null,
+    "whatsapp": null,
+    "email": null,
+    "publishPhone": false
+  },
+  "private": {
+    "flatNumber": null,
+    "notes": null
+  },
+  "sources": [],
+  "openQuestions": []
+}

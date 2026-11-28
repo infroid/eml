@@ -1,0 +1,175 @@
+{
+  "$schema": "../../schema/property.schema.json",
+  "schemaVersion": 1,
+  "slug": "kohinoor-sportsville-pune",
+  "status": "draft",
+  "lastUpdated": "2026-11-28",
+  "title": "Home at Kohinoor Sportsville, Hinjewadi Phase 3",
+  "summary": "A home in Kohinoor Sportsville on Maan Road, a short drive from Hinjewadi Phase 3 IT offices, with a pool, clubhouse and sports courts in the society.",
+  "description": "Kohinoor Sportsville is a five-tower, sports-themed society by Kohinoor Group on Maan Road, Hinjewadi Phase 3. It sits opposite the TCS campus and about 2 km from the Hinjewadi IT Park, so most offices in Phase 2 and 3 are a short commute.\n\nThe society has a swimming pool, clubhouse, gym, jogging track, tennis and multi-sport courts, kids' play areas and landscaped gardens, with 24x7 gated security.\n\nUnit-specific details (size, floor, furnishing) will be added once confirmed by the owner.",
+  "highlights": [
+    "Opposite TCS Hinjewadi, about 2 km from Hinjewadi IT Park",
+    "Sports-themed society: pool, gym, tennis and multi-sport courts",
+    "Gated society with 24x7 security and CCTV",
+    "RERA registered project by Kohinoor Group"
+  ],
+  "project": {
+    "name": "Kohinoor Sportsville",
+    "developer": "Kohinoor Group",
+    "reraNumber": "P52100029650",
+    "landAreaAcres": null,
+    "towers": 5,
+    "floorsPerTower": "Up to 23 floors",
+    "totalUnits": null,
+    "possession": null,
+    "website": null
+  },
+  "location": {
+    "address": {
+      "line": "Kohinoor Sportsville, Survey No. 47/1/A, Maan Road, Hinjewadi Phase 3",
+      "locality": "Hinjewadi Phase 3 (Maan)",
+      "city": "Pune",
+      "state": "Maharashtra",
+      "pincode": "411057"
+    },
+    "geo": { "lat": null, "lng": null },
+    "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Kohinoor+Sportsville+Maan+Road+Hinjewadi+Pune",
+    "nearby": [
+      { "name": "TCS Hinjewadi campus (opposite Gate 2)", "category": "work", "distanceKm": null, "travelMinutes": null },
+      { "name": "Blue Ridge Qubix SEZ", "category": "work", "distanceKm": 1.8, "travelMinutes": null },
+      { "name": "Hinjewadi IT Park", "category": "work", "distanceKm": 2, "travelMinutes": null },
+      { "name": "Infosys Circle", "category": "work", "distanceKm": 2.3, "travelMinutes": null },
+      { "name": "Global Indian International School", "category": "school", "distanceKm": 2.7, "travelMinutes": null },
+      { "name": "Blue Ridge Public School", "category": "school", "distanceKm": 3.8, "travelMinutes": null },
+      { "name": "Vibgyor High School", "category": "school", "distanceKm": 4.4, "travelMinutes": null },
+      { "name": "Lifetree Hospital", "category": "hospital", "distanceKm": 2.9, "travelMinutes": null },
+      { "name": "Ruby Hall Clinic, Hinjewadi", "category": "hospital", "distanceKm": 3.2, "travelMinutes": null },
+      { "name": "D-Mart Hinjewadi", "category": "shopping", "distanceKm": 3.7, "travelMinutes": null },
+      { "name": "Hinjewadi flyover (Mumbai–Bengaluru Highway)", "category": "transit", "distanceKm": 4, "travelMinutes": null },
+      { "name": "Pune Metro Line 3 (Hinjewadi–Shivajinagar)", "category": "transit", "distanceKm": null, "travelMinutes": null }
+    ]
+  },
+  "unit": {
+    "propertyType": "apartment",
+    "configuration": null,
+    "bedrooms": null,
+    "bathrooms": null,
+    "balconies": null,
+    "carpetAreaSqft": null,
+    "builtUpAreaSqft": null,
+    "superBuiltUpAreaSqft": null,
+    "tower": null,
+    "floor": null,
+    "totalFloors": null,
+    "facing": null,
+    "view": null,
+    "furnishing": null,
+    "furnishingItems": [],
+    "flooring": "Vitrified tiles",
+    "parking": { "covered": null, "open": null, "twoWheeler": null },
+    "powerBackup": "lifts-and-common",
+    "waterSupply": null,
+    "gasPipeline": null,
+    "possessionDate": null
+  },
+  "rental": {
+    "expectedRent": null,
+    "negotiable": null,
+    "securityDeposit": null,
+    "maintenanceMonthly": null,
+    "maintenanceIncluded": null,
+    "availableFrom": null,
+    "leaseTermMonths": 11,
+    "lockInMonths": null,
+    "noticeMonths": 1,
+    "annualEscalationPercent": 5,
+    "preferredTenants": null,
+    "petsAllowed": null,
+    "nonVegAllowed": null,
+    "brokerage": "none"
+  },
+  "amenities": {
+    "society": [
+      "Swimming pool",
+      "Clubhouse",
+      "Gymnasium",
+      "Jogging track",
+      "Tennis court",
+      "Multi-sport court",
+      "Kids' play area",
+      "Yoga and meditation zone",
+      "Indoor games room",
+      "Multipurpose hall",
+      "Landscaped gardens",
+      "Amphitheatre",
+      "24x7 gated security with CCTV",
+      "Lifts",
+      "Power backup for lifts and common areas",
+      "Rainwater harvesting",
+      "Sewage treatment plant"
+    ],
+    "unit": [
+      "Vitrified tile flooring",
+      "Granite kitchen platform with stainless steel sink",
+      "Video door phone / intercom",
+      "Digital lock on main door",
+      "CPVC plumbing"
+    ]
+  },
+  "media": {
+    "images": [],
+    "videos": []
+  },
+  "contact": {
+    "name": null,
+    "phone": null,
+    "whatsapp": null,
+    "email": null,
+    "publishPhone": false
+  },
+  "private": {
+    "flatNumber": null,
+    "notes": "Unit amenities above are the builder's standard specification; confirm against the actual flat."
+  },
+  "theme": {
+    "accent": "#1E5B4B",
+    "accentDark": "#7FC6AE"
+  },
+  "sources": [
+    {
+      "fields": ["project.reraNumber", "project.towers", "project.floorsPerTower", "location.nearby", "amenities"],
+      "url": "https://housiey.com/projects/kohinoor-sportsville",
+      "accessed": "2026-11-28"
+    },
+    {
+      "fields": ["location.address.line", "location.address.pincode", "project.reraNumber", "amenities.society"],
+      "url": "https://www.homebazaar.com/kohinoor-sportsville-hinjewadi-5313",
+      "accessed": "2026-11-28"
+    },
+    {
+      "fields": ["project.reraNumber", "location.nearby", "amenities.society"],
+      "url": "https://www.squareyards.com/pune-residential-property/kohinoor-sportsville/109001/project",
+      "accessed": "2026-11-28",
+      "note": "Also lists P52100056334 (Sportsville Phase 1, inclusive housing). Total units 844 and land 5.44 acres here conflict with other sources, so they are left null."
+    },
+    {
+      "fields": ["location.nearby", "amenities.society"],
+      "url": "https://www.360realtors.com/kohinoor-sportsville-hinjawadi-pune-uid-5537",
+      "accessed": "2026-11-28"
+    }
+  ],
+  "openQuestions": [
+    "Configuration (1/2/3 BHK), bedrooms, bathrooms, balconies",
+    "Carpet area in sq ft (from the agreement)",
+    "Tower, floor number and total floors in that tower",
+    "Facing direction and view",
+    "Furnishing level and list of items provided (wardrobes, kitchen, ACs, geysers, appliances)",
+    "Parking: number of covered car spots, two-wheeler parking",
+    "Expected rent, security deposit, and whether maintenance is included (and the monthly amount)",
+    "Available from date, preferred tenants, pets and non-veg rules",
+    "Possession date / OC status for your tower",
+    "Contact name, phone and WhatsApp number to show on listings; publish phone on website or not",
+    "Photos (8+): living, each bedroom, kitchen, bathrooms, balcony view, society. YouTube walkthrough link(s)",
+    "Exact map pin (latitude/longitude) of the society gate"
+  ]
+}

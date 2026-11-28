@@ -19,6 +19,10 @@ A nationwide residential and commercial property marketplace with optional, sepa
 
 EML does not collect/hold tenant rent or deposits, execute tenant refunds, or pay owners. EML's own listing subscription and coordination fees are distinct. The unrelated MFC project remains protected.
 
+## Property portfolio
+
+This repo also holds the owner's rental property portfolio: one folder per property under [`properties/`](properties/README.md), JSON Schemas, a generated website, and four Claude skills (complete details, build website, rent research, list on platforms). See [docs/property-portfolio.md](docs/property-portfolio.md). First property: [Kohinoor Sportsville, Pune](properties/kohinoor-sportsville-pune/property.json).
+
 ## Start here
 
 - [OpenSpec workflow and capability map](openspec/README.md)

@@ -1,0 +1,8 @@
+{
+  "name": "EaseMyLease Homes",
+  "tagline": "Homes we own and rent out ourselves. No brokers, no brokerage.",
+  "intro": "Every home here is listed by its owner. Browse the details, watch the walkthrough, and message us on WhatsApp to arrange a visit.",
+  "baseUrl": "https://infroid.github.io/eml/",
+  "defaultAccent": "#1E5B4B",
+  "defaultAccentDark": "#7FC6AE"
+}

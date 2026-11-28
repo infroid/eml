@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../schema/listings.schema.json",
+  "schemaVersion": 1,
+  "slug": "kohinoor-sportsville-pune",
+  "platforms": [
+    { "platform": "99acres", "status": "not-started", "listingId": null, "url": null, "plan": null, "postedOn": null, "expiresOn": null, "lastRefreshedOn": null, "rentListed": null, "leads": null, "notes": null },
+    { "platform": "magicbricks", "status": "not-started", "listingId": null, "url": null, "plan": null, "postedOn": null, "expiresOn": null, "lastRefreshedOn": null, "rentListed": null, "leads": null, "notes": null },
+    { "platform": "nobroker", "status": "not-started", "listingId": null, "url": null, "plan": null, "postedOn": null, "expiresOn": null, "lastRefreshedOn": null, "rentListed": null, "leads": null, "notes": null },
+    { "platform": "housing", "status": "not-started", "listingId": null, "url": null, "plan": null, "postedOn": null, "expiresOn": null, "lastRefreshedOn": null, "rentListed": null, "leads": null, "notes": null },
+    { "platform": "facebook-marketplace", "status": "not-started", "listingId": null, "url": null, "plan": null, "postedOn": null, "expiresOn": null, "lastRefreshedOn": null, "rentListed": null, "leads": null, "notes": null }
+  ],
+  "log": []
+}
