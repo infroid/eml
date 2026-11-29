@@ -4,7 +4,5 @@
   "intro": "Every home here is listed by its owner. Browse the details, watch the walkthrough, and message us on WhatsApp to arrange a visit.",
   "baseUrl": "https://infroid.github.io/eml/",
   "defaultAccent": "#1E5B4B",
-  "defaultAccentDark": "#7FC6AE",
-  "defaultSecondary": "#E9C46A",
-  "defaultInk": "#13294B"
+  "defaultAccentDark": "#7FC6AE"
 }

@@ -25,6 +25,16 @@
     });
     box.addEventListener('click', (e) => { if (e.target === box || e.target.tagName === 'FIGURE') box.close(); });
   }
+  // Room filter chips.
+  const grid = document.querySelector('.grid');
+  document.querySelectorAll('.chip').forEach((chip) =>
+    chip.addEventListener('click', () => {
+      const room = chip.dataset.room;
+      document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === chip));
+      document.querySelectorAll('.tile').forEach((t) => { t.hidden = room !== 'all' && t.dataset.room !== room; });
+      if (grid) grid.classList.toggle('filtered', room !== 'all');
+    }),
+  );
   document.querySelectorAll('.yt').forEach((el) => {
     el.querySelector('.yt-play').addEventListener('click', () => {
       const f = document.createElement('iframe');

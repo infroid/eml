@@ -6,6 +6,7 @@
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, propertySlugs, loadProperty, readJson } from '../scripts/lib.mjs';
+import { icon } from './assets/icons.mjs';
 
 const SITE = readJson(join(ROOT, 'site', 'site.config.json'));
 const DIST = join(ROOT, 'dist');
@@ -26,7 +27,6 @@ const ordinal = (n) => {
 const cap = (s) => (has(s) ? s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, ' ') : null);
 const date = (d) =>
   has(d) ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : null;
-const paragraphs = (t) => (t ?? '').split(/\n\s*\n/).map((p) => `<p>${esc(p.trim())}</p>`).join('');
 
 const TENANTS = {
   family: 'Families',
@@ -80,7 +80,7 @@ ${rows}
 }
 
 // ---------- shared layout ----------
-function page({ title, description, body, accent, accentDark, secondary, ink, canonical, ogImage, jsonLd, depth, nav }) {
+function page({ title, description, body, accent, accentDark, canonical, ogImage, jsonLd, depth, nav, navCta }) {
   const up = depth ? '../' : './';
   return `<!doctype html>
 <html lang="en-IN">
@@ -99,15 +99,15 @@ ${ogImage ? `<meta property="og:image" content="${esc(ogImage)}">` : ''}
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='${accent}'/><path d='M8 24V13l8-6 8 6v11h-5v-6h-6v6z' fill='white'/></svg>`)}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,400..700&display=swap" rel="stylesheet">
-<style>:root{--accent:${accent};--accent-dark:${accentDark};--secondary:${secondary ?? SITE.defaultSecondary};--ink:${ink ?? SITE.defaultInk}}${CSS}</style>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>:root{--accent:${accent};--accent-dark:${accentDark}}${CSS}</style>
 ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
   <a class="brand" href="${up}">${esc(SITE.name)}</a>
-  ${nav ? `<nav aria-label="Sections">${nav.map(([h, t]) => `<a href="#${h}">${t}</a>`).join('')}<a class="nav-cta" href="#enquire">Book a visit</a></nav>` : ''}
+  ${nav ? `<nav aria-label="Sections">${nav.map(([h, t]) => `<a href="#${h}">${t}</a>`).join('')}${navCta ? `<a class="nav-cta" href="${esc(navCta)}" rel="noopener">${icon('whatsapp')}Book a visit</a>` : ''}</nav>` : ''}
 </header>
 <main id="main">${body}</main>
 <footer class="footer">
@@ -125,251 +125,205 @@ function coverImage(p) {
   return imgs.find((i) => i.cover) ?? imgs[0] ?? null;
 }
 
-/** Running-track lanes: the Sportsville motif. A stadium bend drawn as lane lines. */
-function trackSvg(cls = 'track') {
-  const lanes = 6;
-  let paths = '';
-  for (let i = 0; i <= lanes; i++) {
-    const y = 18 + i * 14;
-    paths += `<path d="M0 ${y} H${1040 - i * 6} C${1240 - i * 4} ${y} ${1320 - i * 2} ${y + 60} ${1440} ${y + 70 + i * 4}" />`;
-  }
-  return `<svg class="${cls}" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true"><rect class="track-bed" x="0" y="10" width="1440" height="200"/>${paths}</svg>`;
-}
+const ROOMS = [
+  ['living', 'Living'],
+  ['kitchen', 'Kitchen'],
+  ['bedroom', 'Bedrooms'],
+  ['bathroom', 'Bathrooms'],
+  ['balcony', 'Balcony & view'],
+  ['other', 'More'],
+];
+const roomGroup = (r) => ({ view: 'balcony', dining: 'living', study: 'bedroom', exterior: 'balcony', society: 'balcony' })[r] ?? (ROOMS.some(([k]) => k === r) ? r : 'other');
 
 function propertyPage({ slug, property: p }) {
   const u = p.unit, r = p.rental, loc = p.location, c = p.contact, proj = p.project;
   const th = p.theme ?? {};
   const accent = th.accent ?? SITE.defaultAccent;
   const accentDark = th.accentDark ?? SITE.defaultAccentDark;
-  const motif = th.motif ?? 'none';
   const cover = coverImage(p);
   const canonical = new URL(`${slug}/`, SITE.baseUrl).href;
   const wa = c.whatsapp ?? (c.publishPhone ? c.phone : null);
   const waText = encodeURIComponent(`Hi, I saw your listing "${p.title}" and would like to arrange a visit.`);
   const waLink = wa ? `https://wa.me/${wa.replace(/\D/g, '')}?text=${waText}` : null;
-  const available = ['ready', 'listed', 'draft'].includes(p.status) && has(r.expectedRent);
+  const showPhone = c.publishPhone && c.phone;
   const rentLine = inr(r.expectedRent);
-  const floorText = has(u.floor) ? `${ordinal(u.floor)}${has(u.totalFloors) ? ` of ${u.totalFloors}` : ''}` : null;
   const tg = p.tenantGuide ?? {};
-  const mainVid = p.media.videos[0];
+  const imgs = p.media.images;
+  const vids = p.media.videos;
+  const mainVid = vids[0];
   const today = new Date().toISOString().slice(0, 10);
-  const availWhen = ['ready', 'listed', 'draft'].includes(p.status) && has(r.availableFrom) ? (r.availableFrom <= today ? 'Available now' : `Available from ${date(r.availableFrom)}`) : null;
+  const open = ['ready', 'listed', 'draft'].includes(p.status);
+  const availWhen = open && has(r.availableFrom) ? (r.availableFrom <= today ? 'Available now' : `From ${date(r.availableFrom)}`) : p.status === 'rented' ? 'Rented' : null;
+  const where = [proj.name, (loc.address.locality ?? loc.address.city ?? '').replace(/\s*\(.*\)$/, '')].filter(has).join(' · ');
+  const waBtn = (cls = 'btn btn-wa', label = 'WhatsApp') => (waLink ? `<a class="${cls}" href="${esc(waLink)}" rel="noopener">${icon('whatsapp')}<span>${label}</span></a>` : '');
 
-  // ---- hero ----
+  // ---- hero: one big photo, the price, two buttons ----
   const hero = `
 <section class="hero">
-  <div class="hero-photo">
-    ${cover ? `<img src="media/${esc(cover.file)}" alt="${esc(cover.alt)}" fetchpriority="high">` : `<div class="hero-art">${towerSvg({ floors: u.totalFloors ?? 23, unitFloor: u.floor })}</div>`}
-  </div>
-  <div class="hero-panel">
-    <p class="where">${esc(proj.name)}, ${esc(loc.address.locality ?? loc.address.city)}</p>
-    <h1>${esc(p.title.replace(/ at .*/, ''))}</h1>
-    ${th.tagline ? `<p class="tagline">${esc(th.tagline)}</p>` : ''}
-    <div class="price">
-      ${rentLine ? `<p class="rent"><span class="amount">${rentLine}</span> a month</p>` : `<p class="rent">Rent on request</p>`}
-      <p class="price-note">${[
-        r.maintenanceIncluded ? 'Maintenance included' : null,
-        has(r.securityDeposit) ? `${inr(r.securityDeposit)} deposit` : null,
-        r.brokerage === 'none' ? 'No brokerage' : null,
-      ].filter(has).map(esc).join('. ')}${r.maintenanceIncluded || has(r.securityDeposit) ? '.' : ''}</p>
-    </div>
+  ${cover ? `<img class="hero-img" src="media/${esc(cover.file)}" alt="${esc(cover.alt)}" fetchpriority="high">` : `<div class="hero-art">${towerSvg({ floors: u.totalFloors ?? 23, unitFloor: u.floor })}</div>`}
+  <div class="hero-shade"></div>
+  <div class="hero-body wrap">
+    ${availWhen ? `<p class="pill"><span class="dot"></span>${esc(availWhen)}</p>` : ''}
+    <p class="where">${icon('pin')}${esc(where)}</p>
+    <h1>${esc(u.configuration ?? p.title)}${has(u.furnishing) ? ` <span>${esc(cap(u.furnishing).replace(/ furnished$/, '-furnished'))}</span>` : ''}</h1>
+    <p class="rent">${rentLine ? `<b>${rentLine}</b><span>/month</span>` : '<b>Rent on request</b>'}</p>
+    <ul class="hero-tags">${[
+      r.maintenanceIncluded ? 'Maintenance included' : null,
+      has(r.securityDeposit) ? `${inr(r.securityDeposit)} deposit` : null,
+      r.brokerage === 'none' ? 'Zero brokerage' : null,
+    ].filter(has).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
     <div class="hero-actions">
-      ${waLink ? `<a class="btn btn-primary" href="${esc(waLink)}" rel="noopener">Message on WhatsApp</a>` : ''}
-      ${mainVid ? `<a class="btn btn-quiet" href="#video">Watch the walkthrough</a>` : ''}
+      ${waBtn('btn btn-wa', 'Book a visit')}
+      ${mainVid ? `<a class="btn btn-glass" href="#video">${icon('play')}<span>Watch tour</span></a>` : ''}
+      ${imgs.length ? `<a class="btn btn-glass" href="#photos">${icon('photo')}<span>${imgs.length} photos</span></a>` : ''}
     </div>
-    ${availWhen ? `<p class="avail"><span class="dot" aria-hidden="true"></span>${availWhen} for ${has(r.preferredTenants) ? r.preferredTenants.map((t) => TENANTS[t].toLowerCase()).join(', ') : 'tenants'}</p>` : ''}
   </div>
-  ${motif === 'track' ? trackSvg('track hero-track') : ''}
 </section>`;
 
-  // ---- scoreboard ----
-  const score = [
-    [u.configuration, 'Home'],
-    [has(u.carpetAreaSqft) ? Math.round(u.carpetAreaSqft).toLocaleString('en-IN') : null, 'sq ft carpet'],
-    [has(u.bathrooms) ? String(u.bathrooms) : null, 'Bathrooms'],
-    [floorText, 'Floor'],
-    [has(u.parking?.covered) ? String(u.parking.covered) : null, 'Covered parking'],
-    [{ unfurnished: 'None', 'semi-furnished': 'Semi', 'fully-furnished': 'Full' }[u.furnishing] ?? null, 'Furnishing'],
-  ].filter(([v]) => has(v));
-  const scoreboard = `<section class="scoreboard" aria-label="Key facts"><dl class="wrap">${score.map(([v, l]) => `<div><dd>${esc(v)}</dd><dt>${esc(l)}</dt></div>`).join('')}</dl></section>`;
+  // ---- key facts as icons ----
+  const facts = [
+    ['bed', u.bedrooms, 'Bedrooms'],
+    ['bath', u.bathrooms, 'Bathrooms'],
+    ['area', has(u.carpetAreaSqft) ? Math.round(u.carpetAreaSqft) : null, 'sq ft carpet'],
+    ['floor', has(u.floor) ? `${ordinal(u.floor)}` : null, has(u.totalFloors) ? `floor of ${u.totalFloors}` : 'floor'],
+    ['balcony', u.balconies, 'Balconies'],
+    ['car', u.parking?.covered, 'Covered parking'],
+  ].filter(([, v]) => has(v));
+  const factStrip = `<section class="facts wrap" aria-label="Key facts"><ul>${facts.map(([i, v, l]) => `<li>${icon(i)}<b>${esc(v)}</b><span>${esc(l)}</span></li>`).join('')}</ul></section>`;
 
-  // ---- about ----
-  const about = `
-<section class="about wrap" id="about">
-  <div class="about-text">
-    <h2>The home</h2>
-    ${paragraphs(p.description)}
-  </div>
-  ${has(p.highlights) ? `<ul class="highlights" aria-label="Highlights">${p.highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
-</section>`;
-
-  // ---- gallery ----
-  const imgs = p.media.images;
-  const gallery = `
+  // ---- photos, filterable by room ----
+  const groups = ROOMS.map(([k, label]) => [k, label, imgs.filter((im) => roomGroup(im.room) === k).length]).filter(([, , n]) => n);
+  const gallery = imgs.length
+    ? `
 <section class="gallery wrap" id="photos">
-  <div class="sec-head"><h2>Photos</h2><p>${imgs.length} photos taken in the flat. Tap any photo to enlarge.</p></div>
-  ${imgs.length
-    ? `<div class="mosaic">${imgs
-        .map((im, i) => `<button class="tile${i === 0 ? ' tile-lead' : ''}" data-index="${i}" aria-label="Open photo: ${esc(im.alt)}"><img src="media/${esc(im.file)}" alt="${esc(im.alt)}" loading="lazy"><span class="tile-cap">${esc(im.alt)}</span></button>`)
-        .join('')}</div>
-      <dialog class="lightbox" aria-label="Photo viewer">
-        <figure><img alt=""><figcaption></figcaption></figure>
-        <button class="lb-prev" aria-label="Previous photo">‹</button>
-        <button class="lb-next" aria-label="Next photo">›</button>
-        <button class="lb-close" aria-label="Close">×</button>
-      </dialog>
-      <script type="application/json" id="gallery-data">${JSON.stringify(imgs.map((i) => ({ src: `media/${i.file}`, alt: i.alt }))).replace(/</g, '\\u003c')}</script>`
-    : `<p class="empty">Photos are being taken. Message us and we'll send them on WhatsApp.</p>`}
-</section>`;
+  <div class="head"><h2>Photos</h2>
+    <div class="chips" role="group" aria-label="Filter photos by room">
+      <button class="chip on" data-room="all">All <i>${imgs.length}</i></button>
+      ${groups.map(([k, label, n]) => `<button class="chip" data-room="${k}">${label} <i>${n}</i></button>`).join('')}
+    </div>
+  </div>
+  <div class="grid">${imgs
+    .map((im, i) => `<button class="tile${i === 0 ? ' big' : ''}" data-index="${i}" data-room="${roomGroup(im.room)}" aria-label="Open photo: ${esc(im.alt)}"><img src="media/${esc(im.file)}" alt="${esc(im.alt)}" loading="${i < 5 ? 'eager' : 'lazy'}"><span>${esc(im.alt)}</span></button>`)
+    .join('')}</div>
+  <dialog class="lightbox" aria-label="Photo viewer">
+    <figure><img alt=""><figcaption></figcaption></figure>
+    <button class="lb-prev" aria-label="Previous photo">${icon('left')}</button>
+    <button class="lb-next" aria-label="Next photo">${icon('right')}</button>
+    <button class="lb-close" aria-label="Close">${icon('close')}</button>
+  </dialog>
+  <script type="application/json" id="gallery-data">${JSON.stringify(imgs.map((i) => ({ src: `media/${i.file}`, alt: i.alt }))).replace(/</g, '\\u003c')}</script>
+</section>`
+    : '';
 
   // ---- video ----
-  const vids = p.media.videos;
-  const moreVids = vids.slice(1);
-  const ytBlock = (v, cls = '') => `<div class="yt ${cls}" data-id="${esc(v.youtubeId)}" data-title="${esc(v.title)}">
-      <img src="https://i.ytimg.com/vi/${esc(v.youtubeId)}/hqdefault.jpg" alt="" loading="lazy">
-      <button class="yt-play" aria-label="Play video: ${esc(v.title)}"><svg viewBox="0 0 68 48" aria-hidden="true"><path d="M66.5 7.7A8.5 8.5 0 0 0 60.5 1.7C55.2.3 34 .3 34 .3s-21.2 0-26.5 1.4A8.5 8.5 0 0 0 1.5 7.7C.1 13 .1 24 .1 24s0 11 1.4 16.3a8.5 8.5 0 0 0 6 6C12.8 47.7 34 47.7 34 47.7s21.2 0 26.5-1.4a8.5 8.5 0 0 0 6-6C67.9 35 67.9 24 67.9 24s0-11-1.4-16.3z"/><path d="M45 24 27 14v20z" fill="#fff"/></svg></button>
-    </div>`;
+  const yt = (v, cls) => `<div class="yt ${cls}" data-id="${esc(v.youtubeId)}" data-title="${esc(v.title)}">
+    <img src="https://i.ytimg.com/vi/${esc(v.youtubeId)}/hqdefault.jpg" alt="" loading="lazy">
+    <button class="yt-play" aria-label="Play video: ${esc(v.title)}">${icon('play')}</button>
+    <p class="yt-cap">${esc(v.title)}</p>
+  </div>`;
   const video = mainVid
     ? `
 <section class="video" id="video">
-  <div class="wrap video-grid">
-    <div class="video-copy">
-      <h2>Walk through the flat</h2>
-      <p>${esc(mainVid.title)}. Every room, the kitchen storage, the bathrooms and the balcony view, filmed in the flat.</p>
-      <p><a href="https://youtu.be/${esc(mainVid.youtubeId)}" rel="noopener">Open on YouTube</a></p>
-      ${moreVids.map((v) => `<div class="more-vid"><h3>${esc(v.title)}</h3>${ytBlock(v, 'yt-small')}</div>`).join('')}
-    </div>
-    ${ytBlock(mainVid, 'yt-main')}
+  <div class="wrap">
+    <h2>Video tour</h2>
+    <div class="video-grid${vids.length > 1 ? ' two' : ''}">${yt(mainVid, 'yt-main')}${vids.slice(1).map((v) => yt(v, 'yt-side')).join('')}</div>
   </div>
 </section>`
     : '';
 
-  // ---- details ----
-  const detailRows = [
-    ['Configuration', u.configuration],
-    ['Bedrooms', u.bedrooms],
-    ['Bathrooms', u.bathrooms],
-    ['Balconies', u.balconies],
-    ['Carpet area', sqft(u.carpetAreaSqft)],
-    ['Tower', u.tower],
-    ['Floor', floorText],
-    ['Facing', cap(u.facing)],
-    ['View', u.view],
-    ['Furnishing', cap(u.furnishing)],
-    ['Flooring', u.flooring],
-    ['Car parking', [has(u.parking?.covered) ? `${u.parking.covered} covered` : null, has(u.parking?.open) ? `${u.parking.open} open` : null].filter(has).join(', ') || null],
-    ['Power backup', { none: 'None', 'lifts-and-common': 'Lifts and common areas', partial: 'Inverter in the flat, generator for lifts', full: 'Full' }[u.powerBackup] ?? null],
-    ['Water', u.waterSupply],
-    ['Ready since', date(u.possessionDate)],
-  ].filter(([, v]) => has(v));
-  const leaseRows = [
-    ['Monthly rent', rentLine ?? 'On request'],
-    ['Security deposit', inr(r.securityDeposit)],
-    ['Maintenance', r.maintenanceIncluded === true ? 'Included in rent' : inr(r.maintenanceMonthly) ? `${inr(r.maintenanceMonthly)} per month, paid by tenant` : null],
-    ['Available from', r.availableFrom && r.availableFrom <= new Date().toISOString().slice(0, 10) ? 'Now' : date(r.availableFrom)],
-    ['Agreement', has(r.leaseTermMonths) ? `${r.leaseTermMonths}-month leave and licence, registered` : null],
-    ['Lock-in', has(r.lockInMonths) ? `${r.lockInMonths} months` : null],
-    ['Notice period', has(r.noticeMonths) ? `${r.noticeMonths} month${r.noticeMonths === 1 ? '' : 's'}` : null],
-    ['Increase on renewal', has(r.annualEscalationPercent) ? `${r.annualEscalationPercent}%` : null],
-    ['Preferred tenants', has(r.preferredTenants) ? r.preferredTenants.map((t) => TENANTS[t]).join(', ') : null],
-    ['Pets', r.petsAllowed == null ? null : r.petsAllowed ? 'Allowed' : 'Not allowed'],
-    ['Non-veg food', r.nonVegAllowed == null ? null : r.nonVegAllowed ? 'Allowed' : 'Not allowed'],
-    ['Brokerage', { none: 'None, listed by the owner', 'one-month': 'One month rent', 'fifteen-days': '15 days rent', negotiable: 'Negotiable' }[r.brokerage] ?? null],
-  ].filter(([, v]) => has(v));
-  const table = (rows) => `<dl class="spec">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
-  const details = `
-<section class="details wrap" id="details">
-  <div class="details-grid">
-    <div>
-      <h2>Inside the flat</h2>
-      ${table(detailRows)}
-    </div>
-    <div>
-      <h2>Rent and lease</h2>
-      ${table(leaseRows)}
-      ${has(u.floor) ? `<figure class="tower-fig">${towerSvg({ floors: u.totalFloors ?? 23, unitFloor: u.floor })}<figcaption>${esc(u.tower ?? '')}${has(u.floor) ? `, ${ordinal(u.floor)} floor` : ''}</figcaption></figure>` : ''}
-    </div>
-  </div>
-  <div class="included">
-    ${has(u.furnishingItems) ? `<div><h3>Already in the flat</h3><ul class="ticks">${u.furnishingItems.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>` : ''}
-    ${has(p.amenities.unit) ? `<div><h3>Fittings and finishes</h3><ul class="ticks">${p.amenities.unit.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>` : ''}
-  </div>
-</section>`;
+  // ---- what's in the flat (icons) ----
+  const tiles = (list) => `<ul class="tiles" style="--cols:${list.length <= 8 ? list.length : Math.min(8, Math.ceil(list.length / 2))}">${list.map((f) => `<li>${icon(f.icon)}<span>${esc(f.label)}</span></li>`).join('')}</ul>`;
+  const flat = has(th.flatFeatures)
+    ? `<section class="inflat wrap" id="flat"><h2>In the flat</h2>${tiles(th.flatFeatures)}</section>`
+    : has(u.furnishingItems)
+      ? `<section class="inflat wrap" id="flat"><h2>In the flat</h2>${tiles(u.furnishingItems.map((x) => ({ icon: 'check', label: x })))}</section>`
+      : '';
 
   // ---- society ----
-  const projectRows = [
-    ['Developer', proj.developer],
-    ['RERA', proj.reraNumber],
-    ['Towers', has(proj.towers) ? `${proj.towers}, ${proj.floorsPerTower ?? ''}`.replace(/, $/, '') : null],
-    ['Land', has(proj.landAreaAcres) ? `${proj.landAreaAcres} acres` : null],
-    ['Homes', proj.totalUnits],
-  ].filter(([, v]) => has(v));
-  const clubCharge = (tg.charges ?? []).find((x) => /gym|pool/i.test(x.name));
+  const clubCharge = (tg.charges ?? []).find((x) => /gym|pool/i.test(x.name) && x.amount > 0);
+  const bg = imgs.find((i) => i.room === 'view' || i.room === 'society');
   const society = `
 <section class="society" id="society">
-  ${motif === 'track' ? trackSvg('track band-track') : ''}
-  <div class="wrap society-inner">
-    <div class="society-head">
-      <h2>Life at ${esc(proj.name)}</h2>
-      ${proj.intro ? `<p>${esc(proj.intro)}</p>` : ''}
-      ${clubCharge && has(clubCharge.amount) && clubCharge.amount > 0 ? `<p class="club-fee"><strong>${inr(clubCharge.amount)}</strong>${clubCharge.per ? ` per ${esc(clubCharge.per)}` : ''} for ${esc(clubCharge.name.toLowerCase())}${clubCharge.paidTo === 'society' ? ', paid to the society' : ''}.</p>` : ''}
-      ${table(projectRows)}
+  ${bg ? `<img class="soc-bg" src="media/${esc(bg.file)}" alt="" loading="lazy">` : ''}
+  <div class="wrap">
+    <div class="soc-head">
+      <h2>${esc(proj.name)}</h2>
+      <ul class="soc-stats">${[
+        has(proj.landAreaAcres) ? [proj.landAreaAcres, 'acres'] : null,
+        has(proj.towers) ? [proj.towers, 'towers'] : null,
+        has(proj.totalUnits) ? [proj.totalUnits, 'homes'] : null,
+      ].filter(Boolean).map(([v, l]) => `<li><b>${esc(v)}</b>${esc(l)}</li>`).join('')}</ul>
     </div>
-    <ul class="amenities">${p.amenities.society.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>
+    ${has(th.societyFeatures) ? tiles(th.societyFeatures) : tiles(p.amenities.society.map((a) => ({ icon: 'check', label: a })))}
+    ${clubCharge ? `<p class="fee">${icon('pool')}<span>Gym, pool &amp; steam: <b>${inr(clubCharge.amount)}</b> per person/month, paid to society</span></p>` : ''}
   </div>
 </section>`;
 
-  // ---- moving in ----
-  const moving = has(tg.requirements) || has(tg.charges) || has(tg.notes)
-    ? `
-<section class="moving wrap" id="moving-in">
-  <div class="sec-head"><h2>Moving in</h2><p>What the society asks of every tenant${tg.checkedOn ? `, as of ${date(tg.checkedOn)}` : ''}. We help with the paperwork.</p></div>
-  <div class="moving-grid">
-    ${has(tg.requirements) ? `<div class="steps"><h3>Paperwork and registration</h3><ol>${tg.requirements.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>` : ''}
-    <div>
-      ${has(tg.charges) ? `<h3>Society charges</h3><dl class="charges">${tg.charges
-        .map((x) => `<div><dt>${esc(x.name)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</dt><dd>${x.amount === 0 ? (x.paidTo === 'owner' ? 'Paid by owner' : 'Free') : has(x.amount) ? `${inr(x.amount)}${x.per ? `<small>per ${esc(x.per)}</small>` : ''}` : 'As per society'}</dd></div>`)
-        .join('')}</dl>` : ''}
-      ${has(tg.notes) ? `<h3>Good to know</h3><ul class="notes">${tg.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-    </div>
-  </div>
-</section>`
-    : '';
+  // ---- rent terms as cards ----
+  const terms = [
+    ['rupee', rentLine, r.maintenanceIncluded ? 'rent, maintenance incl.' : 'rent / month'],
+    ['lock', has(r.securityDeposit) ? inr(r.securityDeposit) : null, 'deposit'],
+    ['doc', has(r.leaseTermMonths) ? `${r.leaseTermMonths} mo` : null, 'agreement'],
+    ['clock', has(r.lockInMonths) ? `${r.lockInMonths} mo` : null, 'lock-in'],
+    ['bell', has(r.noticeMonths) ? `${r.noticeMonths} mo` : null, 'notice'],
+    ['family', has(r.preferredTenants) ? r.preferredTenants.map((t) => TENANTS[t]).join(', ') : null, 'preferred'],
+    ['nobroker', r.brokerage === 'none' ? '₹0' : null, 'brokerage'],
+  ].filter(([, v]) => has(v));
+  const termsSec = `<section class="terms wrap" id="rent"><h2>Rent</h2><ul class="cards">${terms.map(([i, v, l]) => `<li>${icon(i)}<b>${esc(v)}</b><span>${esc(l)}</span></li>`).join('')}</ul></section>`;
+
+  // ---- everything else, folded away ----
+  const spec = (rows) => `<dl class="spec">${rows.filter(([, v]) => has(v)).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+  const fold = (id, ic, title, inner) => `<details class="fold" id="${id}"><summary>${icon(ic)}<span>${title}</span>${icon('right', 'ic chev')}</summary><div class="fold-body">${inner}</div></details>`;
+  const more = `
+<section class="more wrap">
+  ${fold('details', 'doc', 'All flat details', spec([
+    ['Tower', u.tower],
+    ['Floor', has(u.floor) ? `${ordinal(u.floor)} of ${u.totalFloors ?? '?'}` : null],
+    ['Carpet area', sqft(u.carpetAreaSqft)],
+    ['Facing', cap(u.facing)],
+    ['View', u.view],
+    ['Flooring', u.flooring],
+    ['Power backup', { none: 'None', 'lifts-and-common': 'Lifts and common areas', partial: 'Inverter in flat, generator for lifts', full: 'Full' }[u.powerBackup] ?? null],
+    ['Water', u.waterSupply],
+    ['Available', open ? (r.availableFrom <= today ? 'Now' : date(r.availableFrom)) : null],
+    ['Rent increase', has(r.annualEscalationPercent) ? `${r.annualEscalationPercent}% on renewal` : null],
+    ['Pets', r.petsAllowed == null ? null : r.petsAllowed ? 'Allowed' : 'Not allowed'],
+    ['Non-veg', r.nonVegAllowed == null ? null : r.nonVegAllowed ? 'Allowed' : 'Not allowed'],
+    ['Developer', proj.developer],
+    ['RERA', proj.reraNumber],
+  ]))}
+  ${has(tg.requirements) ? fold('moving-in', 'check', 'Tenant checklist', `<ol class="steps">${tg.requirements.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`) : ''}
+  ${has(tg.charges) ? fold('charges', 'rupee', 'Society charges', `<dl class="spec">${tg.charges
+    .map((x) => `<div><dt>${esc(x.name)}</dt><dd>${x.amount === 0 ? (x.paidTo === 'owner' ? 'Paid by owner' : 'Free') : has(x.amount) ? `${inr(x.amount)}${x.per ? ` / ${esc(x.per)}` : ''}` : 'As per society'}</dd></div>`)
+    .join('')}</dl>`) : ''}
+  ${has(tg.notes) ? fold('notes', 'bell', 'Good to know', `<ul class="notes">${tg.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`) : ''}
+</section>`;
 
   // ---- location ----
   const q = has(loc.geo.lat) && has(loc.geo.lng) ? `${loc.geo.lat},${loc.geo.lng}` : [loc.address.line?.startsWith(proj.name) ? null : proj.name, loc.address.line, loc.address.city].filter(has).join(', ');
-  const byCat = Object.keys(NEARBY).map((k) => [k, loc.nearby.filter((n) => n.category === k)]).filter(([, list]) => list.length);
+  const near = loc.nearby.filter((n) => has(n.distanceKm) || has(n.travelMinutes) || n.category === 'work').slice(0, 10);
   const location = `
 <section class="location wrap" id="location">
-  <div class="sec-head"><h2>Where it is</h2><p>${esc([loc.address.line, loc.address.city, loc.address.pincode].filter(has).join(', '))}</p></div>
+  <h2>Location</h2>
   <div class="loc-grid">
     <div class="map">
       <iframe title="Map of ${esc(proj.name)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=14&output=embed"></iframe>
-      ${loc.mapsUrl ? `<a class="map-link" href="${esc(loc.mapsUrl)}" rel="noopener">Open in Google Maps</a>` : ''}
+      ${loc.mapsUrl ? `<a class="map-link" href="${esc(loc.mapsUrl)}" rel="noopener">${icon('pin')}Open in Maps</a>` : ''}
     </div>
-    <div class="nearby">
-      ${byCat.map(([k, list]) => `<div class="near-group"><h3>${NEARBY[k]}</h3><ul>${list.map((n) => `<li><span>${esc(n.name)}</span><span class="dist">${has(n.distanceKm) ? `${n.distanceKm} km` : has(n.travelMinutes) ? `${n.travelMinutes} min` : ''}</span></li>`).join('')}</ul></div>`).join('')}
-    </div>
+    <ul class="near">${near.map((n) => `<li>${icon(n.category)}<span>${esc(n.name.replace(/\s*\(.*\)$/, ''))}</span><b>${has(n.distanceKm) ? `${n.distanceKm} km` : has(n.travelMinutes) ? `${n.travelMinutes} min` : 'Next door'}</b></li>`).join('')}</ul>
   </div>
 </section>`;
 
-  // ---- enquire ----
-  const showPhone = c.publishPhone && c.phone;
+  // ---- call to action + sticky bar ----
   const enquire = `
 <section class="enquire" id="enquire">
-  <div class="wrap enquire-inner">
-    <div>
-      <h2>${p.status === 'rented' ? 'This home is rented' : 'Come and see it'}</h2>
-      <p>${p.status === 'rented'
-        ? 'Message us to hear when it becomes available again.'
-        : `Message ${esc(c.name ?? 'the owner')} on WhatsApp with your move-in date and who will live here. Visits are by appointment with one day's notice, weekends included.`}</p>
-    </div>
-    <div class="enquire-actions">
-      ${waLink ? `<a class="btn btn-primary" href="${esc(waLink)}" rel="noopener">Message on WhatsApp</a>` : ''}
-      ${showPhone ? `<a class="btn btn-line" href="tel:${esc(c.phone)}">Call ${esc(c.phone.replace(/^\+91/, '+91 '))}</a>` : ''}
-    </div>
+  <div class="wrap">
+    <h2>${p.status === 'rented' ? 'Rented' : 'See it this week'}</h2>
+    <p>${p.status === 'rented' ? 'Message us to hear when it frees up.' : 'Visits by appointment, weekends included.'}</p>
+    <div class="cta">${waBtn('btn btn-light', 'WhatsApp')}${showPhone ? `<a class="btn btn-line" href="tel:${esc(c.phone)}">${icon('phone')}<span>Call</span></a>` : ''}</div>
   </div>
-</section>`;
+</section>
+${waLink && rentLine ? `<div class="dock"><p><b>${rentLine}</b>/mo</p>${waBtn('btn btn-wa', 'Book a visit')}</div>` : ''}`;
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -387,17 +341,18 @@ function propertyPage({ slug, property: p }) {
     offers: has(r.expectedRent) ? { '@type': 'Offer', price: r.expectedRent, priceCurrency: 'INR', availability: p.status === 'rented' ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock' } : undefined,
   };
 
-  const nav = [['photos', 'Photos'], mainVid ? ['video', 'Video'] : null, ['details', 'Details'], ['society', 'Society'], has(tg.requirements) ? ['moving-in', 'Moving in'] : null, ['location', 'Location']].filter(Boolean);
+  const nav = [imgs.length ? ['photos', 'Photos'] : null, mainVid ? ['video', 'Video'] : null, ['society', 'Society'], ['rent', 'Rent'], ['location', 'Location']].filter(Boolean);
   return page({
     title: `${p.title} | ${SITE.name}`,
     description: p.summary ?? p.title,
-    accent, accentDark, secondary: th.secondary, ink: th.ink,
+    accent, accentDark,
     canonical,
     ogImage: cover ? new URL(`${slug}/media/${cover.file}`, SITE.baseUrl).href : null,
     jsonLd,
     depth: 1,
     nav,
-    body: hero + scoreboard + about + gallery + video + details + society + moving + location + enquire,
+    navCta: waLink,
+    body: hero + factStrip + gallery + video + flat + society + termsSec + location + more + enquire,
   });
 }
 

@@ -319,12 +319,124 @@
     "notes": "Flat number and agreement details are kept out of this public repo. Raw tour videos were deleted on 2026-11-29 after the YouTube upload; originals of photos are in media/source/photos."
   },
   "theme": {
-    "accent": "#C8281E",
-    "accentDark": "#FF7A6B",
-    "secondary": "#E9C46A",
-    "ink": "#13294B",
-    "motif": "track",
-    "tagline": "A sports-themed society on Maan Road"
+    "accent": "#1E5B4B",
+    "accentDark": "#7FC6AE",
+    "flatFeatures": [
+      {
+        "icon": "kitchen",
+        "label": "Modular kitchen"
+      },
+      {
+        "icon": "wardrobe",
+        "label": "2 wardrobes"
+      },
+      {
+        "icon": "sofa",
+        "label": "Sofa-cum-bed"
+      },
+      {
+        "icon": "bolt",
+        "label": "Inverter backup"
+      },
+      {
+        "icon": "fan",
+        "label": "BLDC fans"
+      },
+      {
+        "icon": "bulb",
+        "label": "LED lights"
+      },
+      {
+        "icon": "water",
+        "label": "Geyser"
+      },
+      {
+        "icon": "sun",
+        "label": "Solar hot water"
+      },
+      {
+        "icon": "doorphone",
+        "label": "Video door phone"
+      },
+      {
+        "icon": "lock",
+        "label": "Digital lock"
+      },
+      {
+        "icon": "window",
+        "label": "Mosquito nets"
+      },
+      {
+        "icon": "tap",
+        "label": "Jaquar fittings"
+      }
+    ],
+    "societyFeatures": [
+      {
+        "icon": "pool",
+        "label": "25 m pool"
+      },
+      {
+        "icon": "gym",
+        "label": "Gym"
+      },
+      {
+        "icon": "steam",
+        "label": "Steam room"
+      },
+      {
+        "icon": "club",
+        "label": "Clubhouse"
+      },
+      {
+        "icon": "tennis",
+        "label": "Tennis court"
+      },
+      {
+        "icon": "racket",
+        "label": "Badminton & TT"
+      },
+      {
+        "icon": "cricket",
+        "label": "Box cricket"
+      },
+      {
+        "icon": "run",
+        "label": "Jogging track"
+      },
+      {
+        "icon": "games",
+        "label": "Games room"
+      },
+      {
+        "icon": "target",
+        "label": "Shooting range"
+      },
+      {
+        "icon": "kids",
+        "label": "Kids' play"
+      },
+      {
+        "icon": "party",
+        "label": "Party lawn"
+      },
+      {
+        "icon": "paw",
+        "label": "Pet park"
+      },
+      {
+        "icon": "hall",
+        "label": "Multipurpose hall"
+      },
+      {
+        "icon": "sun",
+        "label": "Solar hot water"
+      },
+      {
+        "icon": "shield",
+        "label": "24x7 security"
+      }
+    ]
   },
   "sources": [
     {
