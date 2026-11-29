@@ -199,8 +199,8 @@ function propertyPage({ slug, property: p }) {
 <section class="gallery wrap" id="photos">
   <div class="head"><h2>Photos</h2>
     <div class="chips" role="group" aria-label="Filter photos by room">
-      <button class="chip on" data-room="all">All <i>${imgs.length}</i></button>
-      ${groups.map(([k, label, n]) => `<button class="chip" data-room="${k}">${label} <i>${n}</i></button>`).join('')}
+      <button class="chip on" data-room="all" aria-pressed="true">All <i>${imgs.length}</i></button>
+      ${groups.map(([k, label, n]) => `<button class="chip" data-room="${k}" aria-pressed="false">${label} <i>${n}</i></button>`).join('')}
     </div>
   </div>
   <div class="grid">${imgs
@@ -269,7 +269,7 @@ function propertyPage({ slug, property: p }) {
     ['clock', has(r.lockInMonths) ? `${r.lockInMonths} mo` : null, 'lock-in'],
     ['bell', has(r.noticeMonths) ? `${r.noticeMonths} mo` : null, 'notice'],
     ['family', has(r.preferredTenants) ? r.preferredTenants.map((t) => TENANTS[t]).join(', ') : null, 'preferred'],
-    ['nobroker', r.brokerage === 'none' ? '₹0' : null, 'brokerage'],
+    ['nobroker', { none: '₹0', 'one-month': '1 month', 'fifteen-days': '15 days', negotiable: 'Negotiable' }[r.brokerage] ?? null, 'brokerage'],
   ].filter(([, v]) => has(v));
   const termsSec = `<section class="terms wrap" id="rent"><h2>Rent</h2><ul class="cards">${terms.map(([i, v, l]) => `<li>${icon(i)}<b>${esc(v)}</b><span>${esc(l)}</span></li>`).join('')}</ul></section>`;
 
@@ -312,7 +312,7 @@ function propertyPage({ slug, property: p }) {
       <iframe title="Map of ${esc(proj.name)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=14&output=embed"></iframe>
       ${loc.mapsUrl ? `<a class="map-link" href="${esc(loc.mapsUrl)}" rel="noopener">${icon('pin')}Open in Maps</a>` : ''}
     </div>
-    <ul class="near">${near.map((n) => `<li>${icon(n.category)}<span>${esc(n.name.replace(/\s*\(.*\)$/, ''))}</span><b>${has(n.distanceKm) ? `${n.distanceKm} km` : has(n.travelMinutes) ? `${n.travelMinutes} min` : n.category === 'work' ? 'Next door' : ''}</b></li>`).join('')}</ul>
+    <ul class="near">${near.map((n) => `<li>${icon(n.category)}<span>${esc(n.name.replace(/\s*\(.*\)$/, ''))}</span><b>${has(n.distanceKm) ? `${n.distanceKm} km` : has(n.travelMinutes) ? `${n.travelMinutes} min` : ''}</b></li>`).join('')}</ul>
   </div>
 </section>`;
 

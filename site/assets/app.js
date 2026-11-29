@@ -30,7 +30,7 @@
   document.querySelectorAll('.chip').forEach((chip) =>
     chip.addEventListener('click', () => {
       const room = chip.dataset.room;
-      document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === chip));
+      document.querySelectorAll('.chip').forEach((c) => { c.classList.toggle('on', c === chip); c.setAttribute('aria-pressed', String(c === chip)); });
       document.querySelectorAll('.tile').forEach((t) => { t.hidden = room !== 'all' && t.dataset.room !== room; });
       if (grid) grid.classList.toggle('filtered', room !== 'all');
     }),
