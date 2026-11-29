@@ -41,7 +41,7 @@ Generate from property.json and save nothing new to the repo except listings.jso
 - **Photos:** cover first, then the `media.images` order. Upload 10–20 where allowed.
 - **Video:** the YouTube walkthrough URL where the form accepts one.
 - **Field map** (what each form asks → property.json path): BHK → `unit.configuration`,
-  area → `unit.carpetWithBalconiesSqft` when set, always labelled "carpet incl. balconies" (owner does not want the bare carpet figure shown); put it in the portal's built-up or area field, and ask the owner before entering it in a strict RERA carpet-area field; else `unit.carpetAreaSqft`, floor / total → `unit.floor` / `unit.totalFloors`,
+  area → `unit.carpetWithBalconiesSqft` when set, always labelled "carpet incl. balconies" (owner does not want the bare carpet figure shown); put it in the portal's built-up or area field, never in a strict RERA carpet-area field: that field takes `unit.carpetAreaSqft`, and if a portal requires it, ask the owner whether to publish the bare carpet figure and skip the portal if they decline; with no balcony figure, use `unit.carpetAreaSqft`, floor / total → `unit.floor` / `unit.totalFloors`,
   furnishing → `unit.furnishing`, bathrooms/balconies → `unit.*`, parking →
   `unit.parking`, rent → `rental.expectedRent`, deposit → `rental.securityDeposit`,
   maintenance → `rental.maintenanceMonthly`, available from → `rental.availableFrom`,
