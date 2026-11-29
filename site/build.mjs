@@ -256,7 +256,7 @@ function propertyPage({ slug, property: p }) {
       ].filter(Boolean).map(([v, l]) => `<li><b>${esc(v)}</b>${esc(l)}</li>`).join('')}</ul>
     </div>
     ${has(th.societyFeatures) ? tiles(th.societyFeatures) : tiles(p.amenities.society.map((a) => ({ icon: 'check', label: a })))}
-    ${clubCharge ? `<p class="fee">${icon('pool')}<span>${esc(clubCharge.name)}: <b>${inr(clubCharge.amount)}</b>${clubCharge.per ? ` / ${esc(clubCharge.per)}` : ''}${clubCharge.paidTo === 'society' ? ', paid to society' : ''}${clubCharge.note ? `<small>${esc(clubCharge.note)}</small>` : ''}</span></p>` : ''}
+    ${clubCharge ? `<p class="fee">${icon('pool')}<span>${esc(clubCharge.name)}: <b>${inr(clubCharge.amount)}</b>${clubCharge.per ? ` / ${esc(clubCharge.per)}` : ''}${['society', 'owner'].includes(clubCharge.paidTo) ? `, paid to ${clubCharge.paidTo}` : ''}${clubCharge.note ? `<small>${esc(clubCharge.note)}</small>` : ''}</span></p>` : ''}
   </div>
 </section>`;
 
