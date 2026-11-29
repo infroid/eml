@@ -41,7 +41,7 @@ Generate from property.json and save nothing new to the repo except listings.jso
 - **Photos:** cover first, then the `media.images` order. Upload 10–20 where allowed.
 - **Video:** the YouTube walkthrough URL where the form accepts one.
 - **Field map** (what each form asks → property.json path): BHK → `unit.configuration`,
-  carpet area → `unit.carpetAreaSqft`, floor / total → `unit.floor` / `unit.totalFloors`,
+  area → a portal's super built-up field takes `unit.superBuiltUpAreaSqft` (1,287 for Kohinoor, owner-stated) and when a portal has both a super built-up and another area field, fill both (owner wants both figures shown everywhere); any other area field takes `unit.carpetWithBalconiesSqft` when set, always labelled "carpet incl. balconies" (owner does not want the bare carpet figure shown); put it in the portal's built-up or area field, never in a strict RERA carpet-area field: that field takes `unit.carpetAreaSqft` only after the owner agrees to publish the bare carpet figure, whether the field is required or optional; if they decline, leave an optional field blank and skip the portal when it is required; with no balcony figure, use `unit.carpetAreaSqft`, floor / total → `unit.floor` / `unit.totalFloors`,
   furnishing → `unit.furnishing`, bathrooms/balconies → `unit.*`, parking →
   `unit.parking`, rent → `rental.expectedRent`, deposit → `rental.securityDeposit`,
   maintenance → `rental.maintenanceMonthly`, available from → `rental.availableFrom`,
@@ -57,7 +57,7 @@ before submitting each platform's form** (one approval can cover all five).
    available); never create accounts or enter passwords on the owner's behalf. If a
    login or OTP is needed, ask the owner to do that step.
 2. Choose "Owner" (not agent/broker), "Rent", "Residential apartment".
-3. Fill every field from the field map. Pick the closest option when a value is a
+3. Fill every field from the field map, except a strict carpet-area field the owner has not agreed to fill (see Area above). Pick the closest option when a value is a
    range; do not invent missing values, ask instead.
 4. Upload photos, paste title and description, add the video URL.
 5. Before submitting, screenshot the filled form and show the owner. Submit only after yes.

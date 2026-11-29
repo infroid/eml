@@ -330,6 +330,10 @@
           "$ref": "#/$defs/nullableNumber",
           "description": "RERA carpet area. Platforms ask for this first."
         },
+        "carpetWithBalconiesSqft": {
+          "$ref": "#/$defs/nullableNumber",
+          "description": "Carpet area plus enclosed, dry and exclusive balconies, as in the agreement schedule. Shown on the site and in ads in place of carpetAreaSqft when set."
+        },
         "builtUpAreaSqft": {
           "$ref": "#/$defs/nullableNumber"
         },
