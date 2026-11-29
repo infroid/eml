@@ -5,16 +5,16 @@
   "platforms": [
     {
       "platform": "99acres",
-      "status": null,
-      "listingId": "W94548002",
-      "url": null,
+      "status": "live",
+      "listingId": "I96157794",
+      "url": "https://www.99acres.com/I96157794",
       "plan": null,
-      "postedOn": null,
+      "postedOn": "2026-11-29",
       "expiresOn": null,
       "lastRefreshedOn": null,
-      "rentListed": null,
+      "rentListed": 38000,
       "leads": null,
-      "notes": "Earlier listing; tenants matched at ₹38K budget on 2026-10-27. Current status unknown: check in owner account."
+      "notes": "Relisted 29 Nov 2026 at ₹38K with 897 carpet and 1,287 super built-up. Old listing W94548002 deleted."
     },
     {
       "platform": "magicbricks",
@@ -27,33 +27,33 @@
       "lastRefreshedOn": null,
       "rentListed": null,
       "leads": null,
-      "notes": null
+      "notes": "Skipped on 29 Nov 2026."
     },
     {
       "platform": "nobroker",
-      "status": "removed",
-      "listingId": null,
-      "url": null,
+      "status": "live",
+      "listingId": "8a9f82e2a0c46e2001a0c541228f21da",
+      "url": "https://www.nobroker.in/property/3-bhk-apartment-for-rent-in-hinjewadi-pune-for-rs-38000/8a9f82e2a0c46e2001a0c541228f21da/detail",
       "plan": null,
-      "postedOn": null,
+      "postedOn": "2026-11-29",
       "expiresOn": null,
       "lastRefreshedOn": null,
-      "rentListed": 42000,
-      "leads": 2,
-      "notes": "Earlier listing \"3 BHK Flat In Kohinoor Sportsville for Rent In Hinjewadi for Rs.42K\": 105 views, 2 contacts; deactivated 2026-11-07. Relist at the confirmed rent."
+      "rentListed": 38000,
+      "leads": null,
+      "notes": "Relisted 29 Nov 2026 at ₹38K. Earlier ₹42K listing (105 views, 2 contacts) was deactivated 2026-11-07."
     },
     {
       "platform": "housing",
-      "status": "not-started",
-      "listingId": null,
+      "status": "pending-review",
+      "listingId": "21571868",
       "url": null,
       "plan": null,
-      "postedOn": null,
+      "postedOn": "2026-11-29",
       "expiresOn": null,
       "lastRefreshedOn": null,
-      "rentListed": null,
+      "rentListed": 38000,
       "leads": null,
-      "notes": null
+      "notes": "Submitted 29 Nov 2026; under review, no public link yet."
     },
     {
       "platform": "facebook-marketplace",
@@ -70,6 +70,24 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-11-29",
+      "platform": "99acres",
+      "action": "posted",
+      "note": "I96157794 live at ₹38K; old W94548002 deleted"
+    },
+    {
+      "date": "2026-11-29",
+      "platform": "nobroker",
+      "action": "posted",
+      "note": "Live at ₹38K"
+    },
+    {
+      "date": "2026-11-29",
+      "platform": "housing",
+      "action": "submitted",
+      "note": "21571868 under review"
+    },
     {
       "date": "2026-11-07",
       "platform": "nobroker",
