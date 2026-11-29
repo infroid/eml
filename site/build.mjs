@@ -18,7 +18,7 @@ const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const has = (v) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0);
 const inr = (n) => (has(n) ? '₹' + Number(n).toLocaleString('en-IN') : null);
-const sqft = (n) => (has(n) ? `${Number(n).toLocaleString('en-IN')} sq ft` : null);
+const sqft = (n) => (has(n) ? `${Math.round(Number(n)).toLocaleString('en-IN')} sq ft` : null);
 const ordinal = (n) => {
   const s = ['th', 'st', 'nd', 'rd'];
   const v = n % 100;
@@ -152,6 +152,7 @@ function propertyPage({ slug, property: p }) {
   const imgs = p.media.images;
   const vids = p.media.videos;
   const mainVid = vids[0];
+  const area = has(u.carpetWithBalconiesSqft) ? [u.carpetWithBalconiesSqft, 'sq ft incl. balconies'] : [u.carpetAreaSqft, 'sq ft carpet'];
   const today = new Date().toISOString().slice(0, 10);
   const open = ['ready', 'listed', 'draft'].includes(p.status);
   const availWhen = open && has(r.availableFrom) ? (r.availableFrom <= today ? 'Available now' : `From ${date(r.availableFrom)}`) : p.status === 'rented' ? 'Rented' : null;
@@ -181,7 +182,7 @@ function propertyPage({ slug, property: p }) {
   const facts = [
     ['bed', u.bedrooms, 'Bedrooms'],
     ['bath', u.bathrooms, 'Bathrooms'],
-    ['area', has(u.carpetAreaSqft) ? Math.round(u.carpetAreaSqft) : null, 'sq ft carpet'],
+    ['area', has(area[0]) ? Math.round(area[0]) : null, area[1]],
     ['floor', has(u.floor) ? `${ordinal(u.floor)}` : null, has(u.totalFloors) ? `floor of ${u.totalFloors}` : 'floor'],
     ['balcony', u.balconies, 'Balconies'],
     ['car', u.parking?.covered, 'Covered parking'],
@@ -280,7 +281,7 @@ function propertyPage({ slug, property: p }) {
   ${fold('details', 'doc', 'All flat details', spec([
     ['Tower', u.tower],
     ['Floor', has(u.floor) ? `${ordinal(u.floor)} of ${u.totalFloors ?? '?'}` : null],
-    ['Carpet area', sqft(u.carpetAreaSqft)],
+    has(u.carpetWithBalconiesSqft) ? ['Carpet area incl. balconies', sqft(u.carpetWithBalconiesSqft)] : ['Carpet area', sqft(u.carpetAreaSqft)],
     ['Facing', cap(u.facing)],
     ['View', u.view],
     ['Flooring', u.flooring],
@@ -334,7 +335,7 @@ ${waLink && rentLine && p.status !== 'rented' ? `<div class="dock"><p><b>${rentL
     url: canonical,
     numberOfRooms: u.bedrooms ?? undefined,
     numberOfBathroomsTotal: u.bathrooms ?? undefined,
-    floorSize: has(u.carpetAreaSqft) ? { '@type': 'QuantitativeValue', value: u.carpetAreaSqft, unitCode: 'FTK' } : undefined,
+    floorSize: has(u.carpetWithBalconiesSqft ?? u.carpetAreaSqft) ? { '@type': 'QuantitativeValue', value: u.carpetWithBalconiesSqft ?? u.carpetAreaSqft, unitCode: 'FTK' } : undefined,
     address: { '@type': 'PostalAddress', streetAddress: loc.address.line ?? undefined, addressLocality: loc.address.city, addressRegion: loc.address.state, postalCode: loc.address.pincode ?? undefined, addressCountry: 'IN' },
     geo: has(loc.geo.lat) ? { '@type': 'GeoCoordinates', latitude: loc.geo.lat, longitude: loc.geo.lng } : undefined,
     image: imgs.map((i) => new URL(`${slug}/media/${i.file}`, SITE.baseUrl).href),
@@ -366,7 +367,7 @@ function indexPage(all) {
     .map(({ slug, property: p }) => {
       const cover = coverImage(p);
       const u = p.unit;
-      const bits = [u.configuration, sqft(u.carpetAreaSqft), cap(u.furnishing)].filter(has);
+      const bits = [u.configuration, sqft(u.carpetWithBalconiesSqft ?? u.carpetAreaSqft), cap(u.furnishing)].filter(has);
       const accent = p.theme?.accent ?? SITE.defaultAccent;
       return `<li class="home" style="--accent:${esc(accent)}">
   <a href="${esc(slug)}/">

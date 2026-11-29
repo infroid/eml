@@ -41,7 +41,7 @@ Generate from property.json and save nothing new to the repo except listings.jso
 - **Photos:** cover first, then the `media.images` order. Upload 10–20 where allowed.
 - **Video:** the YouTube walkthrough URL where the form accepts one.
 - **Field map** (what each form asks → property.json path): BHK → `unit.configuration`,
-  carpet area → `unit.carpetAreaSqft`, floor / total → `unit.floor` / `unit.totalFloors`,
+  carpet area → `unit.carpetWithBalconiesSqft` when set (owner prefers the figure incl. balconies), else `unit.carpetAreaSqft`, floor / total → `unit.floor` / `unit.totalFloors`,
   furnishing → `unit.furnishing`, bathrooms/balconies → `unit.*`, parking →
   `unit.parking`, rent → `rental.expectedRent`, deposit → `rental.securityDeposit`,
   maintenance → `rental.maintenanceMonthly`, available from → `rental.availableFrom`,
