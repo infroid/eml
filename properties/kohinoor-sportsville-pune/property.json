@@ -191,7 +191,8 @@
       {
         "file": "images/living-1.jpg",
         "alt": "Living and dining room with balcony door",
-        "room": "living"
+        "room": "living",
+        "cover": true
       },
       {
         "file": "images/entry-1.jpg",
@@ -266,8 +267,7 @@
       {
         "file": "images/view-1.jpg",
         "alt": "View of the society podium garden",
-        "room": "view",
-        "cover": true
+        "room": "view"
       }
     ],
     "videos": [

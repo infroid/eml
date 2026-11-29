@@ -44,7 +44,7 @@
     f.allow = 'autoplay; encrypted-media';
     f.tabIndex = -1;
     f.title = 'Society video';
-    f.addEventListener('load', () => setTimeout(() => hv.classList.add('on'), 1500));
+    f.addEventListener('load', () => setTimeout(() => hv.classList.add('on'), 800));
     hv.appendChild(f);
     const btn = document.querySelector('.hero-pause');
     if (btn) {
