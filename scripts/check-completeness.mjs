@@ -14,6 +14,8 @@ const report = [];
 for (const slug of only ? [only] : propertySlugs()) {
   const { property, research, listings } = loadProperty(slug);
   const missing = required.filter((f) => {
+    // Maintenance amount is not needed when it is included in the rent.
+    if (f === 'rental.maintenanceMonthly' && property.rental?.maintenanceIncluded === true) return false;
     const v = getPath(property, f);
     return v == null || v === '' || (Array.isArray(v) && v.length === 0);
   });

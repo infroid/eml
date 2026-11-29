@@ -5,14 +5,14 @@
   "status": "draft",
   "lastUpdated": "2026-11-29",
   "title": "Semi-furnished 3 BHK at Kohinoor Sportsville, Hinjewadi Phase 3",
-  "summary": "Semi-furnished 3 BHK, 797 sq ft carpet, on the 3rd floor of Tower 1 at Kohinoor Sportsville, Maan Road. Three bathrooms, finished kitchen, inverter backup.",
-  "description": "A semi-furnished 3 BHK on the third floor of Tower 1. It has 797 sq ft of carpet area plus two balconies and a dry utility (another 101 sq ft). The main bedroom has an attached bathroom, a balcony and a four-door wardrobe. The guest bedroom has an attached bathroom, a wardrobe and a sofa-cum-bed. The third bedroom uses the common bathroom.\n\nThe kitchen is fully fitted with lacquered cabinets, a granite platform, a stainless steel sink, pull-out baskets and a dry utility. Every room has lights and a BLDC fan, and a Microtek inverter backs up the flat.\n\nKohinoor Sportsville is a five-tower, sports-themed society by Kohinoor Group on Maan Road, Hinjewadi Phase 3, close to the TCS campus and Phase 2/3 IT offices. Lifts, common-area power backup, security and CCTV are running; the clubhouse, pool and sports facilities are opening in phases.",
+  "summary": "Semi-furnished 3 BHK, 797 sq ft carpet, Tower 1, 3rd floor at Kohinoor Sportsville, Maan Road. Three bathrooms, fitted kitchen, inverter. Clubhouse and pool now open.",
+  "description": "A semi-furnished 3 BHK on the third floor of Tower 1. It has 797 sq ft of carpet area plus two balconies and a dry utility (another 101 sq ft). The main bedroom has an attached bathroom, a balcony and a four-door wardrobe. The guest bedroom has an attached bathroom, a wardrobe and a sofa-cum-bed. The third bedroom uses the common bathroom.\n\nThe kitchen is fully fitted with lacquered cabinets, a granite platform, a stainless steel sink, pull-out baskets and a dry utility. Every room has lights and a BLDC fan, and a Microtek inverter backs up the flat.\n\nKohinoor Sportsville is a five-tower, sports-themed society by Kohinoor Group on Maan Road, Hinjewadi Phase 3, close to the TCS campus and Phase 2/3 IT offices. The clubhouse opened on 23 November 2026 with a gym, swimming pool, steam room and indoor games, and solar hot water runs every morning.",
   "highlights": [
     "797 sq ft carpet + 101 sq ft balconies and dry utility",
     "3 bedrooms, 3 bathrooms (2 attached)",
-    "Finished modular kitchen with pull-out storage",
-    "Microtek inverter, BLDC fans and LED lights in every room",
-    "1 covered car park; maintenance included in rent",
+    "Fitted modular kitchen with pull-out storage",
+    "Clubhouse, pool and gym open since Nov 2026",
+    "Maintenance and 1 covered car park included in rent",
     "Near TCS and Hinjewadi Phase 2/3 IT offices"
   ],
   "project": {
@@ -150,14 +150,14 @@
       "twoWheeler": null
     },
     "powerBackup": "partial",
-    "waterSupply": null,
+    "waterSupply": "Society supply; solar hot water 6–11 AM daily",
     "gasPipeline": null,
-    "possessionDate": "2026-09-19"
+    "possessionDate": "2026-09-04"
   },
   "rental": {
-    "expectedRent": 42000,
-    "negotiable": null,
-    "securityDeposit": 126000,
+    "expectedRent": 38000,
+    "negotiable": true,
+    "securityDeposit": 76000,
     "maintenanceMonthly": null,
     "maintenanceIncluded": true,
     "availableFrom": "2026-11-29",
@@ -176,22 +176,22 @@
     "society": [
       "Clubhouse",
       "Swimming pool (25 m) and kids' pool",
-      "Gym with steam and sauna",
-      "Box cricket / futsal",
-      "Indoor cricket pitch with bowling machine",
-      "Lawn tennis court",
+      "Gym",
+      "Steam room",
+      "Billiards and pool table",
+      "Carrom and foosball",
+      "PlayStation gaming room",
+      "Electronic target shooting",
+      "Multipurpose hall",
       "Badminton and table tennis",
-      "Multi-sport court (half basketball)",
+      "Box cricket / futsal",
+      "Lawn tennis court",
+      "Multi-sport court",
       "200 m jogging track",
-      "CrossFit area",
-      "Kids' climbing wall and ninja course",
-      "Gaming zone",
-      "Billiards, carrom and foosball",
-      "Party lawn",
-      "Pet park",
-      "Herbal and aroma gardens",
-      "24x7 security with CCTV",
-      "Lifts with generator backup"
+      "Kids' play and climbing area",
+      "Party lawn and pet park",
+      "Solar hot water",
+      "24x7 security, CCTV and video door phone access"
     ],
     "unit": [
       "Vitrified tile flooring (600x600)",
@@ -200,7 +200,8 @@
       "3-track aluminium windows with mosquito nets",
       "Video door phone",
       "Digital lock on main door",
-      "Microtek inverter backup"
+      "Microtek inverter backup",
+      "Solar hot water (6–11 AM)"
     ]
   },
   "media": {
@@ -317,8 +318,12 @@
     "notes": "Flat number and agreement details are kept out of this public repo. Raw tour videos were deleted on 2026-11-29 after the YouTube upload; originals of photos are in media/source/photos."
   },
   "theme": {
-    "accent": "#1E5B4B",
-    "accentDark": "#7FC6AE"
+    "accent": "#C8281E",
+    "accentDark": "#FF7A6B",
+    "secondary": "#E9C46A",
+    "ink": "#13294B",
+    "motif": "track",
+    "tagline": "A sports-themed society on Maan Road"
   },
   "sources": [
     {
@@ -385,13 +390,78 @@
       "url": "https://sportsville-residence.raiaman15.chatgpt.site/",
       "accessed": "2026-11-29",
       "note": "Owner's own earlier listing page."
+    },
+    {
+      "fields": [
+        "tenantGuide",
+        "amenities.society",
+        "unit.waterSupply"
+      ],
+      "url": "owner-email:kohinoor-sportsville-chs-notices",
+      "accessed": "2026-11-29",
+      "note": "Society notices to the owner: clubhouse opening (20 Nov 2026), amenities update (23 Nov), tenant sticker and VDP notice (14 Nov), solar water timings (29 Oct), guest-house rule (8 Sep), tenant details request (1 Sep)."
     }
   ],
   "openQuestions": [
-    "Confirm rent and deposit: ₹42K / ₹1.26L got 2 contacts in 3 weeks. Research suggests ₹38K asking (accept ₹35K) and ₹76K deposit. Keep or change?",
     "Pets allowed? Non-veg allowed?",
     "Facing direction of the living room balcony",
     "Two-wheeler parking: how many slots?",
     "Exact map pin (latitude/longitude) of the society gate"
-  ]
+  ],
+  "tenantGuide": {
+    "checkedOn": "2026-11-29",
+    "charges": [
+      {
+        "name": "Gym, swimming pool and steam room",
+        "amount": 500,
+        "per": "person per month",
+        "paidTo": "society",
+        "note": "Announced 20 Nov 2026 for tenants (free for owners). Free for everyone until 30 Nov 2026 while the committee reviews it."
+      },
+      {
+        "name": "Other indoor games (billiards, carrom, foosball, PlayStation, shooting)",
+        "amount": 0,
+        "per": null,
+        "paidTo": "society",
+        "note": "Free for all residents for now."
+      },
+      {
+        "name": "Multipurpose hall booking",
+        "amount": null,
+        "per": "booking",
+        "paidTo": "society",
+        "note": "Charged per booking as set by the society."
+      },
+      {
+        "name": "Vehicle sticker",
+        "amount": 100,
+        "per": "sticker",
+        "paidTo": "society",
+        "note": "Also ₹100 to reissue on tenant change or loss."
+      },
+      {
+        "name": "Society maintenance",
+        "amount": 0,
+        "per": null,
+        "paidTo": "owner",
+        "note": "Included in rent; the owner pays the society."
+      }
+    ],
+    "requirements": [
+      "Registered leave and licence agreement naming every person who will live in the flat",
+      "Police verification for all adults",
+      "Aadhaar or PAN of each tenant uploaded on the NoBrokerHood (NBH) app",
+      "Register on the NBH app and upload the rent agreement there",
+      "Share names, phone, email, permanent and office address, and lease dates with the society office",
+      "Society ID card with a passport-size photo for gym and pool access",
+      "Vehicle RC copy to get a society sticker; vehicles without one are checked at the gate"
+    ],
+    "notes": [
+      "Gym and swimming pool are closed every Tuesday for maintenance.",
+      "Solar hot water runs 6 AM to 11 AM every day in Tower 1.",
+      "The society does not allow flats to be used as company guest houses or for short stays.",
+      "Badminton, table tennis and the shooting simulator were briefly under maintenance in late Nov 2026.",
+      "The video door phone opens the tower glass entrance doors."
+    ]
+  }
 }

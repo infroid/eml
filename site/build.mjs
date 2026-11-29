@@ -80,7 +80,7 @@ ${rows}
 }
 
 // ---------- shared layout ----------
-function page({ title, description, body, accent, accentDark, canonical, ogImage, jsonLd, depth }) {
+function page({ title, description, body, accent, accentDark, secondary, ink, canonical, ogImage, jsonLd, depth, nav }) {
   const up = depth ? '../' : './';
   return `<!doctype html>
 <html lang="en-IN">
@@ -99,15 +99,15 @@ ${ogImage ? `<meta property="og:image" content="${esc(ogImage)}">` : ''}
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='${accent}'/><path d='M8 24V13l8-6 8 6v11h-5v-6h-6v6z' fill='white'/></svg>`)}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<style>:root{--accent:${accent};--accent-dark:${accentDark}}${CSS}</style>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,400..700&display=swap" rel="stylesheet">
+<style>:root{--accent:${accent};--accent-dark:${accentDark};--secondary:${secondary ?? SITE.defaultSecondary};--ink:${ink ?? SITE.defaultInk}}${CSS}</style>
 ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
   <a class="brand" href="${up}">${esc(SITE.name)}</a>
-  ${depth ? `<nav aria-label="Sections"><a href="#photos">Photos</a><a href="#video">Video</a><a href="#details">Details</a><a href="#location">Location</a><a class="nav-cta" href="#enquire">Book a visit</a></nav>` : ''}
+  ${nav ? `<nav aria-label="Sections">${nav.map(([h, t]) => `<a href="#${h}">${t}</a>`).join('')}<a class="nav-cta" href="#enquire">Book a visit</a></nav>` : ''}
 </header>
 <main id="main">${body}</main>
 <footer class="footer">
@@ -125,75 +125,89 @@ function coverImage(p) {
   return imgs.find((i) => i.cover) ?? imgs[0] ?? null;
 }
 
-function propertyPage({ slug, property: p, research }) {
-  const u = p.unit, r = p.rental, loc = p.location, c = p.contact;
-  const accent = p.theme?.accent ?? SITE.defaultAccent;
-  const accentDark = p.theme?.accentDark ?? SITE.defaultAccentDark;
+/** Running-track lanes: the Sportsville motif. A stadium bend drawn as lane lines. */
+function trackSvg(cls = 'track') {
+  const lanes = 6;
+  let paths = '';
+  for (let i = 0; i <= lanes; i++) {
+    const y = 18 + i * 14;
+    paths += `<path d="M0 ${y} H${1040 - i * 6} C${1240 - i * 4} ${y} ${1320 - i * 2} ${y + 60} ${1440} ${y + 70 + i * 4}" />`;
+  }
+  return `<svg class="${cls}" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true"><rect class="track-bed" x="0" y="10" width="1440" height="200"/>${paths}</svg>`;
+}
+
+function propertyPage({ slug, property: p }) {
+  const u = p.unit, r = p.rental, loc = p.location, c = p.contact, proj = p.project;
+  const th = p.theme ?? {};
+  const accent = th.accent ?? SITE.defaultAccent;
+  const accentDark = th.accentDark ?? SITE.defaultAccentDark;
+  const motif = th.motif ?? 'none';
   const cover = coverImage(p);
   const canonical = new URL(`${slug}/`, SITE.baseUrl).href;
   const wa = c.whatsapp ?? c.phone;
   const waText = encodeURIComponent(`Hi, I saw your listing "${p.title}" and would like to arrange a visit.`);
   const waLink = wa ? `https://wa.me/${wa.replace(/\D/g, '')}?text=${waText}` : null;
-  const available = ['ready', 'listed'].includes(p.status);
-
-  const facts = [
-    [u.configuration, 'Configuration'],
-    [sqft(u.carpetAreaSqft), 'Carpet area'],
-    [has(u.bathrooms) ? `${u.bathrooms}` : null, u.bathrooms === 1 ? 'Bathroom' : 'Bathrooms'],
-    [has(u.floor) ? `${ordinal(u.floor)}${has(u.totalFloors) ? ` of ${u.totalFloors}` : ''}` : null, 'Floor'],
-    [cap(u.furnishing), 'Furnishing'],
-    [has(u.parking?.covered) ? `${u.parking.covered} covered` : null, 'Car parking'],
-    [has(u.facing) ? cap(u.facing) : null, 'Facing'],
-  ].filter(([v]) => has(v));
-
+  const available = ['ready', 'listed', 'draft'].includes(p.status) && has(r.expectedRent);
   const rentLine = inr(r.expectedRent);
+  const floorText = has(u.floor) ? `${ordinal(u.floor)}${has(u.totalFloors) ? ` of ${u.totalFloors}` : ''}` : null;
+  const tg = p.tenantGuide ?? {};
+
+  // ---- hero ----
   const hero = `
-<section class="hero ${cover ? 'has-photo' : 'no-photo'}">
-  <div class="hero-media">
-    ${cover
-      ? `<img src="media/${esc(cover.file)}" alt="${esc(cover.alt)}" fetchpriority="high">`
-      : `<div class="hero-art">${towerSvg({ floors: u.totalFloors ?? 23, unitFloor: u.floor })}</div>`}
+<section class="hero">
+  <div class="hero-photo">
+    ${cover ? `<img src="media/${esc(cover.file)}" alt="${esc(cover.alt)}" fetchpriority="high">` : `<div class="hero-art">${towerSvg({ floors: u.totalFloors ?? 23, unitFloor: u.floor })}</div>`}
   </div>
-  <div class="hero-copy">
-    <p class="where">${esc([loc.address.locality, loc.address.city].filter(has).join(', '))}</p>
-    <h1>${esc(p.title)}</h1>
-    ${p.summary ? `<p class="lede">${esc(p.summary)}</p>` : ''}
+  <div class="hero-panel">
+    <p class="where">${esc(proj.name)}, ${esc(loc.address.locality ?? loc.address.city)}</p>
+    <h1>${esc(p.title.replace(/ at .*/, ''))}</h1>
+    ${th.tagline ? `<p class="tagline">${esc(th.tagline)}</p>` : ''}
+    <div class="price">
+      ${rentLine ? `<p class="rent"><span class="amount">${rentLine}</span> a month</p>` : `<p class="rent">Rent on request</p>`}
+      <p class="price-note">${[
+        r.maintenanceIncluded ? 'Maintenance included' : null,
+        has(r.securityDeposit) ? `${inr(r.securityDeposit)} deposit` : null,
+        r.brokerage === 'none' ? 'No brokerage' : null,
+      ].filter(has).map(esc).join('. ')}${r.maintenanceIncluded || has(r.securityDeposit) ? '.' : ''}</p>
+    </div>
+    <div class="hero-actions">
+      ${waLink ? `<a class="btn btn-primary" href="${esc(waLink)}" rel="noopener">Message on WhatsApp</a>` : ''}
+      <a class="btn btn-quiet" href="#video">Watch the walkthrough</a>
+    </div>
+    ${has(r.availableFrom) ? `<p class="avail"><span class="dot" aria-hidden="true"></span>Available now for ${has(r.preferredTenants) ? r.preferredTenants.map((t) => TENANTS[t].toLowerCase()).join(', ') : 'tenants'}</p>` : ''}
   </div>
-  <aside class="rent-card" aria-label="Rent and availability">
-    <p class="status status-${esc(p.status)}">${esc(STATUS[p.status])}</p>
-    ${rentLine
-      ? `<p class="rent"><span class="amount">${rentLine}</span><span class="per">per month</span></p>`
-      : `<p class="rent rent-tbc">Rent on request</p>`}
-    <dl class="terms">
-      ${has(r.securityDeposit) ? `<div><dt>Deposit</dt><dd>${inr(r.securityDeposit)}</dd></div>` : ''}
-      ${has(r.maintenanceIncluded) ? `<div><dt>Maintenance</dt><dd>${r.maintenanceIncluded ? 'Included' : has(r.maintenanceMonthly) ? `${inr(r.maintenanceMonthly)}/mo extra` : 'Extra'}</dd></div>` : ''}
-      ${has(r.availableFrom) ? `<div><dt>Move in</dt><dd>${date(r.availableFrom)}</dd></div>` : ''}
-      ${r.brokerage === 'none' ? `<div><dt>Brokerage</dt><dd>None</dd></div>` : ''}
-    </dl>
-    ${waLink && available ? `<a class="btn btn-primary" href="${esc(waLink)}" rel="noopener">Message on WhatsApp</a>` : `<a class="btn btn-primary" href="#enquire">Book a visit</a>`}
-  </aside>
+  ${motif === 'track' ? trackSvg('track hero-track') : ''}
 </section>`;
 
-  const factsStrip = facts.length
-    ? `<section class="facts" aria-label="Key facts"><dl>${facts.map(([v, l]) => `<div><dd>${esc(v)}</dd><dt>${esc(l)}</dt></div>`).join('')}</dl></section>`
-    : '';
+  // ---- scoreboard ----
+  const score = [
+    [u.configuration, 'Home'],
+    [has(u.carpetAreaSqft) ? Math.round(u.carpetAreaSqft).toLocaleString('en-IN') : null, 'sq ft carpet'],
+    [has(u.bathrooms) ? String(u.bathrooms) : null, 'Bathrooms'],
+    [floorText, 'Floor'],
+    [has(u.parking?.covered) ? String(u.parking.covered) : null, 'Covered parking'],
+    [{ unfurnished: 'None', 'semi-furnished': 'Semi', 'fully-furnished': 'Full' }[u.furnishing] ?? null, 'Furnishing'],
+  ].filter(([v]) => has(v));
+  const scoreboard = `<section class="scoreboard" aria-label="Key facts"><dl class="wrap">${score.map(([v, l]) => `<div><dd>${esc(v)}</dd><dt>${esc(l)}</dt></div>`).join('')}</dl></section>`;
 
+  // ---- about ----
   const about = `
 <section class="about wrap" id="about">
   <div class="about-text">
-    <h2>About this home</h2>
+    <h2>The home</h2>
     ${paragraphs(p.description)}
   </div>
-  ${has(p.highlights) ? `<ul class="highlights">${p.highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
+  ${has(p.highlights) ? `<ul class="highlights" aria-label="Highlights">${p.highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
 </section>`;
 
+  // ---- gallery ----
   const imgs = p.media.images;
   const gallery = `
 <section class="gallery wrap" id="photos">
-  <h2>Photos</h2>
+  <div class="sec-head"><h2>Photos</h2><p>${imgs.length} photos taken in the flat. Tap any photo to enlarge.</p></div>
   ${imgs.length
     ? `<div class="mosaic">${imgs
-        .map((im, i) => `<button class="tile${i === 0 ? ' tile-lead' : ''}" data-index="${i}" aria-label="Open photo: ${esc(im.alt)}"><img src="media/${esc(im.file)}" alt="${esc(im.alt)}" loading="lazy"></button>`)
+        .map((im, i) => `<button class="tile${i === 0 ? ' tile-lead' : ''}" data-index="${i}" aria-label="Open photo: ${esc(im.alt)}"><img src="media/${esc(im.file)}" alt="${esc(im.alt)}" loading="lazy"><span class="tile-cap">${esc(im.alt)}</span></button>`)
         .join('')}</div>
       <dialog class="lightbox" aria-label="Photo viewer">
         <figure><img alt=""><figcaption></figcaption></figure>
@@ -205,142 +219,151 @@ function propertyPage({ slug, property: p, research }) {
     : `<p class="empty">Photos are being taken. Message us and we'll send them on WhatsApp.</p>`}
 </section>`;
 
+  // ---- video ----
   const vids = p.media.videos;
-  const video = `
-<section class="video wrap" id="video">
-  <h2>Walkthrough</h2>
-  ${vids.length
-    ? vids
-        .map(
-          (v) => `<div class="yt" data-id="${esc(v.youtubeId)}" data-title="${esc(v.title)}">
+  const [mainVid, ...moreVids] = vids;
+  const ytBlock = (v, cls = '') => `<div class="yt ${cls}" data-id="${esc(v.youtubeId)}" data-title="${esc(v.title)}">
       <img src="https://i.ytimg.com/vi/${esc(v.youtubeId)}/hqdefault.jpg" alt="" loading="lazy">
       <button class="yt-play" aria-label="Play video: ${esc(v.title)}"><svg viewBox="0 0 68 48" aria-hidden="true"><path d="M66.5 7.7A8.5 8.5 0 0 0 60.5 1.7C55.2.3 34 .3 34 .3s-21.2 0-26.5 1.4A8.5 8.5 0 0 0 1.5 7.7C.1 13 .1 24 .1 24s0 11 1.4 16.3a8.5 8.5 0 0 0 6 6C12.8 47.7 34 47.7 34 47.7s21.2 0 26.5-1.4a8.5 8.5 0 0 0 6-6C67.9 35 67.9 24 67.9 24s0-11-1.4-16.3z"/><path d="M45 24 27 14v20z" fill="#fff"/></svg></button>
-      <p class="yt-title">${esc(v.title)}</p>
-    </div>`,
-        )
-        .join('')
-    : `<p class="empty">A video walkthrough is coming soon.</p>`}
-</section>`;
+    </div>`;
+  const video = mainVid
+    ? `
+<section class="video" id="video">
+  <div class="wrap video-grid">
+    <div class="video-copy">
+      <h2>Walk through the flat</h2>
+      <p>${esc(mainVid.title)}. Every room, the kitchen storage, the bathrooms and the balcony view, filmed in the flat.</p>
+      <p><a href="https://youtu.be/${esc(mainVid.youtubeId)}" rel="noopener">Open on YouTube</a></p>
+      ${moreVids.map((v) => `<div class="more-vid"><h3>${esc(v.title)}</h3>${ytBlock(v, 'yt-small')}</div>`).join('')}
+    </div>
+    ${ytBlock(mainVid, 'yt-main')}
+  </div>
+</section>`
+    : '';
 
+  // ---- details ----
   const detailRows = [
     ['Configuration', u.configuration],
     ['Bedrooms', u.bedrooms],
     ['Bathrooms', u.bathrooms],
     ['Balconies', u.balconies],
     ['Carpet area', sqft(u.carpetAreaSqft)],
-    ['Built-up area', sqft(u.builtUpAreaSqft)],
     ['Tower', u.tower],
-    ['Floor', has(u.floor) ? `${ordinal(u.floor)}${has(u.totalFloors) ? ` of ${u.totalFloors}` : ''}` : null],
+    ['Floor', floorText],
     ['Facing', cap(u.facing)],
     ['View', u.view],
     ['Furnishing', cap(u.furnishing)],
     ['Flooring', u.flooring],
     ['Car parking', [has(u.parking?.covered) ? `${u.parking.covered} covered` : null, has(u.parking?.open) ? `${u.parking.open} open` : null].filter(has).join(', ') || null],
-    ['Two-wheeler parking', u.parking?.twoWheeler == null ? null : u.parking.twoWheeler ? 'Yes' : 'No'],
-    ['Power backup', { none: 'None', 'lifts-and-common': 'Lifts and common areas', partial: 'Partial', full: 'Full' }[u.powerBackup] ?? null],
+    ['Power backup', { none: 'None', 'lifts-and-common': 'Lifts and common areas', partial: 'Inverter in the flat, generator for lifts', full: 'Full' }[u.powerBackup] ?? null],
     ['Water', u.waterSupply],
-    ['Piped gas', u.gasPipeline == null ? null : u.gasPipeline ? 'Yes' : 'No'],
+    ['Ready since', date(u.possessionDate)],
   ].filter(([, v]) => has(v));
-
   const leaseRows = [
     ['Monthly rent', rentLine ?? 'On request'],
     ['Security deposit', inr(r.securityDeposit)],
     ['Maintenance', r.maintenanceIncluded === true ? 'Included in rent' : inr(r.maintenanceMonthly) ? `${inr(r.maintenanceMonthly)} per month, paid by tenant` : null],
-    ['Available from', date(r.availableFrom)],
-    ['Agreement', has(r.leaseTermMonths) ? `${r.leaseTermMonths}-month leave and licence` : null],
+    ['Available from', r.availableFrom && r.availableFrom <= new Date().toISOString().slice(0, 10) ? 'Now' : date(r.availableFrom)],
+    ['Agreement', has(r.leaseTermMonths) ? `${r.leaseTermMonths}-month leave and licence, registered` : null],
     ['Lock-in', has(r.lockInMonths) ? `${r.lockInMonths} months` : null],
     ['Notice period', has(r.noticeMonths) ? `${r.noticeMonths} month${r.noticeMonths === 1 ? '' : 's'}` : null],
-    ['Yearly increase', has(r.annualEscalationPercent) ? `${r.annualEscalationPercent}% on renewal` : null],
+    ['Increase on renewal', has(r.annualEscalationPercent) ? `${r.annualEscalationPercent}%` : null],
     ['Preferred tenants', has(r.preferredTenants) ? r.preferredTenants.map((t) => TENANTS[t]).join(', ') : null],
     ['Pets', r.petsAllowed == null ? null : r.petsAllowed ? 'Allowed' : 'Not allowed'],
     ['Non-veg food', r.nonVegAllowed == null ? null : r.nonVegAllowed ? 'Allowed' : 'Not allowed'],
-    ['Brokerage', { none: 'None, owner listed', 'one-month': 'One month rent', 'fifteen-days': '15 days rent', negotiable: 'Negotiable' }[r.brokerage] ?? null],
+    ['Brokerage', { none: 'None, listed by the owner', 'one-month': 'One month rent', 'fifteen-days': '15 days rent', negotiable: 'Negotiable' }[r.brokerage] ?? null],
   ].filter(([, v]) => has(v));
-
   const table = (rows) => `<dl class="spec">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
-
   const details = `
 <section class="details wrap" id="details">
   <div class="details-grid">
     <div>
-      <h2>The home</h2>
-      ${detailRows.length ? table(detailRows) : `<p class="empty">Size, floor and furnishing details are being confirmed.</p>`}
-      ${has(u.furnishingItems) ? `<h3>What's included</h3><ul class="ticks">${u.furnishingItems.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
-      ${has(p.amenities.unit) ? `<h3>Inside the flat</h3><ul class="ticks">${p.amenities.unit.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
+      <h2>Inside the flat</h2>
+      ${table(detailRows)}
     </div>
     <div>
-      <h2>Lease terms</h2>
+      <h2>Rent and lease</h2>
       ${table(leaseRows)}
-      ${has(u.floor) || has(u.totalFloors) ? `<figure class="tower-fig">${towerSvg({ floors: u.totalFloors ?? 23, unitFloor: u.floor })}<figcaption>${has(u.tower) ? `Tower ${esc(u.tower)}, ` : ''}${has(u.floor) ? `${ordinal(u.floor)} floor` : ''}</figcaption></figure>` : ''}
+      ${has(u.floor) ? `<figure class="tower-fig">${towerSvg({ floors: u.totalFloors ?? 23, unitFloor: u.floor })}<figcaption>${esc(u.tower ?? '')}${has(u.floor) ? `, ${ordinal(u.floor)} floor` : ''}</figcaption></figure>` : ''}
     </div>
+  </div>
+  <div class="included">
+    ${has(u.furnishingItems) ? `<div><h3>Already in the flat</h3><ul class="ticks">${u.furnishingItems.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>` : ''}
+    ${has(p.amenities.unit) ? `<div><h3>Fittings and finishes</h3><ul class="ticks">${p.amenities.unit.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>` : ''}
   </div>
 </section>`;
 
-  const proj = p.project;
+  // ---- society ----
   const projectRows = [
-    ['Society', proj.name],
     ['Developer', proj.developer],
-    ['RERA number', proj.reraNumber],
-    ['Towers', proj.towers],
-    ['Height', proj.floorsPerTower],
+    ['RERA', proj.reraNumber],
+    ['Towers', has(proj.towers) ? `${proj.towers}, ${proj.floorsPerTower ?? ''}`.replace(/, $/, '') : null],
     ['Land', has(proj.landAreaAcres) ? `${proj.landAreaAcres} acres` : null],
     ['Homes', proj.totalUnits],
-    ['Possession', proj.possession],
   ].filter(([, v]) => has(v));
-
+  const clubCharge = (tg.charges ?? []).find((x) => /gym|pool/i.test(x.name));
   const society = `
 <section class="society" id="society">
-  <div class="wrap">
-    <h2>Life at ${esc(proj.name)}</h2>
-    <div class="society-grid">
-      <ul class="amenities">${p.amenities.society.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>
+  ${motif === 'track' ? trackSvg('track band-track') : ''}
+  <div class="wrap society-inner">
+    <div class="society-head">
+      <h2>Life at ${esc(proj.name)}</h2>
+      <p>${esc(proj.name)} is built around sport. The clubhouse opened in November 2026, so the pool, gym and games rooms are in use now.</p>
+      ${clubCharge && has(clubCharge.amount) ? `<p class="club-fee"><strong>${inr(clubCharge.amount)}</strong> per person a month for gym, pool and steam room, paid by tenants to the society. Indoor games are free.</p>` : ''}
       ${table(projectRows)}
     </div>
+    <ul class="amenities">${p.amenities.society.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>
   </div>
 </section>`;
 
+  // ---- moving in ----
+  const moving = has(tg.requirements) || has(tg.charges) || has(tg.notes)
+    ? `
+<section class="moving wrap" id="moving-in">
+  <div class="sec-head"><h2>Moving in</h2><p>What the society asks of every tenant${tg.checkedOn ? `, as of ${date(tg.checkedOn)}` : ''}. We help with the paperwork.</p></div>
+  <div class="moving-grid">
+    ${has(tg.requirements) ? `<div class="steps"><h3>Paperwork and registration</h3><ol>${tg.requirements.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>` : ''}
+    <div>
+      ${has(tg.charges) ? `<h3>Society charges</h3><dl class="charges">${tg.charges
+        .map((x) => `<div><dt>${esc(x.name)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</dt><dd>${x.amount === 0 ? (x.paidTo === 'owner' ? 'Paid by owner' : 'Free') : has(x.amount) ? `${inr(x.amount)}${x.per ? `<small>per ${esc(x.per)}</small>` : ''}` : 'As per society'}</dd></div>`)
+        .join('')}</dl>` : ''}
+      ${has(tg.notes) ? `<h3>Good to know</h3><ul class="notes">${tg.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    </div>
+  </div>
+</section>`
+    : '';
+
+  // ---- location ----
   const q = has(loc.geo.lat) && has(loc.geo.lng) ? `${loc.geo.lat},${loc.geo.lng}` : [loc.address.line?.startsWith(proj.name) ? null : proj.name, loc.address.line, loc.address.city].filter(has).join(', ');
-  const byCat = Object.keys(NEARBY)
-    .map((k) => [k, loc.nearby.filter((n) => n.category === k)])
-    .filter(([, list]) => list.length);
+  const byCat = Object.keys(NEARBY).map((k) => [k, loc.nearby.filter((n) => n.category === k)]).filter(([, list]) => list.length);
   const location = `
 <section class="location wrap" id="location">
-  <h2>Location</h2>
-  <p class="addr">${esc([loc.address.line, loc.address.city, loc.address.pincode].filter(has).join(', '))}</p>
+  <div class="sec-head"><h2>Where it is</h2><p>${esc([loc.address.line, loc.address.city, loc.address.pincode].filter(has).join(', '))}</p></div>
   <div class="loc-grid">
     <div class="map">
-      <iframe title="Map of ${esc(proj.name)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=15&output=embed"></iframe>
+      <iframe title="Map of ${esc(proj.name)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=14&output=embed"></iframe>
       ${loc.mapsUrl ? `<a class="map-link" href="${esc(loc.mapsUrl)}" rel="noopener">Open in Google Maps</a>` : ''}
     </div>
     <div class="nearby">
-      ${byCat
-        .map(
-          ([k, list]) => `<div class="near-group"><h3>${NEARBY[k]}</h3><ul>${list
-            .map((n) => `<li><span>${esc(n.name)}</span><span class="dist">${has(n.distanceKm) ? `${n.distanceKm} km` : has(n.travelMinutes) ? `${n.travelMinutes} min` : ''}</span></li>`)
-            .join('')}</ul></div>`,
-        )
-        .join('')}
+      ${byCat.map(([k, list]) => `<div class="near-group"><h3>${NEARBY[k]}</h3><ul>${list.map((n) => `<li><span>${esc(n.name)}</span><span class="dist">${has(n.distanceKm) ? `${n.distanceKm} km` : has(n.travelMinutes) ? `${n.travelMinutes} min` : ''}</span></li>`).join('')}</ul></div>`).join('')}
     </div>
   </div>
 </section>`;
 
+  // ---- enquire ----
   const showPhone = c.publishPhone && c.phone;
   const enquire = `
 <section class="enquire" id="enquire">
   <div class="wrap enquire-inner">
     <div>
-      <h2>${available ? 'See it in person' : STATUS[p.status]}</h2>
-      <p>${available
-        ? `Message ${esc(c.name ?? 'the owner')} on WhatsApp with your move-in date and who will live here. We usually reply the same day and can show the flat on weekends.`
-        : p.status === 'rented'
-          ? 'This home is currently rented. Message us to hear when it becomes available.'
-          : 'Full details and photos are on the way. Message us and we will share them as soon as they are ready.'}</p>
+      <h2>${p.status === 'rented' ? 'This home is rented' : 'Come and see it'}</h2>
+      <p>${p.status === 'rented'
+        ? 'Message us to hear when it becomes available again.'
+        : `Message ${esc(c.name ?? 'the owner')} on WhatsApp with your move-in date and who will live here. Visits are by appointment with one day's notice, weekends included.`}</p>
     </div>
     <div class="enquire-actions">
-      ${waLink ? `<a class="btn btn-light" href="${esc(waLink)}" rel="noopener">Message on WhatsApp</a>` : ''}
-      ${showPhone ? `<a class="btn btn-ghost" href="tel:${esc(c.phone)}">Call ${esc(c.phone)}</a>` : ''}
-      ${c.email ? `<a class="btn btn-ghost" href="mailto:${esc(c.email)}?subject=${encodeURIComponent(p.title)}">Email</a>` : ''}
-      ${!waLink && !showPhone && !c.email ? `<p class="empty">Contact details will be added here shortly.</p>` : ''}
+      ${waLink ? `<a class="btn btn-primary" href="${esc(waLink)}" rel="noopener">Message on WhatsApp</a>` : ''}
+      ${showPhone ? `<a class="btn btn-line" href="tel:${esc(c.phone)}">Call ${esc(c.phone.replace(/^\+91/, '+91 '))}</a>` : ''}
     </div>
   </div>
 </section>`;
@@ -354,32 +377,24 @@ function propertyPage({ slug, property: p, research }) {
     numberOfRooms: u.bedrooms ?? undefined,
     numberOfBathroomsTotal: u.bathrooms ?? undefined,
     floorSize: has(u.carpetAreaSqft) ? { '@type': 'QuantitativeValue', value: u.carpetAreaSqft, unitCode: 'FTK' } : undefined,
-    address: {
-      '@type': 'PostalAddress',
-      streetAddress: loc.address.line ?? undefined,
-      addressLocality: loc.address.city,
-      addressRegion: loc.address.state,
-      postalCode: loc.address.pincode ?? undefined,
-      addressCountry: 'IN',
-    },
+    address: { '@type': 'PostalAddress', streetAddress: loc.address.line ?? undefined, addressLocality: loc.address.city, addressRegion: loc.address.state, postalCode: loc.address.pincode ?? undefined, addressCountry: 'IN' },
     geo: has(loc.geo.lat) ? { '@type': 'GeoCoordinates', latitude: loc.geo.lat, longitude: loc.geo.lng } : undefined,
     image: imgs.map((i) => new URL(`${slug}/media/${i.file}`, SITE.baseUrl).href),
     amenityFeature: p.amenities.society.map((a) => ({ '@type': 'LocationFeatureSpecification', name: a, value: true })),
-    offers: has(r.expectedRent)
-      ? { '@type': 'Offer', price: r.expectedRent, priceCurrency: 'INR', availability: available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', availabilityStarts: r.availableFrom ?? undefined }
-      : undefined,
+    offers: has(r.expectedRent) ? { '@type': 'Offer', price: r.expectedRent, priceCurrency: 'INR', availability: p.status === 'rented' ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock' } : undefined,
   };
 
+  const nav = [['photos', 'Photos'], ['video', 'Video'], ['details', 'Details'], ['society', 'Society'], has(tg.requirements) ? ['moving-in', 'Moving in'] : null, ['location', 'Location']].filter(Boolean);
   return page({
     title: `${p.title} | ${SITE.name}`,
     description: p.summary ?? p.title,
-    accent,
-    accentDark,
+    accent, accentDark, secondary: th.secondary, ink: th.ink,
     canonical,
     ogImage: cover ? new URL(`${slug}/media/${cover.file}`, SITE.baseUrl).href : null,
     jsonLd,
     depth: 1,
-    body: hero + factsStrip + about + gallery + video + details + society + location + enquire,
+    nav,
+    body: hero + scoreboard + about + gallery + video + details + society + moving + location + enquire,
   });
 }
 

@@ -5,7 +5,21 @@
   "description": "One property in the portfolio. Unknown values are null, never guessed. Fields marked in x-requiredForListing must be non-null before the property can be listed (see scripts/check-completeness.mjs).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "slug", "status", "lastUpdated", "title", "project", "location", "unit", "rental", "amenities", "media", "contact", "sources"],
+  "required": [
+    "schemaVersion",
+    "slug",
+    "status",
+    "lastUpdated",
+    "title",
+    "project",
+    "location",
+    "unit",
+    "rental",
+    "amenities",
+    "media",
+    "contact",
+    "sources"
+  ],
   "x-requiredForListing": [
     "title",
     "summary",
@@ -41,76 +55,221 @@
     "location.nearby": 5
   },
   "$defs": {
-    "nullableString": { "type": ["string", "null"] },
-    "nullableNumber": { "type": ["number", "null"], "minimum": 0 },
-    "nullableInteger": { "type": ["integer", "null"], "minimum": 0 },
-    "nullableBoolean": { "type": ["boolean", "null"] },
-    "date": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+    "nullableString": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "nullableNumber": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "nullableInteger": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "nullableBoolean": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    }
   },
   "properties": {
-    "$schema": { "type": "string" },
-    "schemaVersion": { "const": 1 },
-    "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Folder name under properties/. Also the website URL path." },
-    "status": { "enum": ["draft", "ready", "listed", "rented", "paused"], "description": "draft = details incomplete; ready = complete, not yet listed; listed = live on platforms; rented = tenant in place; paused = off market." },
-    "lastUpdated": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
-    "title": { "type": "string", "minLength": 5, "description": "Short public headline, e.g. '2 BHK in Kohinoor Sportsville, Hinjewadi'." },
-    "summary": { "$ref": "#/$defs/nullableString", "description": "One or two sentences for cards and meta description (<= 200 chars)." },
-    "description": { "$ref": "#/$defs/nullableString", "description": "Full public description. Plain text; blank lines separate paragraphs." },
-    "highlights": { "type": "array", "items": { "type": "string" }, "description": "3 to 6 short selling points." },
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Folder name under properties/. Also the website URL path."
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "ready",
+        "listed",
+        "rented",
+        "paused"
+      ],
+      "description": "draft = details incomplete; ready = complete, not yet listed; listed = live on platforms; rented = tenant in place; paused = off market."
+    },
+    "lastUpdated": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 5,
+      "description": "Short public headline, e.g. '2 BHK in Kohinoor Sportsville, Hinjewadi'."
+    },
+    "summary": {
+      "$ref": "#/$defs/nullableString",
+      "description": "One or two sentences for cards and meta description (<= 200 chars)."
+    },
+    "description": {
+      "$ref": "#/$defs/nullableString",
+      "description": "Full public description. Plain text; blank lines separate paragraphs."
+    },
+    "highlights": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "3 to 6 short selling points."
+    },
     "project": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "developer"],
+      "required": [
+        "name",
+        "developer"
+      ],
       "properties": {
-        "name": { "type": "string" },
-        "developer": { "$ref": "#/$defs/nullableString" },
-        "reraNumber": { "$ref": "#/$defs/nullableString" },
-        "landAreaAcres": { "$ref": "#/$defs/nullableNumber" },
-        "towers": { "$ref": "#/$defs/nullableInteger" },
-        "floorsPerTower": { "$ref": "#/$defs/nullableString" },
-        "totalUnits": { "$ref": "#/$defs/nullableInteger" },
-        "possession": { "$ref": "#/$defs/nullableString", "description": "Possession / OC status, e.g. 'Ready to move, OC received 2025-12'." },
-        "website": { "$ref": "#/$defs/nullableString" }
+        "name": {
+          "type": "string"
+        },
+        "developer": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "reraNumber": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "landAreaAcres": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "towers": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "floorsPerTower": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "totalUnits": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "possession": {
+          "$ref": "#/$defs/nullableString",
+          "description": "Possession / OC status, e.g. 'Ready to move, OC received 2025-12'."
+        },
+        "website": {
+          "$ref": "#/$defs/nullableString"
+        }
       }
     },
     "location": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["address", "geo"],
+      "required": [
+        "address",
+        "geo"
+      ],
       "properties": {
         "address": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["locality", "city", "state"],
+          "required": [
+            "locality",
+            "city",
+            "state"
+          ],
           "properties": {
-            "line": { "$ref": "#/$defs/nullableString", "description": "Public address line (society and road). Never the flat number." },
-            "locality": { "$ref": "#/$defs/nullableString" },
-            "city": { "type": "string" },
-            "state": { "type": "string" },
-            "pincode": { "type": ["string", "null"], "pattern": "^\\d{6}$" }
+            "line": {
+              "$ref": "#/$defs/nullableString",
+              "description": "Public address line (society and road). Never the flat number."
+            },
+            "locality": {
+              "$ref": "#/$defs/nullableString"
+            },
+            "city": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string"
+            },
+            "pincode": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^\\d{6}$"
+            }
           }
         },
         "geo": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["lat", "lng"],
+          "required": [
+            "lat",
+            "lng"
+          ],
           "properties": {
-            "lat": { "type": ["number", "null"], "minimum": -90, "maximum": 90 },
-            "lng": { "type": ["number", "null"], "minimum": -180, "maximum": 180 }
+            "lat": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": -90,
+              "maximum": 90
+            },
+            "lng": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": -180,
+              "maximum": 180
+            }
           }
         },
-        "mapsUrl": { "$ref": "#/$defs/nullableString" },
+        "mapsUrl": {
+          "$ref": "#/$defs/nullableString"
+        },
         "nearby": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["name", "category"],
+            "required": [
+              "name",
+              "category"
+            ],
             "properties": {
-              "name": { "type": "string" },
-              "category": { "enum": ["work", "school", "hospital", "shopping", "transit", "leisure"] },
-              "distanceKm": { "$ref": "#/$defs/nullableNumber" },
-              "travelMinutes": { "$ref": "#/$defs/nullableInteger" }
+              "name": {
+                "type": "string"
+              },
+              "category": {
+                "enum": [
+                  "work",
+                  "school",
+                  "hospital",
+                  "shopping",
+                  "transit",
+                  "leisure"
+                ]
+              },
+              "distanceKm": {
+                "$ref": "#/$defs/nullableNumber"
+              },
+              "travelMinutes": {
+                "$ref": "#/$defs/nullableInteger"
+              }
             }
           }
         }
@@ -119,85 +278,297 @@
     "unit": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["configuration", "carpetAreaSqft", "furnishing"],
+      "required": [
+        "configuration",
+        "carpetAreaSqft",
+        "furnishing"
+      ],
       "properties": {
-        "propertyType": { "enum": ["apartment", "independent-house", "villa", "studio", "penthouse", "row-house", null] },
-        "configuration": { "type": ["string", "null"], "enum": ["1 RK", "1 BHK", "1.5 BHK", "2 BHK", "2.5 BHK", "3 BHK", "3.5 BHK", "4 BHK", "4+ BHK", null] },
-        "bedrooms": { "$ref": "#/$defs/nullableInteger" },
-        "bathrooms": { "$ref": "#/$defs/nullableInteger" },
-        "balconies": { "$ref": "#/$defs/nullableInteger" },
-        "carpetAreaSqft": { "$ref": "#/$defs/nullableNumber", "description": "RERA carpet area. Platforms ask for this first." },
-        "builtUpAreaSqft": { "$ref": "#/$defs/nullableNumber" },
-        "superBuiltUpAreaSqft": { "$ref": "#/$defs/nullableNumber" },
-        "tower": { "$ref": "#/$defs/nullableString", "description": "Tower/wing label. Published." },
-        "floor": { "$ref": "#/$defs/nullableInteger" },
-        "totalFloors": { "$ref": "#/$defs/nullableInteger" },
-        "facing": { "type": ["string", "null"], "enum": ["north", "south", "east", "west", "north-east", "north-west", "south-east", "south-west", null] },
-        "view": { "$ref": "#/$defs/nullableString" },
-        "furnishing": { "type": ["string", "null"], "enum": ["unfurnished", "semi-furnished", "fully-furnished", null] },
-        "furnishingItems": { "type": "array", "items": { "type": "string" }, "description": "e.g. 'Wardrobes in 2 bedrooms', 'Modular kitchen', 'Geyser x2', 'AC x1'." },
-        "flooring": { "$ref": "#/$defs/nullableString" },
+        "propertyType": {
+          "enum": [
+            "apartment",
+            "independent-house",
+            "villa",
+            "studio",
+            "penthouse",
+            "row-house",
+            null
+          ]
+        },
+        "configuration": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "1 RK",
+            "1 BHK",
+            "1.5 BHK",
+            "2 BHK",
+            "2.5 BHK",
+            "3 BHK",
+            "3.5 BHK",
+            "4 BHK",
+            "4+ BHK",
+            null
+          ]
+        },
+        "bedrooms": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "bathrooms": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "balconies": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "carpetAreaSqft": {
+          "$ref": "#/$defs/nullableNumber",
+          "description": "RERA carpet area. Platforms ask for this first."
+        },
+        "builtUpAreaSqft": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "superBuiltUpAreaSqft": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "tower": {
+          "$ref": "#/$defs/nullableString",
+          "description": "Tower/wing label. Published."
+        },
+        "floor": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "totalFloors": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "facing": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "north",
+            "south",
+            "east",
+            "west",
+            "north-east",
+            "north-west",
+            "south-east",
+            "south-west",
+            null
+          ]
+        },
+        "view": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "furnishing": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "unfurnished",
+            "semi-furnished",
+            "fully-furnished",
+            null
+          ]
+        },
+        "furnishingItems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "e.g. 'Wardrobes in 2 bedrooms', 'Modular kitchen', 'Geyser x2', 'AC x1'."
+        },
+        "flooring": {
+          "$ref": "#/$defs/nullableString"
+        },
         "parking": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "covered": { "$ref": "#/$defs/nullableInteger" },
-            "open": { "$ref": "#/$defs/nullableInteger" },
-            "twoWheeler": { "$ref": "#/$defs/nullableBoolean" }
+            "covered": {
+              "$ref": "#/$defs/nullableInteger"
+            },
+            "open": {
+              "$ref": "#/$defs/nullableInteger"
+            },
+            "twoWheeler": {
+              "$ref": "#/$defs/nullableBoolean"
+            }
           }
         },
-        "powerBackup": { "type": ["string", "null"], "enum": ["none", "lifts-and-common", "partial", "full", null] },
-        "waterSupply": { "$ref": "#/$defs/nullableString" },
-        "gasPipeline": { "$ref": "#/$defs/nullableBoolean" },
-        "possessionDate": { "$ref": "#/$defs/date", "description": "When the owner took possession; used for property age." }
+        "powerBackup": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "none",
+            "lifts-and-common",
+            "partial",
+            "full",
+            null
+          ]
+        },
+        "waterSupply": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "gasPipeline": {
+          "$ref": "#/$defs/nullableBoolean"
+        },
+        "possessionDate": {
+          "$ref": "#/$defs/date",
+          "description": "When the owner took possession; used for property age."
+        }
       }
     },
     "rental": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["expectedRent", "securityDeposit"],
+      "required": [
+        "expectedRent",
+        "securityDeposit"
+      ],
       "properties": {
-        "expectedRent": { "$ref": "#/$defs/nullableInteger", "description": "INR per month. Owner decides; see research/market-research.json for the suggested band." },
-        "negotiable": { "$ref": "#/$defs/nullableBoolean" },
-        "securityDeposit": { "$ref": "#/$defs/nullableInteger", "description": "INR, refundable." },
-        "maintenanceMonthly": { "$ref": "#/$defs/nullableInteger" },
-        "maintenanceIncluded": { "$ref": "#/$defs/nullableBoolean", "description": "true if maintenance is included in rent." },
-        "availableFrom": { "$ref": "#/$defs/date" },
-        "leaseTermMonths": { "$ref": "#/$defs/nullableInteger" },
-        "lockInMonths": { "$ref": "#/$defs/nullableInteger" },
-        "noticeMonths": { "$ref": "#/$defs/nullableInteger" },
-        "annualEscalationPercent": { "$ref": "#/$defs/nullableNumber" },
-        "preferredTenants": { "type": ["array", "null"], "items": { "enum": ["family", "bachelor-male", "bachelor-female", "company-lease", "any"] } },
-        "petsAllowed": { "$ref": "#/$defs/nullableBoolean" },
-        "nonVegAllowed": { "$ref": "#/$defs/nullableBoolean" },
-        "brokerage": { "type": ["string", "null"], "enum": ["none", "one-month", "fifteen-days", "negotiable", null] }
+        "expectedRent": {
+          "$ref": "#/$defs/nullableInteger",
+          "description": "INR per month. Owner decides; see research/market-research.json for the suggested band."
+        },
+        "negotiable": {
+          "$ref": "#/$defs/nullableBoolean"
+        },
+        "securityDeposit": {
+          "$ref": "#/$defs/nullableInteger",
+          "description": "INR, refundable."
+        },
+        "maintenanceMonthly": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "maintenanceIncluded": {
+          "$ref": "#/$defs/nullableBoolean",
+          "description": "true if maintenance is included in rent."
+        },
+        "availableFrom": {
+          "$ref": "#/$defs/date"
+        },
+        "leaseTermMonths": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "lockInMonths": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "noticeMonths": {
+          "$ref": "#/$defs/nullableInteger"
+        },
+        "annualEscalationPercent": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "preferredTenants": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "enum": [
+              "family",
+              "bachelor-male",
+              "bachelor-female",
+              "company-lease",
+              "any"
+            ]
+          }
+        },
+        "petsAllowed": {
+          "$ref": "#/$defs/nullableBoolean"
+        },
+        "nonVegAllowed": {
+          "$ref": "#/$defs/nullableBoolean"
+        },
+        "brokerage": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "none",
+            "one-month",
+            "fifteen-days",
+            "negotiable",
+            null
+          ]
+        }
       }
     },
     "amenities": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["society", "unit"],
+      "required": [
+        "society",
+        "unit"
+      ],
       "properties": {
-        "society": { "type": "array", "items": { "type": "string" } },
-        "unit": { "type": "array", "items": { "type": "string" } }
+        "society": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unit": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "media": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["images", "videos"],
+      "required": [
+        "images",
+        "videos"
+      ],
       "properties": {
         "images": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["file", "alt"],
+            "required": [
+              "file",
+              "alt"
+            ],
             "properties": {
-              "file": { "type": "string", "pattern": "^images/[a-z0-9-]+\\.(jpg|jpeg|png|webp)$", "description": "Path relative to the property's media/ folder." },
-              "alt": { "type": "string", "minLength": 3 },
-              "room": { "enum": ["living", "bedroom", "kitchen", "bathroom", "balcony", "dining", "view", "exterior", "society", "amenity", "floor-plan", "other"] },
-              "cover": { "type": "boolean" }
+              "file": {
+                "type": "string",
+                "pattern": "^images/[a-z0-9-]+\\.(jpg|jpeg|png|webp)$",
+                "description": "Path relative to the property's media/ folder."
+              },
+              "alt": {
+                "type": "string",
+                "minLength": 3
+              },
+              "room": {
+                "enum": [
+                  "living",
+                  "bedroom",
+                  "kitchen",
+                  "bathroom",
+                  "balcony",
+                  "dining",
+                  "view",
+                  "exterior",
+                  "society",
+                  "amenity",
+                  "floor-plan",
+                  "other"
+                ]
+              },
+              "cover": {
+                "type": "boolean"
+              }
             }
           }
         },
@@ -206,11 +577,26 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["youtubeId", "title"],
+            "required": [
+              "youtubeId",
+              "title"
+            ],
             "properties": {
-              "youtubeId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{11}$" },
-              "title": { "type": "string" },
-              "kind": { "enum": ["walkthrough", "society", "neighbourhood", "other"] }
+              "youtubeId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{11}$"
+              },
+              "title": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "walkthrough",
+                  "society",
+                  "neighbourhood",
+                  "other"
+                ]
+              }
             }
           }
         }
@@ -220,11 +606,35 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "name": { "$ref": "#/$defs/nullableString" },
-        "phone": { "type": ["string", "null"], "pattern": "^\\+[1-9]\\d{7,14}$", "description": "E.164, e.g. +919876543210." },
-        "whatsapp": { "type": ["string", "null"], "pattern": "^\\+[1-9]\\d{7,14}$" },
-        "email": { "type": ["string", "null"], "format": "email" },
-        "publishPhone": { "type": "boolean", "description": "false hides the number on the website and shows only the WhatsApp button." }
+        "name": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "phone": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\+[1-9]\\d{7,14}$",
+          "description": "E.164, e.g. +919876543210."
+        },
+        "whatsapp": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\+[1-9]\\d{7,14}$"
+        },
+        "email": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "email"
+        },
+        "publishPhone": {
+          "type": "boolean",
+          "description": "false hides the number on the website and shows only the WhatsApp button."
+        }
       }
     },
     "private": {
@@ -235,10 +645,43 @@
     "theme": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Optional per-property accent for the website.",
+      "description": "Per-property look for the website, usually taken from the society's own branding.",
       "properties": {
-        "accent": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
-        "accentDark": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+        "accent": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Main brand colour (buttons, headings accents)."
+        },
+        "accentDark": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Accent used on dark backgrounds."
+        },
+        "secondary": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Second brand colour (highlights, markers)."
+        },
+        "ink": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Deep brand colour for dark bands."
+        },
+        "motif": {
+          "enum": [
+            "none",
+            "track",
+            "court"
+          ],
+          "description": "Decorative line motif drawn from the society's theme. 'track' = running-track lanes."
+        },
+        "tagline": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Short line about the society shown in the hero."
+        }
       }
     },
     "sources": {
@@ -247,19 +690,104 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["fields", "url", "accessed"],
+        "required": [
+          "fields",
+          "url",
+          "accessed"
+        ],
         "properties": {
-          "fields": { "type": "array", "items": { "type": "string" } },
-          "url": { "type": "string" },
-          "accessed": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
-          "note": { "type": "string" }
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "url": {
+            "type": "string"
+          },
+          "accessed": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "note": {
+            "type": "string"
+          }
         }
       }
     },
     "openQuestions": {
       "type": "array",
       "description": "Questions for the owner that block completeness.",
-      "items": { "type": "string" }
+      "items": {
+        "type": "string"
+      }
+    },
+    "tenantGuide": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What a tenant must do and pay to the society, plus practical notes. Taken from society notices; never invent amounts.",
+      "properties": {
+        "checkedOn": {
+          "$ref": "#/$defs/date"
+        },
+        "charges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "amount": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "per": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "e.g. 'person per month', 'sticker'"
+              },
+              "paidTo": {
+                "enum": [
+                  "society",
+                  "owner",
+                  "other",
+                  null
+                ]
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Documents and steps the society needs before or after move-in."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Practical things to know: timings, rules, restrictions."
+        }
+      }
     }
   }
 }

@@ -100,3 +100,13 @@ properties/<slug>/media/
 - Only `media/images/` is copied to the website.
 - Videos are not stored in git. Upload the tour to YouTube (Unlisted is fine) and add
   its id to `media.videos`. Raw clips can be deleted once the YouTube upload is final.
+
+## Tenant guide and theme
+
+- `tenantGuide`: society charges tenants pay (amount, per, paidTo), the paperwork the
+  society requires (rent agreement, police verification, app registration, ID card,
+  vehicle sticker) and practical notes (timings, rules). Take these only from society
+  notices in the owner's email or from the owner; set `checkedOn` to today. Re-check
+  before each listing round because societies change charges.
+- `theme`: colours and motif for the property page, taken from the society's own look
+  (`accent`, `secondary`, `ink`, `motif: track|court|none`, `tagline`).
