@@ -5,10 +5,10 @@
   "status": "draft",
   "lastUpdated": "2026-11-29",
   "title": "Semi-furnished 3 BHK at Kohinoor Sportsville, Hinjewadi Phase 3",
-  "summary": "Semi-furnished 3 BHK, 897 sq ft carpet incl. balconies, Tower 1, 3rd floor at Kohinoor Sportsville, Maan Road. Three bathrooms, fitted kitchen, inverter. Clubhouse and pool now open.",
-  "description": "A semi-furnished 3 BHK on the third floor of Tower 1. It has 897 sq ft of carpet area including two balconies and a dry utility. The main bedroom has an attached bathroom, a balcony and a four-door wardrobe. The guest bedroom has an attached bathroom, a wardrobe and a sofa-cum-bed. The third bedroom uses the common bathroom.\n\nThe kitchen is fully fitted with lacquered cabinets, a granite platform, a stainless steel sink, pull-out baskets and a dry utility. Every room has lights and a BLDC fan, and a Microtek inverter backs up the flat.\n\nKohinoor Sportsville is a five-tower, sports-themed society by Kohinoor Group on Maan Road near Hinjewadi, a 10 to 16 minute drive from the Phase 1, 2 and 3 IT offices. The clubhouse opened on 23 November 2026 with a gym, swimming pool, steam room and indoor games, and solar hot water runs every morning.",
+  "summary": "Semi-furnished 3 BHK, 1,287 sq ft super built-up (897 sq ft carpet incl. balconies), Tower 1, 3rd floor at Kohinoor Sportsville, Maan Road. Three bathrooms, fitted kitchen, inverter. Clubhouse and pool now open.",
+  "description": "A semi-furnished 3 BHK on the third floor of Tower 1. It has 1,287 sq ft super built-up area and 897 sq ft of carpet area including two balconies and a dry utility. The main bedroom has an attached bathroom, a balcony and a four-door wardrobe. The guest bedroom has an attached bathroom, a wardrobe and a sofa-cum-bed. The third bedroom uses the common bathroom.\n\nThe kitchen is fully fitted with lacquered cabinets, a granite platform, a stainless steel sink, pull-out baskets and a dry utility. Every room has lights and a BLDC fan, and a Microtek inverter backs up the flat.\n\nKohinoor Sportsville is a five-tower, sports-themed society by Kohinoor Group on Maan Road near Hinjewadi, a 10 to 16 minute drive from the Phase 1, 2 and 3 IT offices. The clubhouse opened on 23 November 2026 with a gym, swimming pool, steam room and indoor games, and solar hot water runs every morning.",
   "highlights": [
-    "897 sq ft carpet incl. balconies and dry utility",
+    "1,287 sq ft super built-up; 897 sq ft carpet incl. balconies and dry utility",
     "3 bedrooms, 3 bathrooms (2 attached)",
     "Fitted modular kitchen with pull-out storage",
     "Clubhouse, pool and gym open since Nov 2026",
@@ -100,7 +100,7 @@
     "carpetAreaSqft": 796.64,
     "carpetWithBalconiesSqft": 897.28,
     "builtUpAreaSqft": null,
-    "superBuiltUpAreaSqft": null,
+    "superBuiltUpAreaSqft": 1287,
     "tower": "Tower 1",
     "floor": 3,
     "totalFloors": 23,
@@ -497,6 +497,14 @@
       "url": "https://www.google.com/maps/place/Kohinoor+Sportsville/@18.5742638,73.7223192",
       "accessed": "2026-11-29",
       "note": "Driving distance and time from Google Maps directions, Sunday 29 Nov 2026 afternoon traffic. Metro Line 3 station near Hinjewadi still shows as proposed, so it is left out."
+    },
+    {
+      "fields": [
+        "unit.superBuiltUpAreaSqft"
+      ],
+      "url": "owner-stated:project-chat",
+      "accessed": "2026-11-29",
+      "note": "Owner stated super built-up area is 1,287 sq ft."
     }
   ],
   "openQuestions": [

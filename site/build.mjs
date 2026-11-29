@@ -152,7 +152,9 @@ function propertyPage({ slug, property: p }) {
   const imgs = p.media.images;
   const vids = p.media.videos;
   const mainVid = vids[0];
-  const area = has(u.carpetWithBalconiesSqft) ? [u.carpetWithBalconiesSqft, 'sq ft incl. balconies'] : [u.carpetAreaSqft, 'sq ft carpet'];
+  const area = has(u.superBuiltUpAreaSqft)
+    ? [u.superBuiltUpAreaSqft, 'sq ft super built-up']
+    : has(u.carpetWithBalconiesSqft) ? [u.carpetWithBalconiesSqft, 'sq ft incl. balconies'] : [u.carpetAreaSqft, 'sq ft carpet'];
   const today = new Date().toISOString().slice(0, 10);
   const open = ['ready', 'listed', 'draft'].includes(p.status);
   const availWhen = open && has(r.availableFrom) ? (r.availableFrom <= today ? 'Available now' : `From ${date(r.availableFrom)}`) : p.status === 'rented' ? 'Rented' : null;
@@ -182,7 +184,7 @@ function propertyPage({ slug, property: p }) {
   const facts = [
     ['bed', u.bedrooms, 'Bedrooms'],
     ['bath', u.bathrooms, 'Bathrooms'],
-    ['area', has(area[0]) ? Math.round(area[0]) : null, area[1]],
+    ['area', has(area[0]) ? Math.round(area[0]).toLocaleString('en-IN') : null, area[1]],
     ['floor', has(u.floor) ? `${ordinal(u.floor)}` : null, has(u.totalFloors) ? `floor of ${u.totalFloors}` : 'floor'],
     ['balcony', u.balconies, 'Balconies'],
     ['car', u.parking?.covered, 'Covered parking'],
@@ -281,6 +283,7 @@ function propertyPage({ slug, property: p }) {
   ${fold('details', 'doc', 'All flat details', spec([
     ['Tower', u.tower],
     ['Floor', has(u.floor) ? `${ordinal(u.floor)} of ${u.totalFloors ?? '?'}` : null],
+    ['Super built-up area', sqft(u.superBuiltUpAreaSqft)],
     has(u.carpetWithBalconiesSqft) ? ['Carpet area incl. balconies', sqft(u.carpetWithBalconiesSqft)] : ['Carpet area', sqft(u.carpetAreaSqft)],
     ['Facing', cap(u.facing)],
     ['View', u.view],
@@ -367,7 +370,7 @@ function indexPage(all) {
     .map(({ slug, property: p }) => {
       const cover = coverImage(p);
       const u = p.unit;
-      const bits = [u.configuration, sqft(u.carpetWithBalconiesSqft ?? u.carpetAreaSqft), cap(u.furnishing)].filter(has);
+      const bits = [u.configuration, has(u.superBuiltUpAreaSqft) ? `${sqft(u.superBuiltUpAreaSqft)} super built-up` : sqft(u.carpetWithBalconiesSqft ?? u.carpetAreaSqft), cap(u.furnishing)].filter(has);
       const accent = p.theme?.accent ?? SITE.defaultAccent;
       return `<li class="home" style="--accent:${esc(accent)}">
   <a href="${esc(slug)}/">
