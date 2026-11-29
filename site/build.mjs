@@ -153,7 +153,7 @@ function propertyPage({ slug, property: p }) {
   const tg = p.tenantGuide ?? {};
   const mainVid = p.media.videos[0];
   const today = new Date().toISOString().slice(0, 10);
-  const availWhen = has(r.availableFrom) ? (r.availableFrom <= today ? 'Available now' : `Available from ${date(r.availableFrom)}`) : null;
+  const availWhen = ['ready', 'listed', 'draft'].includes(p.status) && has(r.availableFrom) ? (r.availableFrom <= today ? 'Available now' : `Available from ${date(r.availableFrom)}`) : null;
 
   // ---- hero ----
   const hero = `
