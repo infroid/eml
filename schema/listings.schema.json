@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/infroid/eml/schema/listings.schema.json",
+  "title": "Platform listings",
+  "description": "Output of the rental-listing skill. Tracks the property on each rental platform. One file per property at properties/<slug>/listings/listings.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "slug", "platforms"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "slug": { "type": "string" },
+    "platforms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["platform", "status"],
+        "properties": {
+          "platform": { "enum": ["99acres", "magicbricks", "nobroker", "housing", "facebook-marketplace"] },
+          "status": { "enum": ["not-started", "draft", "pending-review", "live", "expired", "removed", null] },
+          "listingId": { "type": ["string", "null"] },
+          "url": { "type": ["string", "null"] },
+          "plan": { "type": ["string", "null"], "description": "Free / paid plan name used." },
+          "postedOn": { "type": ["string", "null"] },
+          "expiresOn": { "type": ["string", "null"] },
+          "lastRefreshedOn": { "type": ["string", "null"] },
+          "rentListed": { "type": ["integer", "null"] },
+          "leads": { "type": ["integer", "null"] },
+          "notes": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "log": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["date", "platform", "action"],
+        "properties": {
+          "date": { "type": "string" },
+          "platform": { "type": "string" },
+          "action": { "type": "string" },
+          "note": { "type": "string" }
+        }
+      }
+    }
+  }
+}

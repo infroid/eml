@@ -1,0 +1,86 @@
+{
+  "$schema": "../../../schema/listings.schema.json",
+  "schemaVersion": 1,
+  "slug": "kohinoor-sportsville-pune",
+  "platforms": [
+    {
+      "platform": "99acres",
+      "status": null,
+      "listingId": "W94548002",
+      "url": null,
+      "plan": null,
+      "postedOn": null,
+      "expiresOn": null,
+      "lastRefreshedOn": null,
+      "rentListed": null,
+      "leads": null,
+      "notes": "Earlier listing; tenants matched at ₹38K budget on 2026-10-27. Current status unknown: check in owner account."
+    },
+    {
+      "platform": "magicbricks",
+      "status": "not-started",
+      "listingId": null,
+      "url": null,
+      "plan": null,
+      "postedOn": null,
+      "expiresOn": null,
+      "lastRefreshedOn": null,
+      "rentListed": null,
+      "leads": null,
+      "notes": null
+    },
+    {
+      "platform": "nobroker",
+      "status": "removed",
+      "listingId": null,
+      "url": null,
+      "plan": null,
+      "postedOn": null,
+      "expiresOn": null,
+      "lastRefreshedOn": null,
+      "rentListed": 42000,
+      "leads": 2,
+      "notes": "Earlier listing \"3 BHK Flat In Kohinoor Sportsville for Rent In Hinjewadi for Rs.42K\": 105 views, 2 contacts; deactivated 2026-11-07. Relist at the confirmed rent."
+    },
+    {
+      "platform": "housing",
+      "status": "not-started",
+      "listingId": null,
+      "url": null,
+      "plan": null,
+      "postedOn": null,
+      "expiresOn": null,
+      "lastRefreshedOn": null,
+      "rentListed": null,
+      "leads": null,
+      "notes": null
+    },
+    {
+      "platform": "facebook-marketplace",
+      "status": "not-started",
+      "listingId": null,
+      "url": null,
+      "plan": null,
+      "postedOn": null,
+      "expiresOn": null,
+      "lastRefreshedOn": null,
+      "rentListed": null,
+      "leads": null,
+      "notes": null
+    }
+  ],
+  "log": [
+    {
+      "date": "2026-11-07",
+      "platform": "nobroker",
+      "action": "deactivated",
+      "note": "Low response at ₹42K"
+    },
+    {
+      "date": "2026-10-27",
+      "platform": "99acres",
+      "action": "leads",
+      "note": "Tenant matches at ₹38K budget"
+    }
+  ]
+}

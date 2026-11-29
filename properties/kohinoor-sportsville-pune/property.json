@@ -1,0 +1,468 @@
+{
+  "$schema": "../../schema/property.schema.json",
+  "schemaVersion": 1,
+  "slug": "kohinoor-sportsville-pune",
+  "status": "draft",
+  "lastUpdated": "2026-11-29",
+  "title": "Semi-furnished 3 BHK at Kohinoor Sportsville, Hinjewadi Phase 3",
+  "summary": "Semi-furnished 3 BHK, 797 sq ft carpet, Tower 1, 3rd floor at Kohinoor Sportsville, Maan Road. Three bathrooms, fitted kitchen, inverter. Clubhouse and pool now open.",
+  "description": "A semi-furnished 3 BHK on the third floor of Tower 1. It has 797 sq ft of carpet area plus two balconies and a dry utility (another 101 sq ft). The main bedroom has an attached bathroom, a balcony and a four-door wardrobe. The guest bedroom has an attached bathroom, a wardrobe and a sofa-cum-bed. The third bedroom uses the common bathroom.\n\nThe kitchen is fully fitted with lacquered cabinets, a granite platform, a stainless steel sink, pull-out baskets and a dry utility. Every room has lights and a BLDC fan, and a Microtek inverter backs up the flat.\n\nKohinoor Sportsville is a five-tower, sports-themed society by Kohinoor Group on Maan Road, Hinjewadi Phase 3, close to the TCS campus and Phase 2/3 IT offices. The clubhouse opened on 23 November 2026 with a gym, swimming pool, steam room and indoor games, and solar hot water runs every morning.",
+  "highlights": [
+    "797 sq ft carpet + 101 sq ft balconies and dry utility",
+    "3 bedrooms, 3 bathrooms (2 attached)",
+    "Fitted modular kitchen with pull-out storage",
+    "Clubhouse, pool and gym open since Nov 2026",
+    "Maintenance and 1 covered car park included in rent",
+    "Near TCS and Hinjewadi Phase 2/3 IT offices"
+  ],
+  "project": {
+    "name": "Kohinoor Sportsville",
+    "developer": "Kohinoor Group",
+    "reraNumber": "P52100029650",
+    "intro": "Kohinoor Sportsville is built around sport. The clubhouse opened in November 2026, so the pool, gym and games rooms are in use now.",
+    "landAreaAcres": 5.35,
+    "towers": 5,
+    "floorsPerTower": "Stilt + 23 floors",
+    "totalUnits": 775,
+    "possession": "2026",
+    "website": null
+  },
+  "location": {
+    "address": {
+      "line": "Kohinoor Sportsville, Survey No. 47/1/A, Maan Road, Hinjewadi Phase 3",
+      "locality": "Hinjewadi Phase 3 (Maan)",
+      "city": "Pune",
+      "state": "Maharashtra",
+      "pincode": "411057"
+    },
+    "geo": {
+      "lat": null,
+      "lng": null
+    },
+    "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Kohinoor+Sportsville+Maan+Road+Hinjewadi+Pune",
+    "nearby": [
+      {
+        "name": "TCS Hinjewadi campus (opposite Gate 2)",
+        "category": "work",
+        "distanceKm": null,
+        "travelMinutes": null
+      },
+      {
+        "name": "Blue Ridge Qubix SEZ",
+        "category": "work",
+        "distanceKm": 1.8,
+        "travelMinutes": null
+      },
+      {
+        "name": "Hinjewadi IT Park",
+        "category": "work",
+        "distanceKm": 2,
+        "travelMinutes": null
+      },
+      {
+        "name": "Infosys Circle",
+        "category": "work",
+        "distanceKm": 2.3,
+        "travelMinutes": null
+      },
+      {
+        "name": "Global Indian International School",
+        "category": "school",
+        "distanceKm": 2.7,
+        "travelMinutes": null
+      },
+      {
+        "name": "Blue Ridge Public School",
+        "category": "school",
+        "distanceKm": 3.8,
+        "travelMinutes": null
+      },
+      {
+        "name": "Vibgyor High School",
+        "category": "school",
+        "distanceKm": 4.4,
+        "travelMinutes": null
+      },
+      {
+        "name": "Lifetree Hospital",
+        "category": "hospital",
+        "distanceKm": 2.9,
+        "travelMinutes": null
+      },
+      {
+        "name": "Ruby Hall Clinic, Hinjewadi",
+        "category": "hospital",
+        "distanceKm": 3.2,
+        "travelMinutes": null
+      },
+      {
+        "name": "D-Mart Hinjewadi",
+        "category": "shopping",
+        "distanceKm": 3.7,
+        "travelMinutes": null
+      },
+      {
+        "name": "Hinjewadi flyover (Mumbai–Bengaluru Highway)",
+        "category": "transit",
+        "distanceKm": 4,
+        "travelMinutes": null
+      },
+      {
+        "name": "Pune Metro Line 3 (Hinjewadi–Shivajinagar)",
+        "category": "transit",
+        "distanceKm": null,
+        "travelMinutes": null
+      }
+    ]
+  },
+  "unit": {
+    "propertyType": "apartment",
+    "configuration": "3 BHK",
+    "bedrooms": 3,
+    "bathrooms": 3,
+    "balconies": 2,
+    "carpetAreaSqft": 796.64,
+    "builtUpAreaSqft": null,
+    "superBuiltUpAreaSqft": null,
+    "tower": "Tower 1",
+    "floor": 3,
+    "totalFloors": 23,
+    "facing": null,
+    "view": "Society podium garden and greenery; some construction nearby",
+    "furnishing": "semi-furnished",
+    "furnishingItems": [
+      "Finished modular kitchen (lacquered cabinets, pull-out baskets, overhead storage)",
+      "Four-door wardrobe in main bedroom",
+      "Mirrored wardrobe in guest bedroom",
+      "Sofa-cum-bed in guest bedroom",
+      "Tall mirrored storage unit in main bedroom",
+      "Microtek inverter",
+      "LED lights (72 W colour-changing main lights) in every room",
+      "BLDC fans in every room",
+      "Instant geyser 5 L (common bathroom)",
+      "Curtain rods",
+      "Video door phone",
+      "Digital lock on main door"
+    ],
+    "flooring": "Vitrified tiles",
+    "parking": {
+      "covered": 1,
+      "open": null,
+      "twoWheeler": null
+    },
+    "powerBackup": "partial",
+    "waterSupply": "Society supply; solar hot water 6–11 AM daily",
+    "gasPipeline": null,
+    "possessionDate": "2026-09-04"
+  },
+  "rental": {
+    "expectedRent": 38000,
+    "negotiable": true,
+    "securityDeposit": 76000,
+    "maintenanceMonthly": null,
+    "maintenanceIncluded": true,
+    "availableFrom": "2026-11-29",
+    "leaseTermMonths": 11,
+    "lockInMonths": 6,
+    "noticeMonths": 1,
+    "annualEscalationPercent": 10,
+    "preferredTenants": [
+      "family"
+    ],
+    "petsAllowed": null,
+    "nonVegAllowed": null,
+    "brokerage": "none"
+  },
+  "amenities": {
+    "society": [
+      "Clubhouse",
+      "Swimming pool (25 m) and kids' pool",
+      "Gym",
+      "Steam room",
+      "Billiards and pool table",
+      "Carrom and foosball",
+      "PlayStation gaming room",
+      "Electronic target shooting",
+      "Multipurpose hall",
+      "Badminton and table tennis",
+      "Box cricket / futsal",
+      "Lawn tennis court",
+      "Multi-sport court",
+      "200 m jogging track",
+      "Kids' play and climbing area",
+      "Party lawn and pet park",
+      "Solar hot water",
+      "24x7 security, CCTV and video door phone access"
+    ],
+    "unit": [
+      "Vitrified tile flooring (600x600)",
+      "Black granite kitchen platform with stainless steel sink",
+      "Jaquar bathroom fittings",
+      "3-track aluminium windows with mosquito nets",
+      "Video door phone",
+      "Digital lock on main door",
+      "Microtek inverter backup",
+      "Solar hot water (6–11 AM)"
+    ]
+  },
+  "media": {
+    "images": [
+      {
+        "file": "images/bedroom-1.jpg",
+        "alt": "Main bedroom with sliding door to balcony",
+        "room": "bedroom",
+        "cover": true
+      },
+      {
+        "file": "images/living-1.jpg",
+        "alt": "Living and dining room with balcony door",
+        "room": "living"
+      },
+      {
+        "file": "images/entry-1.jpg",
+        "alt": "Entrance corridor with designer mirror",
+        "room": "living"
+      },
+      {
+        "file": "images/entry-2.jpg",
+        "alt": "Video door phone at the entrance",
+        "room": "other"
+      },
+      {
+        "file": "images/kitchen-1.jpg",
+        "alt": "Modular kitchen with granite platform",
+        "room": "kitchen"
+      },
+      {
+        "file": "images/kitchen-2.jpg",
+        "alt": "Kitchen window and dry utility",
+        "room": "kitchen"
+      },
+      {
+        "file": "images/kitchen-3.jpg",
+        "alt": "Overhead kitchen storage with plate rack",
+        "room": "kitchen"
+      },
+      {
+        "file": "images/kitchen-4.jpg",
+        "alt": "Pull-out cutlery drawer",
+        "room": "kitchen"
+      },
+      {
+        "file": "images/bedroom-2.jpg",
+        "alt": "Four-door wardrobe in main bedroom",
+        "room": "bedroom"
+      },
+      {
+        "file": "images/balcony-1.jpg",
+        "alt": "Main bedroom balcony with glass railing",
+        "room": "balcony"
+      },
+      {
+        "file": "images/bathroom-1.jpg",
+        "alt": "Main bedroom attached bathroom",
+        "room": "bathroom"
+      },
+      {
+        "file": "images/bedroom-3.jpg",
+        "alt": "Guest bedroom with sofa-cum-bed",
+        "room": "bedroom"
+      },
+      {
+        "file": "images/bedroom-4.jpg",
+        "alt": "Guest bedroom wardrobe",
+        "room": "bedroom"
+      },
+      {
+        "file": "images/bathroom-2.jpg",
+        "alt": "Guest bedroom attached bathroom",
+        "room": "bathroom"
+      },
+      {
+        "file": "images/bedroom-5.jpg",
+        "alt": "Third bedroom, unfurnished",
+        "room": "bedroom"
+      },
+      {
+        "file": "images/utility-1.jpg",
+        "alt": "Microtek inverter backup",
+        "room": "other"
+      },
+      {
+        "file": "images/view-1.jpg",
+        "alt": "View of the society podium garden",
+        "room": "view"
+      }
+    ],
+    "videos": [
+      {
+        "youtubeId": "MrRMY8QYk_8",
+        "title": "3 BHK walkthrough, Tower 1, Kohinoor Sportsville",
+        "kind": "walkthrough"
+      },
+      {
+        "youtubeId": "sctaIo0t0OI",
+        "title": "Kohinoor Sportsville society tour",
+        "kind": "society"
+      }
+    ]
+  },
+  "contact": {
+    "name": "Aman",
+    "phone": "+917007488735",
+    "whatsapp": "+917007488735",
+    "email": null,
+    "publishPhone": true
+  },
+  "private": {
+    "flatNumber": null,
+    "notes": "Flat number and agreement details are kept out of this public repo. Raw tour videos were deleted on 2026-11-29 after the YouTube upload; originals of photos are in media/source/photos."
+  },
+  "theme": {
+    "accent": "#C8281E",
+    "accentDark": "#FF7A6B",
+    "secondary": "#E9C46A",
+    "ink": "#13294B",
+    "motif": "track",
+    "tagline": "A sports-themed society on Maan Road"
+  },
+  "sources": [
+    {
+      "fields": [
+        "project.reraNumber",
+        "project.towers",
+        "project.floorsPerTower",
+        "location.nearby",
+        "amenities"
+      ],
+      "url": "https://housiey.com/projects/kohinoor-sportsville",
+      "accessed": "2026-11-28"
+    },
+    {
+      "fields": [
+        "location.address.line",
+        "location.address.pincode",
+        "project.reraNumber",
+        "amenities.society"
+      ],
+      "url": "https://www.homebazaar.com/kohinoor-sportsville-hinjewadi-5313",
+      "accessed": "2026-11-28"
+    },
+    {
+      "fields": [
+        "project.reraNumber",
+        "location.nearby",
+        "amenities.society"
+      ],
+      "url": "https://www.squareyards.com/pune-residential-property/kohinoor-sportsville/109001/project",
+      "accessed": "2026-11-28",
+      "note": "Also lists P52100056334 (Sportsville Phase 1, inclusive housing). Total units 844 and land 5.44 acres here conflict with other sources, so they are left null."
+    },
+    {
+      "fields": [
+        "location.nearby",
+        "amenities.society"
+      ],
+      "url": "https://www.360realtors.com/kohinoor-sportsville-hinjawadi-pune-uid-5537",
+      "accessed": "2026-11-28"
+    },
+    {
+      "fields": [
+        "unit.carpetAreaSqft",
+        "unit.tower",
+        "unit.floor",
+        "unit.totalFloors",
+        "unit.parking",
+        "project.landAreaAcres",
+        "project.totalUnits",
+        "amenities"
+      ],
+      "url": "owner-document:registered-agreement-2022",
+      "accessed": "2026-11-29",
+      "note": "Owner's registered agreement for sale (Feb 2022), Annexures 4 and 5. Not published."
+    },
+    {
+      "fields": [
+        "unit.furnishingItems",
+        "rental",
+        "unit.bathrooms",
+        "unit.balconies"
+      ],
+      "url": "https://sportsville-residence.raiaman15.chatgpt.site/",
+      "accessed": "2026-11-29",
+      "note": "Owner's own earlier listing page."
+    },
+    {
+      "fields": [
+        "tenantGuide",
+        "amenities.society",
+        "unit.waterSupply"
+      ],
+      "url": "owner-email:kohinoor-sportsville-chs-notices",
+      "accessed": "2026-11-29",
+      "note": "Society notices to the owner: clubhouse opening (20 Nov 2026), amenities update (23 Nov), tenant sticker and VDP notice (14 Nov), solar water timings (29 Oct), guest-house rule (8 Sep), tenant details request (1 Sep)."
+    }
+  ],
+  "openQuestions": [
+    "Pets allowed? Non-veg allowed?",
+    "Facing direction of the living room balcony",
+    "Two-wheeler parking: how many slots?",
+    "Exact map pin (latitude/longitude) of the society gate"
+  ],
+  "tenantGuide": {
+    "checkedOn": "2026-11-29",
+    "charges": [
+      {
+        "name": "Gym, swimming pool and steam room",
+        "amount": 500,
+        "per": "person per month",
+        "paidTo": "society",
+        "note": "Announced 20 Nov 2026 for tenants (free for owners). Free for everyone until 30 Nov 2026 while the committee reviews it."
+      },
+      {
+        "name": "Other indoor games (billiards, carrom, foosball, PlayStation, shooting)",
+        "amount": 0,
+        "per": null,
+        "paidTo": "society",
+        "note": "Free for all residents for now."
+      },
+      {
+        "name": "Multipurpose hall booking",
+        "amount": null,
+        "per": "booking",
+        "paidTo": "society",
+        "note": "Charged per booking as set by the society."
+      },
+      {
+        "name": "Vehicle sticker",
+        "amount": 100,
+        "per": "sticker",
+        "paidTo": "society",
+        "note": "Also ₹100 to reissue on tenant change or loss."
+      },
+      {
+        "name": "Society maintenance",
+        "amount": 0,
+        "per": null,
+        "paidTo": "owner",
+        "note": "Included in rent; the owner pays the society."
+      }
+    ],
+    "requirements": [
+      "Registered leave and licence agreement naming every person who will live in the flat",
+      "Police verification for all adults",
+      "Aadhaar or PAN of each tenant uploaded on the NoBrokerHood (NBH) app",
+      "Register on the NBH app and upload the rent agreement there",
+      "Share names, phone, email, permanent and office address, and lease dates with the society office",
+      "Society ID card with a passport-size photo for gym and pool access",
+      "Vehicle RC copy to get a society sticker; vehicles without one are checked at the gate"
+    ],
+    "notes": [
+      "Gym and swimming pool are closed every Tuesday for maintenance.",
+      "Solar hot water runs 6 AM to 11 AM every day in Tower 1.",
+      "The society does not allow flats to be used as company guest houses or for short stays.",
+      "Badminton, table tennis and the shooting simulator were briefly under maintenance in late Nov 2026.",
+      "The video door phone opens the tower glass entrance doors."
+    ]
+  }
+}

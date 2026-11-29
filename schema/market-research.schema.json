@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/infroid/eml/schema/market-research.schema.json",
+  "title": "Rental market research",
+  "description": "Output of the rental-market-research skill. One file per property at properties/<slug>/research/market-research.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "slug", "researchedOn", "subject", "comparables", "bands", "recommendation", "sources"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "slug": { "type": "string" },
+    "researchedOn": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "subject": {
+      "type": "object",
+      "description": "Snapshot of the unit the research priced.",
+      "properties": {
+        "configuration": { "type": ["string", "null"] },
+        "carpetAreaSqft": { "type": ["number", "null"] },
+        "furnishing": { "type": ["string", "null"] },
+        "locality": { "type": "string" }
+      }
+    },
+    "comparables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["society", "configuration", "rent", "source"],
+        "properties": {
+          "society": { "type": "string" },
+          "sameSociety": { "type": "boolean" },
+          "configuration": { "type": "string" },
+          "areaSqft": { "type": ["number", "null"] },
+          "areaType": { "enum": ["carpet", "built-up", "super-built-up", null] },
+          "furnishing": { "enum": ["unfurnished", "semi-furnished", "fully-furnished", null] },
+          "rent": { "type": "integer", "minimum": 0 },
+          "deposit": { "type": ["integer", "null"] },
+          "distanceKm": { "type": ["number", "null"] },
+          "postedOn": { "type": ["string", "null"] },
+          "source": { "type": "string" },
+          "url": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "bands": {
+      "type": "array",
+      "description": "Rent bands by configuration and furnishing.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["configuration", "furnishing", "low", "high"],
+        "properties": {
+          "configuration": { "type": "string" },
+          "furnishing": { "enum": ["unfurnished", "semi-furnished", "fully-furnished"] },
+          "low": { "type": "integer" },
+          "high": { "type": "integer" },
+          "perSqftLow": { "type": ["number", "null"] },
+          "perSqftHigh": { "type": ["number", "null"] },
+          "basis": { "type": "string" }
+        }
+      }
+    },
+    "recommendation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "askingRent": { "type": ["integer", "null"] },
+        "floorRent": { "type": ["integer", "null"], "description": "Lowest rent worth accepting." },
+        "deposit": { "type": ["integer", "null"] },
+        "depositMonths": { "type": ["number", "null"] },
+        "reasoning": { "type": "array", "items": { "type": "string" } },
+        "confidence": { "enum": ["low", "medium", "high"] }
+      }
+    },
+    "demand": {
+      "type": "object",
+      "properties": {
+        "tenantProfile": { "type": "string" },
+        "seasonality": { "type": "string" },
+        "typicalDaysToRent": { "type": ["string", "null"] },
+        "drivers": { "type": "array", "items": { "type": "string" } },
+        "risks": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "listingTips": { "type": "array", "items": { "type": "string" } },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["url", "accessed"],
+        "properties": {
+          "url": { "type": "string" },
+          "accessed": { "type": "string" },
+          "note": { "type": "string" }
+        }
+      }
+    }
+  }
+}

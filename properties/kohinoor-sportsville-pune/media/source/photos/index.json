@@ -1,0 +1,389 @@
+{
+ "note": "Original phone photos of T1-304 taken 2026-09-20. Full resolution, metadata (EXIF/GPS) stripped, rotation applied. Not published on the site; web-ready copies live in media/images.",
+ "photos": [
+  {
+   "file": "entry/entry-01.jpg",
+   "room": "entry",
+   "original": "PXL_20260920_081408998.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "entry/entry-02.jpg",
+   "room": "entry",
+   "original": "PXL_20260920_104330602.jpg",
+   "takenOn": "2026-09-20",
+   "width": 4080,
+   "height": 3072
+  },
+  {
+   "file": "entry/entry-03.jpg",
+   "room": "entry",
+   "original": "PXL_20260920_104406944.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "living/living-01.jpg",
+   "room": "living",
+   "original": "PXL_20260920_104730113.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "living/living-02.jpg",
+   "room": "living",
+   "original": "PXL_20260920_104735423.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "kitchen/kitchen-01.jpg",
+   "room": "kitchen",
+   "original": "PXL_20260920_103821406.MP.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "kitchen/kitchen-02.jpg",
+   "room": "kitchen",
+   "original": "PXL_20260920_103843408.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "kitchen/kitchen-03.jpg",
+   "room": "kitchen",
+   "original": "PXL_20260920_103933951.jpg",
+   "takenOn": "2026-09-20",
+   "width": 4080,
+   "height": 3072
+  },
+  {
+   "file": "kitchen/kitchen-04.jpg",
+   "room": "kitchen",
+   "original": "PXL_20260920_104030629.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "kitchen/kitchen-05.jpg",
+   "room": "kitchen",
+   "original": "PXL_20260920_104039430.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "kitchen/kitchen-06.jpg",
+   "room": "kitchen",
+   "original": "PXL_20260920_104057533.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "kitchen/kitchen-07.jpg",
+   "room": "kitchen",
+   "original": "PXL_20260920_104112611.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "kitchen/kitchen-08.jpg",
+   "room": "kitchen",
+   "original": "PXL_20260920_104423163.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "kitchen/kitchen-09.jpg",
+   "room": "kitchen",
+   "original": "PXL_20260920_104432670.MP.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "kitchen/kitchen-10.jpg",
+   "room": "kitchen",
+   "original": "PXL_20260920_104446703.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "kitchen/kitchen-11.jpg",
+   "room": "kitchen",
+   "original": "PXL_20260920_104459740.MP.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "kitchen/kitchen-12.jpg",
+   "room": "kitchen",
+   "original": "PXL_20260920_104508637.MP.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "kitchen/kitchen-13.jpg",
+   "room": "kitchen",
+   "original": "PXL_20260920_104517909.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "kitchen/kitchen-14.jpg",
+   "room": "kitchen",
+   "original": "PXL_20260920_104626198.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "kitchen/kitchen-15.jpg",
+   "room": "kitchen",
+   "original": "PXL_20260920_104639532.jpg",
+   "takenOn": "2026-09-20",
+   "width": 4080,
+   "height": 3072
+  },
+  {
+   "file": "kitchen/kitchen-16.jpg",
+   "room": "kitchen",
+   "original": "PXL_20260920_104651270.MP.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "dry-utility/dry-utility-01.jpg",
+   "room": "dry-utility",
+   "original": "PXL_20260920_104658077.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bedroom-master/bedroom-master-01.jpg",
+   "room": "bedroom-master",
+   "original": "PXL_20260920_103304497.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bedroom-master/bedroom-master-02.jpg",
+   "room": "bedroom-master",
+   "original": "PXL_20260920_103327150.MP.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bedroom-master/bedroom-master-03.jpg",
+   "room": "bedroom-master",
+   "original": "PXL_20260920_103340389.jpg",
+   "takenOn": "2026-09-20",
+   "width": 4080,
+   "height": 3072
+  },
+  {
+   "file": "bedroom-master/bedroom-master-04.jpg",
+   "room": "bedroom-master",
+   "original": "PXL_20260920_103357075.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bedroom-master/bedroom-master-05.jpg",
+   "room": "bedroom-master",
+   "original": "PXL_20260920_103417598.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bathroom-master/bathroom-master-01.jpg",
+   "room": "bathroom-master",
+   "original": "PXL_20260920_103439198.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bathroom-master/bathroom-master-02.jpg",
+   "room": "bathroom-master",
+   "original": "PXL_20260920_103457976.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bathroom-master/bathroom-master-03.jpg",
+   "room": "bathroom-master",
+   "original": "PXL_20260920_103508567.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bathroom-master/bathroom-master-04.jpg",
+   "room": "bathroom-master",
+   "original": "PXL_20260920_103520324.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bedroom-guest/bedroom-guest-01.jpg",
+   "room": "bedroom-guest",
+   "original": "PXL_20260920_075813207.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bedroom-guest/bedroom-guest-02.jpg",
+   "room": "bedroom-guest",
+   "original": "PXL_20260920_075837856.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bedroom-guest/bedroom-guest-03.jpg",
+   "room": "bedroom-guest",
+   "original": "PXL_20260920_075912372.MP.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bedroom-guest/bedroom-guest-04.jpg",
+   "room": "bedroom-guest",
+   "original": "PXL_20260920_080839559.jpg",
+   "takenOn": "2026-09-20",
+   "width": 4080,
+   "height": 3072
+  },
+  {
+   "file": "bathroom-guest/bathroom-guest-01.jpg",
+   "room": "bathroom-guest",
+   "original": "PXL_20260920_075608419.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bathroom-guest/bathroom-guest-02.jpg",
+   "room": "bathroom-guest",
+   "original": "PXL_20260920_075622697.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bathroom-guest/bathroom-guest-03.jpg",
+   "room": "bathroom-guest",
+   "original": "PXL_20260920_075624973.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bathroom-guest/bathroom-guest-04.jpg",
+   "room": "bathroom-guest",
+   "original": "PXL_20260920_075634827.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bathroom-guest/bathroom-guest-05.jpg",
+   "room": "bathroom-guest",
+   "original": "PXL_20260920_075650240.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bathroom-guest/bathroom-guest-06.jpg",
+   "room": "bathroom-guest",
+   "original": "PXL_20260920_075656592.MP.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bathroom-common/bathroom-common-01.jpg",
+   "room": "bathroom-common",
+   "original": "PXL_20260920_101408945.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bathroom-common/bathroom-common-02.jpg",
+   "room": "bathroom-common",
+   "original": "PXL_20260920_101417281.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bathroom-common/bathroom-common-03.jpg",
+   "room": "bathroom-common",
+   "original": "PXL_20260920_101501973.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "bathroom-common/bathroom-common-04.jpg",
+   "room": "bathroom-common",
+   "original": "PXL_20260920_101509448.jpg",
+   "takenOn": "2026-09-20",
+   "width": 4080,
+   "height": 3072
+  },
+  {
+   "file": "power-backup/power-backup-01.jpg",
+   "room": "power-backup",
+   "original": "PXL_20260920_103250892.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  },
+  {
+   "file": "view/view-01.jpg",
+   "room": "view",
+   "original": "PXL_20260920_103707754.jpg",
+   "takenOn": "2026-09-20",
+   "width": 4080,
+   "height": 3072
+  },
+  {
+   "file": "view/view-02.jpg",
+   "room": "view",
+   "original": "PXL_20260920_103715184.jpg",
+   "takenOn": "2026-09-20",
+   "width": 3072,
+   "height": 4080
+  }
+ ]
+}
