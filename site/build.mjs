@@ -135,7 +135,7 @@ const ROOMS = [
 ];
 const roomGroup = (r) => ({ view: 'balcony', dining: 'living', study: 'bedroom', exterior: 'balcony', society: 'balcony' })[r] ?? (ROOMS.some(([k]) => k === r) ? r : 'other');
 
-function propertyPage({ slug, property: p }) {
+function propertyPage({ slug, property: p, listings }) {
   const u = p.unit, r = p.rental, loc = p.location, c = p.contact, proj = p.project;
   const th = p.theme ?? {};
   const accent = th.accent ?? SITE.defaultAccent;
@@ -319,6 +319,11 @@ function propertyPage({ slug, property: p }) {
   </div>
 </section>`;
 
+  // ---- live portal listings (listings.json), shown under the call to action ----
+  const PORTALS = { '99acres': '99acres', magicbricks: 'MagicBricks', nobroker: 'NoBroker', housing: 'Housing.com', 'facebook-marketplace': 'Facebook' };
+  const live = p.status === 'rented' ? [] : (listings?.platforms ?? []).filter((l) => l.status === 'live' && /^https:\/\//.test(l.url ?? ''));
+  const portalLinks = live.length ? `<p class="portals">Also listed on ${live.map((l) => `<a href="${esc(l.url)}" rel="noopener" target="_blank">${esc(PORTALS[l.platform] ?? l.platform)}</a>`).join('')}</p>` : '';
+
   // ---- call to action + sticky bar ----
   const enquire = `
 <section class="enquire" id="enquire">
@@ -326,6 +331,7 @@ function propertyPage({ slug, property: p }) {
     <h2>${p.status === 'rented' ? 'Rented' : 'See it this week'}</h2>
     <p>${p.status === 'rented' ? 'Message us to hear when it frees up.' : 'Visits by appointment, weekends included.'}</p>
     <div class="cta">${waBtn('btn btn-light', 'WhatsApp')}${showPhone ? `<a class="btn btn-line" href="tel:${esc(c.phone)}">${icon('phone')}<span>Call</span></a>` : ''}</div>
+    ${portalLinks}
   </div>
 </section>
 ${waLink && rentLine && p.status !== 'rented' ? `<div class="dock"><p><b>${rentLine}</b>/mo</p>${waBtn('btn btn-wa', 'Book a visit')}</div>` : ''}`;
