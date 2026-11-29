@@ -144,13 +144,16 @@ function propertyPage({ slug, property: p }) {
   const motif = th.motif ?? 'none';
   const cover = coverImage(p);
   const canonical = new URL(`${slug}/`, SITE.baseUrl).href;
-  const wa = c.whatsapp ?? c.phone;
+  const wa = c.whatsapp ?? (c.publishPhone ? c.phone : null);
   const waText = encodeURIComponent(`Hi, I saw your listing "${p.title}" and would like to arrange a visit.`);
   const waLink = wa ? `https://wa.me/${wa.replace(/\D/g, '')}?text=${waText}` : null;
   const available = ['ready', 'listed', 'draft'].includes(p.status) && has(r.expectedRent);
   const rentLine = inr(r.expectedRent);
   const floorText = has(u.floor) ? `${ordinal(u.floor)}${has(u.totalFloors) ? ` of ${u.totalFloors}` : ''}` : null;
   const tg = p.tenantGuide ?? {};
+  const mainVid = p.media.videos[0];
+  const today = new Date().toISOString().slice(0, 10);
+  const availWhen = has(r.availableFrom) ? (r.availableFrom <= today ? 'Available now' : `Available from ${date(r.availableFrom)}`) : null;
 
   // ---- hero ----
   const hero = `
@@ -172,9 +175,9 @@ function propertyPage({ slug, property: p }) {
     </div>
     <div class="hero-actions">
       ${waLink ? `<a class="btn btn-primary" href="${esc(waLink)}" rel="noopener">Message on WhatsApp</a>` : ''}
-      <a class="btn btn-quiet" href="#video">Watch the walkthrough</a>
+      ${mainVid ? `<a class="btn btn-quiet" href="#video">Watch the walkthrough</a>` : ''}
     </div>
-    ${has(r.availableFrom) ? `<p class="avail"><span class="dot" aria-hidden="true"></span>Available now for ${has(r.preferredTenants) ? r.preferredTenants.map((t) => TENANTS[t].toLowerCase()).join(', ') : 'tenants'}</p>` : ''}
+    ${availWhen ? `<p class="avail"><span class="dot" aria-hidden="true"></span>${availWhen} for ${has(r.preferredTenants) ? r.preferredTenants.map((t) => TENANTS[t].toLowerCase()).join(', ') : 'tenants'}</p>` : ''}
   </div>
   ${motif === 'track' ? trackSvg('track hero-track') : ''}
 </section>`;
@@ -221,7 +224,7 @@ function propertyPage({ slug, property: p }) {
 
   // ---- video ----
   const vids = p.media.videos;
-  const [mainVid, ...moreVids] = vids;
+  const moreVids = vids.slice(1);
   const ytBlock = (v, cls = '') => `<div class="yt ${cls}" data-id="${esc(v.youtubeId)}" data-title="${esc(v.title)}">
       <img src="https://i.ytimg.com/vi/${esc(v.youtubeId)}/hqdefault.jpg" alt="" loading="lazy">
       <button class="yt-play" aria-label="Play video: ${esc(v.title)}"><svg viewBox="0 0 68 48" aria-hidden="true"><path d="M66.5 7.7A8.5 8.5 0 0 0 60.5 1.7C55.2.3 34 .3 34 .3s-21.2 0-26.5 1.4A8.5 8.5 0 0 0 1.5 7.7C.1 13 .1 24 .1 24s0 11 1.4 16.3a8.5 8.5 0 0 0 6 6C12.8 47.7 34 47.7 34 47.7s21.2 0 26.5-1.4a8.5 8.5 0 0 0 6-6C67.9 35 67.9 24 67.9 24s0-11-1.4-16.3z"/><path d="M45 24 27 14v20z" fill="#fff"/></svg></button>
@@ -308,8 +311,8 @@ function propertyPage({ slug, property: p }) {
   <div class="wrap society-inner">
     <div class="society-head">
       <h2>Life at ${esc(proj.name)}</h2>
-      <p>${esc(proj.name)} is built around sport. The clubhouse opened in November 2026, so the pool, gym and games rooms are in use now.</p>
-      ${clubCharge && has(clubCharge.amount) ? `<p class="club-fee"><strong>${inr(clubCharge.amount)}</strong> per person a month for gym, pool and steam room, paid by tenants to the society. Indoor games are free.</p>` : ''}
+      ${proj.intro ? `<p>${esc(proj.intro)}</p>` : ''}
+      ${clubCharge && has(clubCharge.amount) && clubCharge.amount > 0 ? `<p class="club-fee"><strong>${inr(clubCharge.amount)}</strong>${clubCharge.per ? ` per ${esc(clubCharge.per)}` : ''} for ${esc(clubCharge.name.toLowerCase())}${clubCharge.paidTo === 'society' ? ', paid to the society' : ''}.</p>` : ''}
       ${table(projectRows)}
     </div>
     <ul class="amenities">${p.amenities.society.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>
@@ -384,7 +387,7 @@ function propertyPage({ slug, property: p }) {
     offers: has(r.expectedRent) ? { '@type': 'Offer', price: r.expectedRent, priceCurrency: 'INR', availability: p.status === 'rented' ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock' } : undefined,
   };
 
-  const nav = [['photos', 'Photos'], ['video', 'Video'], ['details', 'Details'], ['society', 'Society'], has(tg.requirements) ? ['moving-in', 'Moving in'] : null, ['location', 'Location']].filter(Boolean);
+  const nav = [['photos', 'Photos'], mainVid ? ['video', 'Video'] : null, ['details', 'Details'], ['society', 'Society'], has(tg.requirements) ? ['moving-in', 'Moving in'] : null, ['location', 'Location']].filter(Boolean);
   return page({
     title: `${p.title} | ${SITE.name}`,
     description: p.summary ?? p.title,

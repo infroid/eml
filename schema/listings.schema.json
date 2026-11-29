@@ -18,7 +18,7 @@
         "required": ["platform", "status"],
         "properties": {
           "platform": { "enum": ["99acres", "magicbricks", "nobroker", "housing", "facebook-marketplace"] },
-          "status": { "enum": ["not-started", "draft", "pending-review", "live", "expired", "removed"] },
+          "status": { "enum": ["not-started", "draft", "pending-review", "live", "expired", "removed", null] },
           "listingId": { "type": ["string", "null"] },
           "url": { "type": ["string", "null"] },
           "plan": { "type": ["string", "null"], "description": "Free / paid plan name used." },

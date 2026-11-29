@@ -23,7 +23,8 @@ for (const slug of slugs) {
   const errors = [];
   const p = loadProperty(slug);
   const check = (kind, data, file) => {
-    if (data && !validators[kind](data)) {
+    if (data === undefined) return; // file absent
+    if (!validators[kind](data)) {
       for (const e of validators[kind].errors) errors.push(`${file}: ${e.instancePath || '/'} ${e.message}`);
     }
   };
@@ -33,7 +34,7 @@ for (const slug of slugs) {
 
   if (p.property.slug !== slug) errors.push(`property.json: slug "${p.property.slug}" must match folder "${slug}"`);
   for (const [f, d] of [['research', p.research], ['listings', p.listings]]) {
-    if (d && d.slug !== slug) errors.push(`${f}: slug "${d.slug}" must match folder "${slug}"`);
+    if (d != null && d.slug !== slug) errors.push(`${f}: slug "${d.slug}" must match folder "${slug}"`);
   }
   const images = p.property.media?.images ?? [];
   for (const img of images) {

@@ -21,6 +21,9 @@
     color-scheme: dark;
   }
   :root:not([data-theme='light']) .btn-primary { background: var(--accent); }
+  :root:not([data-theme='light']) .enquire .btn-primary { background: #fff; color: var(--ink); }
+  :root:not([data-theme='light']) .intro h1,
+  :root:not([data-theme='light']) .home-copy h2,
   :root:not([data-theme='light']) .about-text h2,
   :root:not([data-theme='light']) .sec-head h2,
   :root:not([data-theme='light']) .details h2 { color: var(--text); }

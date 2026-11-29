@@ -152,6 +152,10 @@
         "reraNumber": {
           "$ref": "#/$defs/nullableString"
         },
+        "intro": {
+          "$ref": "#/$defs/nullableString",
+          "description": "One or two sentences about the society, shown on the website's society band."
+        },
         "landAreaAcres": {
           "$ref": "#/$defs/nullableNumber"
         },

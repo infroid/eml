@@ -15,18 +15,20 @@ if (existsSync(dest)) {
   process.exit(1);
 }
 cpSync(join(PROPERTIES_DIR, '_template'), dest, { recursive: true });
+// Values go inside JSON string literals, so escape them (quotes, backslashes).
+const esc = (v) => JSON.stringify(String(v)).slice(1, -1);
 const today = new Date().toISOString().slice(0, 10);
 for (const rel of ['property.json', 'listings/listings.json']) {
   const f = join(dest, rel);
   writeFileSync(
     f,
     readFileSync(f, 'utf8')
-      .replaceAll('__SLUG__', slug)
+      .replaceAll('__SLUG__', esc(slug))
       .replaceAll('__DATE__', today)
-      .replaceAll('__TITLE__', `Home at ${project}, ${city}`)
-      .replaceAll('__PROJECT__', project)
-      .replaceAll('__CITY__', city)
-      .replaceAll('__STATE__', state),
+      .replaceAll('__TITLE__', esc(`Home at ${project}, ${city}`))
+      .replaceAll('__PROJECT__', esc(project))
+      .replaceAll('__CITY__', esc(city))
+      .replaceAll('__STATE__', esc(state)),
   );
 }
 console.log(`Created properties/${slug}. Next: run the property-details skill to fill it in.`);

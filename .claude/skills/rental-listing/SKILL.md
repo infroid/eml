@@ -20,6 +20,10 @@ Quikr Homes (low current traffic), OLX (spam-heavy for rentals). Revisit yearly.
 
 ## Preconditions
 
+These apply to a **first publication** on a platform. Refreshing, renewing or
+taking down an existing listing (even while the property is back in `draft`) only
+needs the owner's go-ahead.
+
 - `npm run check -- <slug>` is 100%, `status` is `ready`.
 - `research/market-research.json` is under 90 days old and the owner confirmed
   `rental.expectedRent`.

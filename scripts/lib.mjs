@@ -18,7 +18,7 @@ export function propertySlugs() {
 
 export function loadProperty(slug) {
   const dir = join(PROPERTIES_DIR, slug);
-  const opt = (rel) => (existsSync(join(dir, rel)) ? readJson(join(dir, rel)) : null);
+  const opt = (rel) => (existsSync(join(dir, rel)) ? readJson(join(dir, rel)) : undefined);
   return {
     slug,
     dir,
