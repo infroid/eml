@@ -35,6 +35,23 @@
       if (grid) grid.classList.toggle('filtered', room !== 'all');
     }),
   );
+  // Hero background video: muted, looping, no controls. Skipped when the user prefers reduced motion.
+  const hv = document.querySelector('.hero-video');
+  if (hv && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const id = hv.dataset.id;
+    const f = document.createElement('iframe');
+    f.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&playsinline=1&rel=0&disablekb=1&iv_load_policy=3&modestbranding=1`;
+    f.allow = 'autoplay; encrypted-media';
+    f.tabIndex = -1;
+    f.title = 'Society video';
+    f.addEventListener('load', () => setTimeout(() => hv.classList.add('on'), 1500));
+    hv.appendChild(f);
+    const btn = document.querySelector('.hero-pause');
+    if (btn) {
+      btn.hidden = false;
+      btn.addEventListener('click', () => { hv.remove(); btn.remove(); });
+    }
+  }
   document.querySelectorAll('.yt').forEach((el) => {
     el.querySelector('.yt-play').addEventListener('click', () => {
       const f = document.createElement('iframe');

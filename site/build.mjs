@@ -155,30 +155,26 @@ function propertyPage({ slug, property: p }) {
   const today = new Date().toISOString().slice(0, 10);
   const open = ['ready', 'listed', 'draft'].includes(p.status);
   const availWhen = open && has(r.availableFrom) ? (r.availableFrom <= today ? 'Available now' : `From ${date(r.availableFrom)}`) : p.status === 'rented' ? 'Rented' : null;
-  const where = [proj.name, (loc.address.locality ?? loc.address.city ?? '').replace(/\s*\(.*\)$/, '')].filter(has).join(' · ');
   const waBtn = (cls = 'btn btn-wa', label = 'WhatsApp') => (waLink ? `<a class="${cls}" href="${esc(waLink)}" rel="noopener">${icon('whatsapp')}<span>${label}</span></a>` : '');
 
-  // ---- hero: one big photo, the price, two buttons ----
+  // ---- hero: background society video over the best photo, one line of text, one button ----
+  const bgVid = vids.find((v) => v.kind === 'society') ?? null;
+  const shortWhere = [proj.name, (loc.address.locality ?? loc.address.city ?? '').replace(/\s*\(.*\)$/, '').replace(/\s+Phase.*$/, '')].filter(has).join(', ');
   const hero = `
 <section class="hero">
   ${cover ? `<img class="hero-img" src="media/${esc(cover.file)}" alt="${esc(cover.alt)}" fetchpriority="high">` : `<div class="hero-art">${towerSvg({ floors: u.totalFloors ?? 23, unitFloor: u.floor })}</div>`}
+  ${bgVid ? `<div class="hero-video" data-id="${esc(bgVid.youtubeId)}" aria-hidden="true"></div>` : ''}
+  <div class="hero-dots"></div>
   <div class="hero-shade"></div>
   <div class="hero-body wrap">
-    ${availWhen ? `<p class="pill"><span class="dot"></span>${esc(availWhen)}</p>` : ''}
-    <p class="where">${icon('pin')}${esc(where)}</p>
-    <h1>${esc(u.configuration ?? p.title)}${has(u.furnishing) ? ` <span>${esc(cap(u.furnishing).replace(/ furnished$/, '-furnished'))}</span>` : ''}</h1>
-    <p class="rent">${rentLine ? `<b>${rentLine}</b><span>/month</span>` : '<b>Rent on request</b>'}</p>
-    <ul class="hero-tags">${[
-      r.maintenanceIncluded ? 'Maintenance included' : null,
-      has(r.securityDeposit) ? `${inr(r.securityDeposit)} deposit` : null,
-      r.brokerage === 'none' ? 'Zero brokerage' : null,
-    ].filter(has).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+    <p class="pill">${availWhen ? `<span class="dot"></span>${esc(availWhen)} · ` : ''}${esc(shortWhere)}</p>
+    <h1>${esc(u.configuration ?? p.title)} <span>${rentLine ? `${rentLine}<small>/month</small>` : 'Rent on request'}</span></h1>
     <div class="hero-actions">
       ${waBtn('btn btn-wa', ctaLabel)}
-      ${mainVid ? `<a class="btn btn-glass" href="#video">${icon('play')}<span>Watch tour</span></a>` : ''}
-      ${imgs.length ? `<a class="btn btn-glass" href="#photos">${icon('photo')}<span>${imgs.length} photos</span></a>` : ''}
+      ${imgs.length ? `<a class="btn btn-glass" href="#photos">${icon('photo')}<span>Photos</span></a>` : ''}
     </div>
   </div>
+  ${bgVid ? `<button class="hero-pause" type="button" aria-label="Pause background video" hidden>${icon('pause')}</button>` : ''}
 </section>`;
 
   // ---- key facts as icons ----
@@ -303,7 +299,7 @@ function propertyPage({ slug, property: p }) {
 
   // ---- location ----
   const q = has(loc.geo.lat) && has(loc.geo.lng) ? `${loc.geo.lat},${loc.geo.lng}` : [loc.address.line?.startsWith(proj.name) ? null : proj.name, loc.address.line, loc.address.city].filter(has).join(', ');
-  const near = Object.keys(NEARBY).flatMap((k) => loc.nearby.filter((n) => n.category === k).slice(0, 2));
+  const near = Object.keys(NEARBY).flatMap((k) => loc.nearby.filter((n) => n.category === k).slice(0, k === 'work' ? 3 : 2));
   const location = `
 <section class="location wrap" id="location">
   <h2>Location</h2>
@@ -312,7 +308,7 @@ function propertyPage({ slug, property: p }) {
       <iframe title="Map of ${esc(proj.name)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=14&output=embed"></iframe>
       ${loc.mapsUrl ? `<a class="map-link" href="${esc(loc.mapsUrl)}" rel="noopener">${icon('pin')}Open in Maps</a>` : ''}
     </div>
-    <ul class="near">${near.map((n) => `<li>${icon(n.category)}<span>${esc(n.name.replace(/\s*\(.*\)$/, ''))}</span><b>${has(n.distanceKm) ? `${n.distanceKm} km` : has(n.travelMinutes) ? `${n.travelMinutes} min` : ''}</b></li>`).join('')}</ul>
+    <ul class="near">${near.map((n) => `<li>${icon(n.category)}<span>${esc(n.name.replace(/\s*\(.*\)$/, ''))}</span><b>${has(n.travelMinutes) ? `${n.travelMinutes} min` : ''}${has(n.distanceKm) ? `<small>${n.distanceKm} km</small>` : ''}</b></li>`).join('')}${near.some((n) => has(n.travelMinutes)) ? '<li class="near-note">Drive times from Google Maps</li>' : ''}</ul>
   </div>
 </section>`;
 

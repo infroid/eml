@@ -6,14 +6,14 @@
   "lastUpdated": "2026-11-29",
   "title": "Semi-furnished 3 BHK at Kohinoor Sportsville, Hinjewadi Phase 3",
   "summary": "Semi-furnished 3 BHK, 797 sq ft carpet, Tower 1, 3rd floor at Kohinoor Sportsville, Maan Road. Three bathrooms, fitted kitchen, inverter. Clubhouse and pool now open.",
-  "description": "A semi-furnished 3 BHK on the third floor of Tower 1. It has 797 sq ft of carpet area plus two balconies and a dry utility (another 101 sq ft). The main bedroom has an attached bathroom, a balcony and a four-door wardrobe. The guest bedroom has an attached bathroom, a wardrobe and a sofa-cum-bed. The third bedroom uses the common bathroom.\n\nThe kitchen is fully fitted with lacquered cabinets, a granite platform, a stainless steel sink, pull-out baskets and a dry utility. Every room has lights and a BLDC fan, and a Microtek inverter backs up the flat.\n\nKohinoor Sportsville is a five-tower, sports-themed society by Kohinoor Group on Maan Road, Hinjewadi Phase 3, close to the TCS campus and Phase 2/3 IT offices. The clubhouse opened on 23 November 2026 with a gym, swimming pool, steam room and indoor games, and solar hot water runs every morning.",
+  "description": "A semi-furnished 3 BHK on the third floor of Tower 1. It has 797 sq ft of carpet area plus two balconies and a dry utility (another 101 sq ft). The main bedroom has an attached bathroom, a balcony and a four-door wardrobe. The guest bedroom has an attached bathroom, a wardrobe and a sofa-cum-bed. The third bedroom uses the common bathroom.\n\nThe kitchen is fully fitted with lacquered cabinets, a granite platform, a stainless steel sink, pull-out baskets and a dry utility. Every room has lights and a BLDC fan, and a Microtek inverter backs up the flat.\n\nKohinoor Sportsville is a five-tower, sports-themed society by Kohinoor Group on Maan Road near Hinjewadi, a 10 to 16 minute drive from the Phase 1, 2 and 3 IT offices. The clubhouse opened on 23 November 2026 with a gym, swimming pool, steam room and indoor games, and solar hot water runs every morning.",
   "highlights": [
     "797 sq ft carpet + 101 sq ft balconies and dry utility",
     "3 bedrooms, 3 bathrooms (2 attached)",
     "Fitted modular kitchen with pull-out storage",
     "Clubhouse, pool and gym open since Nov 2026",
     "Maintenance and 1 covered car park included in rent",
-    "Near TCS and Hinjewadi Phase 2/3 IT offices"
+    "12–16 min drive to Hinjewadi IT parks"
   ],
   "project": {
     "name": "Kohinoor Sportsville",
@@ -36,82 +36,58 @@
       "pincode": "411057"
     },
     "geo": {
-      "lat": null,
-      "lng": null
+      "lat": 18.5742638,
+      "lng": 73.7223192
     },
-    "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Kohinoor+Sportsville+Maan+Road+Hinjewadi+Pune",
+    "mapsUrl": "https://www.google.com/maps/place/Kohinoor+Sportsville/@18.5742638,73.7223192,16z",
     "nearby": [
       {
-        "name": "TCS Hinjewadi campus (opposite Gate 2)",
+        "name": "Wipro, Hinjewadi Phase 1",
         "category": "work",
-        "distanceKm": null,
-        "travelMinutes": null
+        "distanceKm": 3.7,
+        "travelMinutes": 12
       },
       {
-        "name": "Blue Ridge Qubix SEZ",
+        "name": "Infosys, Hinjewadi Phase 2",
         "category": "work",
-        "distanceKm": 1.8,
-        "travelMinutes": null
+        "distanceKm": 6.6,
+        "travelMinutes": 14
       },
       {
-        "name": "Hinjewadi IT Park",
+        "name": "TCS Sahyadri Park, Phase 3",
         "category": "work",
-        "distanceKm": 2,
-        "travelMinutes": null
-      },
-      {
-        "name": "Infosys Circle",
-        "category": "work",
-        "distanceKm": 2.3,
-        "travelMinutes": null
-      },
-      {
-        "name": "Global Indian International School",
-        "category": "school",
-        "distanceKm": 2.7,
-        "travelMinutes": null
+        "distanceKm": 6.8,
+        "travelMinutes": 16
       },
       {
         "name": "Blue Ridge Public School",
         "category": "school",
-        "distanceKm": 3.8,
-        "travelMinutes": null
+        "distanceKm": 4.5,
+        "travelMinutes": 12
       },
       {
-        "name": "Vibgyor High School",
+        "name": "Global Indian International School",
         "category": "school",
-        "distanceKm": 4.4,
-        "travelMinutes": null
-      },
-      {
-        "name": "Lifetree Hospital",
-        "category": "hospital",
-        "distanceKm": 2.9,
-        "travelMinutes": null
+        "distanceKm": 5.0,
+        "travelMinutes": 12
       },
       {
         "name": "Ruby Hall Clinic, Hinjewadi",
         "category": "hospital",
-        "distanceKm": 3.2,
-        "travelMinutes": null
+        "distanceKm": 3.9,
+        "travelMinutes": 10
       },
       {
-        "name": "D-Mart Hinjewadi",
+        "name": "DMart Hinjewadi",
         "category": "shopping",
-        "distanceKm": 3.7,
-        "travelMinutes": null
+        "distanceKm": 5.2,
+        "travelMinutes": 14
       },
       {
-        "name": "Hinjewadi flyover (Mumbai–Bengaluru Highway)",
+        "name": "Mumbai–Bengaluru Highway, Wakad",
         "category": "transit",
-        "distanceKm": 4,
-        "travelMinutes": null
-      },
-      {
-        "name": "Pune Metro Line 3 (Hinjewadi–Shivajinagar)",
-        "category": "transit",
-        "distanceKm": null,
-        "travelMinutes": null
+        "distanceKm": 6.9,
+        "travelMinutes": 19
       }
     ]
   },
@@ -210,8 +186,7 @@
       {
         "file": "images/bedroom-1.jpg",
         "alt": "Main bedroom with sliding door to balcony",
-        "room": "bedroom",
-        "cover": true
+        "room": "bedroom"
       },
       {
         "file": "images/living-1.jpg",
@@ -291,7 +266,8 @@
       {
         "file": "images/view-1.jpg",
         "alt": "View of the society podium garden",
-        "room": "view"
+        "room": "view",
+        "cover": true
       }
     ],
     "videos": [
@@ -444,7 +420,6 @@
         "project.reraNumber",
         "project.towers",
         "project.floorsPerTower",
-        "location.nearby",
         "amenities"
       ],
       "url": "https://housiey.com/projects/kohinoor-sportsville",
@@ -463,7 +438,6 @@
     {
       "fields": [
         "project.reraNumber",
-        "location.nearby",
         "amenities.society"
       ],
       "url": "https://www.squareyards.com/pune-residential-property/kohinoor-sportsville/109001/project",
@@ -472,7 +446,6 @@
     },
     {
       "fields": [
-        "location.nearby",
         "amenities.society"
       ],
       "url": "https://www.360realtors.com/kohinoor-sportsville-hinjawadi-pune-uid-5537",
@@ -513,6 +486,15 @@
       "url": "owner-email:kohinoor-sportsville-chs-notices",
       "accessed": "2026-11-29",
       "note": "Society notices to the owner: clubhouse opening (20 Nov 2026), amenities update (23 Nov), tenant sticker and VDP notice (14 Nov), solar water timings (29 Oct), guest-house rule (8 Sep), tenant details request (1 Sep)."
+    },
+    {
+      "fields": [
+        "location.geo",
+        "location.nearby"
+      ],
+      "url": "https://www.google.com/maps/place/Kohinoor+Sportsville/@18.5742638,73.7223192",
+      "accessed": "2026-11-29",
+      "note": "Driving distance and time from Google Maps directions, Sunday 29 Nov 2026 afternoon traffic. Metro Line 3 station near Hinjewadi still shows as proposed, so it is left out."
     }
   ],
   "openQuestions": [
