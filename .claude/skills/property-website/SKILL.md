@@ -38,7 +38,10 @@ band. Empty fields are hidden or shown as "coming soon"; nothing private is publ
    - WhatsApp link opens with the prefilled message
 4. **Per-property look.** Set `theme.accent` (light mode) and `theme.accentDark` (dark
    mode) in property.json. Pick a deep colour with 4.5:1 contrast against white for
-   `accent`, and a light tint of the same hue for `accentDark`.
+   `accent`, and a light tint of the same hue for `accentDark`. Match the society's own
+   branding: `secondary` (highlight), `ink` (deep colour for the dark bands), `motif`
+   (`track` draws running-track lanes for sports-themed societies) and a short `tagline`.
+   The page also renders `tenantGuide` as a "Moving in" section when it is filled.
 5. **Site-wide changes.** Edit `site/site.config.json` (name, tagline, intro, baseUrl),
    `site/assets/styles.css` (tokens at the top) or `site/build.mjs` (markup). Keep:
    - one stylesheet and one small script, inlined; no frameworks
