@@ -36,12 +36,12 @@ band. Empty fields are hidden or shown as "coming soon"; nothing private is publ
    - rent card, facts strip and lease terms show the right numbers
    - gallery opens, arrows work, video plays
    - WhatsApp link opens with the prefilled message
-4. **Per-property look.** Set `theme.accent` (light mode) and `theme.accentDark` (dark
-   mode) in property.json. Pick a deep colour with 4.5:1 contrast against white for
-   `accent`, and a light tint of the same hue for `accentDark`. Match the society's own
-   branding: `secondary` (highlight), `ink` (deep colour for the dark bands), `motif`
-   (`track` draws running-track lanes for sports-themed societies) and a short `tagline`.
-   The page also renders `tenantGuide` as a "Moving in" section when it is filled.
+4. **Per-property look.** The page is photo-first with few words: hero photo + price,
+   icon facts, room-filtered photos, video, icon tiles, rent cards, map. Set
+   `theme.accent` (deep colour, 4.5:1 against white; default green) and `theme.accentDark`
+   (light tint for dark mode). Fill `theme.flatFeatures` and `theme.societyFeatures` with
+   `{icon, label}` tiles (2-3 words each; icon names are in `site/assets/icons.mjs`).
+   Long details (`tenantGuide`, full specs) go in folded sections at the bottom.
 5. **Site-wide changes.** Edit `site/site.config.json` (name, tagline, intro, baseUrl),
    `site/assets/styles.css` (tokens at the top) or `site/build.mjs` (markup). Keep:
    - one stylesheet and one small script, inlined; no frameworks

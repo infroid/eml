@@ -108,5 +108,5 @@ properties/<slug>/media/
   vehicle sticker) and practical notes (timings, rules). Take these only from society
   notices in the owner's email or from the owner; set `checkedOn` to today. Re-check
   before each listing round because societies change charges.
-- `theme`: colours and motif for the property page, taken from the society's own look
-  (`accent`, `secondary`, `ink`, `motif: track|court|none`, `tagline`).
+- `theme`: `accent`/`accentDark` colours, plus `flatFeatures` and `societyFeatures`:
+  short icon tiles (`{icon, label}`, label 2-3 words) for the property page.

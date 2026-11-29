@@ -661,30 +661,49 @@
           "pattern": "^#[0-9a-fA-F]{6}$",
           "description": "Accent used on dark backgrounds."
         },
-        "secondary": {
-          "type": "string",
-          "pattern": "^#[0-9a-fA-F]{6}$",
-          "description": "Second brand colour (highlights, markers)."
+        "flatFeatures": {
+          "description": "Icon tiles for what is in the flat (2-3 words each).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "icon",
+              "label"
+            ],
+            "properties": {
+              "icon": {
+                "type": "string",
+                "description": "Icon name from site/assets/icons.mjs."
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 24
+              }
+            }
+          }
         },
-        "ink": {
-          "type": "string",
-          "pattern": "^#[0-9a-fA-F]{6}$",
-          "description": "Deep brand colour for dark bands."
-        },
-        "motif": {
-          "enum": [
-            "none",
-            "track",
-            "court"
-          ],
-          "description": "Decorative line motif drawn from the society's theme. 'track' = running-track lanes."
-        },
-        "tagline": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Short line about the society shown in the hero."
+        "societyFeatures": {
+          "description": "Icon tiles for the society amenities (2-3 words each).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "icon",
+              "label"
+            ],
+            "properties": {
+              "icon": {
+                "type": "string",
+                "description": "Icon name from site/assets/icons.mjs."
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 24
+              }
+            }
+          }
         }
       }
     },
