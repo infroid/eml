@@ -87,3 +87,16 @@ videos as YouTube links. Facts are never guessed.
 - `npm run validate` passes; `npm run check -- <slug>` shows 100% and no open questions.
 - 8+ images (one cover), 1+ YouTube video, 5+ nearby places, 5+ amenities.
 - Every internet fact has a `sources[]` entry.
+
+## Media folder layout
+
+```
+properties/<slug>/media/
+  images/                 web set used by the site (<room>-<n>.jpg, ≤2000 px, no EXIF)
+  source/photos/<room>/   original photos, full resolution, EXIF/GPS stripped,
+                          named <room>-NN.jpg; index.json maps each to its camera file
+```
+
+- Only `media/images/` is copied to the website.
+- Videos are not stored in git. Upload the tour to YouTube (Unlisted is fine) and add
+  its id to `media.videos`. Raw clips can be deleted once the YouTube upload is final.

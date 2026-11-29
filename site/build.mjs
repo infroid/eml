@@ -299,7 +299,7 @@ function propertyPage({ slug, property: p, research }) {
   </div>
 </section>`;
 
-  const q = has(loc.geo.lat) && has(loc.geo.lng) ? `${loc.geo.lat},${loc.geo.lng}` : [proj.name, loc.address.line, loc.address.city].filter(has).join(', ');
+  const q = has(loc.geo.lat) && has(loc.geo.lng) ? `${loc.geo.lat},${loc.geo.lng}` : [loc.address.line?.startsWith(proj.name) ? null : proj.name, loc.address.line, loc.address.city].filter(has).join(', ');
   const byCat = Object.keys(NEARBY)
     .map((k) => [k, loc.nearby.filter((n) => n.category === k)])
     .filter(([, list]) => list.length);
