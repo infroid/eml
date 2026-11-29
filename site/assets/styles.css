@@ -167,6 +167,8 @@ section.wrap, .video, .society, .enquire { margin-top: 88px; }
 .society .tiles li { background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(4px); }
 .fee { display: inline-flex; align-items: center; gap: 10px; margin: 22px 0 0; padding: 10px 16px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 14px; }
 .fee .ic { color: var(--accent); }
+.fee small, .spec dt small { display: block; font-size: 12px; color: var(--muted); }
+.fee { border-radius: 16px; }
 
 /* rent cards */
 .cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }

@@ -80,7 +80,7 @@ ${rows}
 }
 
 // ---------- shared layout ----------
-function page({ title, description, body, accent, accentDark, canonical, ogImage, jsonLd, depth, nav, navCta }) {
+function page({ title, description, body, accent, accentDark, canonical, ogImage, jsonLd, depth, nav, navCta, navCtaLabel = 'Book a visit' }) {
   const up = depth ? '../' : './';
   return `<!doctype html>
 <html lang="en-IN">
@@ -107,7 +107,7 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
   <a class="brand" href="${up}">${esc(SITE.name)}</a>
-  ${nav ? `<nav aria-label="Sections">${nav.map(([h, t]) => `<a href="#${h}">${t}</a>`).join('')}${navCta ? `<a class="nav-cta" href="${esc(navCta)}" rel="noopener">${icon('whatsapp')}Book a visit</a>` : ''}</nav>` : ''}
+  ${nav ? `<nav aria-label="Sections">${nav.map(([h, t]) => `<a href="#${h}">${t}</a>`).join('')}${navCta ? `<a class="nav-cta" href="${esc(navCta)}" rel="noopener">${icon('whatsapp')}${esc(navCtaLabel)}</a>` : ''}</nav>` : ''}
 </header>
 <main id="main">${body}</main>
 <footer class="footer">
@@ -146,6 +146,7 @@ function propertyPage({ slug, property: p }) {
   const waText = encodeURIComponent(`Hi, I saw your listing "${p.title}" and would like to arrange a visit.`);
   const waLink = wa ? `https://wa.me/${wa.replace(/\D/g, '')}?text=${waText}` : null;
   const showPhone = c.publishPhone && c.phone;
+  const ctaLabel = p.status === 'rented' ? 'Ask about availability' : 'Book a visit';
   const rentLine = inr(r.expectedRent);
   const tg = p.tenantGuide ?? {};
   const imgs = p.media.images;
@@ -173,7 +174,7 @@ function propertyPage({ slug, property: p }) {
       r.brokerage === 'none' ? 'Zero brokerage' : null,
     ].filter(has).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
     <div class="hero-actions">
-      ${waBtn('btn btn-wa', 'Book a visit')}
+      ${waBtn('btn btn-wa', ctaLabel)}
       ${mainVid ? `<a class="btn btn-glass" href="#video">${icon('play')}<span>Watch tour</span></a>` : ''}
       ${imgs.length ? `<a class="btn btn-glass" href="#photos">${icon('photo')}<span>${imgs.length} photos</span></a>` : ''}
     </div>
@@ -255,13 +256,14 @@ function propertyPage({ slug, property: p }) {
       ].filter(Boolean).map(([v, l]) => `<li><b>${esc(v)}</b>${esc(l)}</li>`).join('')}</ul>
     </div>
     ${has(th.societyFeatures) ? tiles(th.societyFeatures) : tiles(p.amenities.society.map((a) => ({ icon: 'check', label: a })))}
-    ${clubCharge ? `<p class="fee">${icon('pool')}<span>Gym, pool &amp; steam: <b>${inr(clubCharge.amount)}</b> per person/month, paid to society</span></p>` : ''}
+    ${clubCharge ? `<p class="fee">${icon('pool')}<span>${esc(clubCharge.name)}: <b>${inr(clubCharge.amount)}</b>${clubCharge.per ? ` / ${esc(clubCharge.per)}` : ''}${clubCharge.paidTo === 'society' ? ', paid to society' : ''}${clubCharge.note ? `<small>${esc(clubCharge.note)}</small>` : ''}</span></p>` : ''}
   </div>
 </section>`;
 
   // ---- rent terms as cards ----
   const terms = [
     ['rupee', rentLine, r.maintenanceIncluded ? 'rent, maintenance incl.' : 'rent / month'],
+    ['tap', !r.maintenanceIncluded && has(r.maintenanceMonthly) ? inr(r.maintenanceMonthly) : null, 'maintenance / month, extra'],
     ['lock', has(r.securityDeposit) ? inr(r.securityDeposit) : null, 'deposit'],
     ['doc', has(r.leaseTermMonths) ? `${r.leaseTermMonths} mo` : null, 'agreement'],
     ['clock', has(r.lockInMonths) ? `${r.lockInMonths} mo` : null, 'lock-in'],
@@ -294,14 +296,14 @@ function propertyPage({ slug, property: p }) {
   ]))}
   ${has(tg.requirements) ? fold('moving-in', 'check', 'Tenant checklist', `<ol class="steps">${tg.requirements.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`) : ''}
   ${has(tg.charges) ? fold('charges', 'rupee', 'Society charges', `<dl class="spec">${tg.charges
-    .map((x) => `<div><dt>${esc(x.name)}</dt><dd>${x.amount === 0 ? (x.paidTo === 'owner' ? 'Paid by owner' : 'Free') : has(x.amount) ? `${inr(x.amount)}${x.per ? ` / ${esc(x.per)}` : ''}` : 'As per society'}</dd></div>`)
+    .map((x) => `<div><dt>${esc(x.name)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</dt><dd>${x.amount === 0 ? (x.paidTo === 'owner' ? 'Paid by owner' : 'Free') : has(x.amount) ? `${inr(x.amount)}${x.per ? ` / ${esc(x.per)}` : ''}` : 'As per society'}</dd></div>`)
     .join('')}</dl>`) : ''}
   ${has(tg.notes) ? fold('notes', 'bell', 'Good to know', `<ul class="notes">${tg.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`) : ''}
 </section>`;
 
   // ---- location ----
   const q = has(loc.geo.lat) && has(loc.geo.lng) ? `${loc.geo.lat},${loc.geo.lng}` : [loc.address.line?.startsWith(proj.name) ? null : proj.name, loc.address.line, loc.address.city].filter(has).join(', ');
-  const near = loc.nearby.filter((n) => has(n.distanceKm) || has(n.travelMinutes) || n.category === 'work').slice(0, 10);
+  const near = Object.keys(NEARBY).flatMap((k) => loc.nearby.filter((n) => n.category === k).slice(0, 2));
   const location = `
 <section class="location wrap" id="location">
   <h2>Location</h2>
@@ -310,7 +312,7 @@ function propertyPage({ slug, property: p }) {
       <iframe title="Map of ${esc(proj.name)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=14&output=embed"></iframe>
       ${loc.mapsUrl ? `<a class="map-link" href="${esc(loc.mapsUrl)}" rel="noopener">${icon('pin')}Open in Maps</a>` : ''}
     </div>
-    <ul class="near">${near.map((n) => `<li>${icon(n.category)}<span>${esc(n.name.replace(/\s*\(.*\)$/, ''))}</span><b>${has(n.distanceKm) ? `${n.distanceKm} km` : has(n.travelMinutes) ? `${n.travelMinutes} min` : 'Next door'}</b></li>`).join('')}</ul>
+    <ul class="near">${near.map((n) => `<li>${icon(n.category)}<span>${esc(n.name.replace(/\s*\(.*\)$/, ''))}</span><b>${has(n.distanceKm) ? `${n.distanceKm} km` : has(n.travelMinutes) ? `${n.travelMinutes} min` : n.category === 'work' ? 'Next door' : ''}</b></li>`).join('')}</ul>
   </div>
 </section>`;
 
@@ -323,7 +325,7 @@ function propertyPage({ slug, property: p }) {
     <div class="cta">${waBtn('btn btn-light', 'WhatsApp')}${showPhone ? `<a class="btn btn-line" href="tel:${esc(c.phone)}">${icon('phone')}<span>Call</span></a>` : ''}</div>
   </div>
 </section>
-${waLink && rentLine ? `<div class="dock"><p><b>${rentLine}</b>/mo</p>${waBtn('btn btn-wa', 'Book a visit')}</div>` : ''}`;
+${waLink && rentLine && p.status !== 'rented' ? `<div class="dock"><p><b>${rentLine}</b>/mo</p>${waBtn('btn btn-wa', 'Book a visit')}</div>` : ''}`;
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -352,6 +354,7 @@ ${waLink && rentLine ? `<div class="dock"><p><b>${rentLine}</b>/mo</p>${waBtn('b
     depth: 1,
     nav,
     navCta: waLink,
+    navCtaLabel: ctaLabel,
     body: hero + factStrip + gallery + video + flat + society + termsSec + location + more + enquire,
   });
 }
