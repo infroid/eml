@@ -370,7 +370,7 @@ function indexPage(all) {
     .map(({ slug, property: p }) => {
       const cover = coverImage(p);
       const u = p.unit;
-      const bits = [u.configuration, has(u.superBuiltUpAreaSqft) ? `${sqft(u.superBuiltUpAreaSqft)} super built-up` : sqft(u.carpetWithBalconiesSqft ?? u.carpetAreaSqft), cap(u.furnishing)].filter(has);
+      const bits = [u.configuration, has(u.superBuiltUpAreaSqft) ? `${sqft(u.superBuiltUpAreaSqft)} super built-up` : has(u.carpetWithBalconiesSqft) ? `${sqft(u.carpetWithBalconiesSqft)} incl. balconies` : sqft(u.carpetAreaSqft), cap(u.furnishing)].filter(has);
       const accent = p.theme?.accent ?? SITE.defaultAccent;
       return `<li class="home" style="--accent:${esc(accent)}">
   <a href="${esc(slug)}/">
