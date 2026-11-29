@@ -174,7 +174,7 @@ section.wrap, .video, .society, .enquire { margin-top: 88px; }
 .fee { border-radius: 16px; }
 
 /* rent cards */
-.cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
 .cards li { display: grid; gap: 2px; padding: 18px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
 .cards .ic { color: var(--accent); margin-bottom: 8px; }
 .cards b { font: 700 22px var(--head); }

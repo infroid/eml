@@ -145,8 +145,8 @@
     "preferredTenants": [
       "family"
     ],
-    "petsAllowed": null,
-    "nonVegAllowed": null,
+    "petsAllowed": true,
+    "nonVegAllowed": true,
     "brokerage": "none"
   },
   "amenities": {
@@ -498,10 +498,8 @@
     }
   ],
   "openQuestions": [
-    "Pets allowed? Non-veg allowed?",
     "Facing direction of the living room balcony",
-    "Two-wheeler parking: how many slots?",
-    "Exact map pin (latitude/longitude) of the society gate"
+    "Two-wheeler parking: how many slots?"
   ],
   "tenantGuide": {
     "checkedOn": "2026-11-29",

@@ -265,6 +265,9 @@ function propertyPage({ slug, property: p }) {
     ['clock', has(r.lockInMonths) ? `${r.lockInMonths} mo` : null, 'lock-in'],
     ['bell', has(r.noticeMonths) ? `${r.noticeMonths} mo` : null, 'notice'],
     ['family', has(r.preferredTenants) ? r.preferredTenants.map((t) => TENANTS[t]).join(', ') : null, 'preferred'],
+    ...(r.petsAllowed != null && r.petsAllowed === r.nonVegAllowed
+      ? [['paw', r.petsAllowed ? 'Allowed' : 'No', 'pets & non-veg']]
+      : [['paw', r.petsAllowed == null ? null : r.petsAllowed ? 'Allowed' : 'No', 'pets'], ['food', r.nonVegAllowed == null ? null : r.nonVegAllowed ? 'Allowed' : 'No', 'non-veg']]),
     ['nobroker', { none: '₹0', 'one-month': '1 month', 'fifteen-days': '15 days', negotiable: 'Negotiable' }[r.brokerage] ?? null, 'brokerage'],
   ].filter(([, v]) => has(v));
   const termsSec = `<section class="terms wrap" id="rent"><h2>Rent</h2><ul class="cards">${terms.map(([i, v, l]) => `<li>${icon(i)}<b>${esc(v)}</b><span>${esc(l)}</span></li>`).join('')}</ul></section>`;
