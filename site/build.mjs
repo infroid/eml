@@ -323,6 +323,7 @@ function propertyPage({ slug, property: p, listings }) {
   const PORTALS = { '99acres': '99acres', magicbricks: 'MagicBricks', nobroker: 'NoBroker', housing: 'Housing.com', 'facebook-marketplace': 'Facebook' };
   const live = p.status === 'rented' ? [] : (listings?.platforms ?? []).filter((l) => l.status === 'live' && /^https:\/\//.test(l.url ?? ''));
   const portalLinks = live.length ? `<p class="portals">Also listed on ${live.map((l) => `<a href="${esc(l.url)}" rel="noopener" target="_blank">${esc(PORTALS[l.platform] ?? l.platform)}</a>`).join('')}</p>` : '';
+  const listingsSec = live.length ? `<section class="listed wrap" id="listings"><h2>Listed on</h2><ul class="portal-cards">${live.map((l) => `<li><a href="${esc(l.url)}" rel="noopener" target="_blank"><b>${esc(PORTALS[l.platform] ?? l.platform)}</b><span>${has(l.rentListed) ? `${inr(l.rentListed)}/month` : 'View listing'}</span><em>Open listing ${icon('right')}</em></a></li>`).join('')}</ul></section>` : '';
 
   // ---- call to action + sticky bar ----
   const enquire = `
@@ -352,7 +353,7 @@ ${waLink && rentLine && p.status !== 'rented' ? `<div class="dock"><p><b>${rentL
     offers: has(r.expectedRent) ? { '@type': 'Offer', price: r.expectedRent, priceCurrency: 'INR', availability: p.status === 'rented' ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock' } : undefined,
   };
 
-  const nav = [imgs.length ? ['photos', 'Photos'] : null, mainVid ? ['video', 'Video'] : null, ['society', 'Society'], ['rent', 'Rent'], ['location', 'Location']].filter(Boolean);
+  const nav = [imgs.length ? ['photos', 'Photos'] : null, mainVid ? ['video', 'Video'] : null, ['society', 'Society'], ['rent', 'Rent'], live.length ? ['listings', 'Listings'] : null, ['location', 'Location']].filter(Boolean);
   return page({
     title: `${p.title} | ${SITE.name}`,
     description: p.summary ?? p.title,
@@ -364,7 +365,7 @@ ${waLink && rentLine && p.status !== 'rented' ? `<div class="dock"><p><b>${rentL
     nav,
     navCta: waLink,
     navCtaLabel: ctaLabel,
-    body: hero + factStrip + gallery + video + flat + society + termsSec + location + more + enquire,
+    body: hero + factStrip + gallery + video + flat + society + termsSec + listingsSec + location + more + enquire,
   });
 }
 
