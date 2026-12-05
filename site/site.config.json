@@ -18,7 +18,7 @@
     { "slug": "plot-land", "name": "Plots & land", "short": "Land", "icon": "tree", "blurb": "Plots and farm land on lease" }
   ],
   "community": {
-    "_note": "WhatsApp invite links. Leave null until created: buttons then open a WhatsApp chat asking to be added. groups keys are <city>-<category>.",
+    "_note": "OWNERS ONLY. WhatsApp invite links shown only on /owners/. Leave null until created: buttons then open a WhatsApp chat asking to be added. groups keys are <city>-<category>. Tenant pages never show these; tenants get a WhatsApp enquiry to contactWhatsapp.",
     "communityUrl": null,
     "ownersUrl": null,
     "groups": {}

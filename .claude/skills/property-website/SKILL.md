@@ -26,13 +26,15 @@ push to master ─> Cloudflare Pages (easymylease.in) + GitHub Pages mirror
 - **City** = `location.address.city` (slugified: `pune`, `goa`). **Category** = `property.category`:
   `residential`, `commercial`, `pg-coliving`, `holiday-home`, `plot-land` (missing = residential).
 - `site.config.json > cities[]` lists each city and which categories it shows. Every
-  city × category gets a page even when empty; empty pages show a "Be first" card with the
-  group's WhatsApp join button, so they look intentional. A property in a city or category
+  city × category gets a page even when empty; empty pages show an "opening soon" card with a
+  tenant WhatsApp enquiry button and an "Own one? List it" link, so they look intentional. A property in a city or category
   not in the config is still built (with a console warning); add it to the config afterwards.
-- **WhatsApp links** live in `site.config.json > community`: `communityUrl`, `ownersUrl`, and
-  `groups["<city>-<category>"]` (e.g. `"pune-residential"`). Null falls back to the community
-  link, then to a WhatsApp chat with `contactWhatsapp` asking to be added. Never put a group link
-  on the site that the owner has not shared.
+- **WhatsApp groups are for owners only.** Invite links live in `site.config.json > community`
+  (`communityUrl`, `ownersUrl`, `groups["<city>-<category>"]`) and appear **only on `/owners/`**.
+  Null falls back to a WhatsApp chat with `contactWhatsapp` asking to be added. Never show a
+  group or community join link on tenant pages (home, city, category, property). Tenants get a
+  WhatsApp enquiry instead ("Hi, I'm looking for ... in <city>"), and empty categories say
+  "opening soon" with that enquiry button. Never put a group link on the site that the owner has not shared.
 - Property slugs must not equal a city slug or `owners` (the build stops if they do).
 - To add a **city**: add it to `cities[]`. To add a **category**: add it to `categories[]`
   (slug, name, icon, blurb), to the schema enum `category`, and to the cities that show it.
@@ -54,7 +56,7 @@ band. Empty fields are hidden or shown as "coming soon"; nothing private is publ
    1360 px and 390 px widths and check:
    - home: city switch shows that city's category tiles; counts are right
    - filter page: search, each filter, sort and "Clear" change the cards; the URL updates
-     and reloading it restores the filters; empty categories show the "Be first" card
+     and reloading it restores the filters; empty categories show the "opening soon" card and no group links
    - no horizontal scroll at 390 px
    - hero text readable over the cover photo
    - rent card, facts strip and lease terms show the right numbers

@@ -60,8 +60,8 @@ Graph and sitemap URLs.
 
 | URL | Page |
 |---|---|
-| `/` | Home for tenants: pick city + type, fresh listings, join the community |
-| `/owners/` | Owners: benefits, how it works, WhatsApp owners' group |
+| `/` | Home for tenants: pick city + type, fresh listings, WhatsApp enquiry |
+| `/owners/` | Owners: benefits, how it works, WhatsApp owners' community and groups (owners only) |
 | `/<city>/` | City: category tiles and all its listings |
 | `/<city>/<category>/` | Listings with search, filters (BHK, furnishing, max rent, pets) and sort |
 | `/<slug>/` | One property |

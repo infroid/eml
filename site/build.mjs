@@ -88,7 +88,9 @@ function page({ title, description, body, accent, accentDark, canonical, ogImage
     ? `<nav class="site" aria-label="Site">
     <a href="${up}#find"${current === 'find' ? ' aria-current="page"' : ''}>Find a home</a>
     <a class="owners-link" href="${up}owners/"${current === 'owners' ? ' aria-current="page"' : ''}>For owners</a>
-    <a class="nav-cta" href="${esc(current === 'owners' ? ownersLink() : communityLink())}" rel="noopener">${icon('whatsapp')}<span class="long">Join the club</span><span class="short">Join</span></a>
+    ${current === 'owners'
+      ? `<a class="nav-cta" href="${esc(ownersLink())}" rel="noopener">${icon('whatsapp')}<span class="long">Join owners' group</span><span class="short">Join</span></a>`
+      : `<a class="nav-cta" href="${esc(askLink())}" rel="noopener">${icon('whatsapp')}<span class="long">WhatsApp us</span><span class="short">Ask</span></a>`}
   </nav>`
     : nav
       ? `<nav aria-label="Sections">${nav.map(([h, t]) => `<a href="#${h}">${t}</a>`).join('')}${navCta ? `<a class="nav-cta" href="${esc(navCta)}" rel="noopener">${icon('whatsapp')}<span>${esc(navCtaLabel)}</span></a>` : ''}</nav>`
@@ -125,7 +127,7 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
 <footer class="footer">
   <div class="foot-grid">
     <div><a class="brand" href="${up}">${LOGO(accent)}<span>${esc(SITE.name)}</span></a><p>${esc(SITE.tagline)}</p></div>
-    <ul class="foot-links">${CITIES.map((c) => `<li><b>${esc(c.name)}</b>${c.categories.map((k) => `<a href="${up}${c.slug}/${k}/">${esc(CAT[k].name)}</a>`).join('')}</li>`).join('')}<li><b>Club</b><a href="${up}owners/">For owners</a><a href="${esc(communityLink())}" rel="noopener">WhatsApp community</a></li></ul>
+    <ul class="foot-links">${CITIES.map((c) => `<li><b>${esc(c.name)}</b>${c.categories.map((k) => `<a href="${up}${c.slug}/${k}/">${esc(CAT[k].name)}</a>`).join('')}</li>`).join('')}<li><b>Club</b><a href="${up}owners/">For owners</a><a href="${esc(askLink())}" rel="noopener">WhatsApp us</a></li></ul>
   </div>
   <p class="fine">Listed by owners. Project facts come from public RERA and listing sources. Rents and availability can change; confirm before visiting.</p>
 </footer>
@@ -139,11 +141,15 @@ const slugify = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0
 const CAT = Object.fromEntries(SITE.categories.map((c) => [c.slug, c]));
 const COMM = SITE.community ?? {};
 const waTo = (text) => `https://wa.me/${String(SITE.contactWhatsapp ?? '').replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
-/** Invite link for one city+category group. Falls back to the community link, then to a WhatsApp chat asking to be added. */
+// WhatsApp groups and the community are for OWNERS only. They appear only on /owners/.
+// Tenants get a direct WhatsApp enquiry instead (askLink).
+/** Owners' invite link for one city+category group. Falls back to the owners' community link, then to a chat asking to be added. */
 const groupLink = (city, cat) =>
-  COMM.groups?.[`${city.slug}-${cat.slug}`] ?? COMM.communityUrl ?? waTo(`Hi, please add me to the EaseMyLease ${city.name} ${cat.name} WhatsApp group.`);
-const communityLink = () => COMM.communityUrl ?? waTo('Hi, please add me to the EaseMyLease WhatsApp community.');
+  COMM.groups?.[`${city.slug}-${cat.slug}`] ?? COMM.communityUrl ?? waTo(`Hi, I own a property and would like to join the EaseMyLease ${city.name} ${cat.name} owners' group.`);
 const ownersLink = () => COMM.ownersUrl ?? COMM.communityUrl ?? waTo('Hi, I own a property and would like to join the EaseMyLease owners group.');
+/** Tenant enquiry: a WhatsApp chat with a prefilled "looking for" message. */
+const askLink = (city, cat) =>
+  waTo(city && cat ? `Hi, I'm looking for ${cat.name.toLowerCase()} to rent in ${city.name}. Anything available?` : "Hi, I'm looking for a place to rent. Can you help?");
 let CITIES = []; // filled in the build step: config cities plus any city a property uses
 const RESERVED = new Set(['owners', 'listings.json', 'sitemap.xml']);
 
@@ -484,17 +490,17 @@ function catTiles(city, all, up) {
     .join('');
 }
 
-function joinBand({ title, text, href, label = 'Join on WhatsApp', chips = '' }) {
+function joinBand({ title, text, href, label = 'Join on WhatsApp', chips = '', eyebrow = 'EaseMyLease owners', eyeIcon = 'users' }) {
   return `<section class="join">
   <div class="wrap join-in">
-    <div class="join-copy"><p class="eyebrow">${icon('users')}EaseMyLease community</p><h2>${esc(title)}</h2><p>${esc(text)}</p></div>
+    <div class="join-copy"><p class="eyebrow">${icon(eyeIcon)}${esc(eyebrow)}</p><h2>${esc(title)}</h2><p>${esc(text)}</p></div>
     <div class="join-act"><a class="btn btn-light btn-lg" href="${esc(href)}" rel="noopener">${icon('whatsapp')}<span>${esc(label)}</span></a>${chips}</div>
   </div>
 </section>`;
 }
 
 function groupChips(up) {
-  return `<ul class="group-chips" aria-label="City groups">${CITIES.flatMap((c) => c.categories.map((k) => `<li><a href="${esc(groupLink(c, CAT[k]))}" rel="noopener">${esc(c.name)} ${esc(CAT[k].name)}</a></li>`)).join('')}</ul>`;
+  return `<ul class="group-chips" aria-label="Owners' groups by city and type">${CITIES.flatMap((c) => c.categories.map((k) => `<li><a href="${esc(groupLink(c, CAT[k]))}" rel="noopener">${esc(c.name)} ${esc(CAT[k].name)}</a></li>`)).join('')}</ul>`;
 }
 
 // ---------- home (tenants) ----------
@@ -535,9 +541,9 @@ function homePage(all) {
   const how = `
 <section class="wrap how"><h2>How the club works</h2>
   <ol class="steps-row">
-    <li>${icon('users')}<b>Join the group</b><span>One WhatsApp group per city and type.</span></li>
-    <li>${icon('bell')}<b>Hear first</b><span>New homes land in the group before the portals.</span></li>
-    <li>${icon('key')}<b>Deal direct</b><span>Visit, agree and move in with the owner. No broker.</span></li>
+    <li>${icon('search')}<b>Pick a place</b><span>Choose city and type, then filter.</span></li>
+    <li>${icon('whatsapp')}<b>Message the owner</b><span>One tap on WhatsApp to book a visit.</span></li>
+    <li>${icon('key')}<b>Deal direct</b><span>Visit, agree and move in. No broker.</span></li>
   </ol>
 </section>`;
   const owners = `
@@ -553,7 +559,7 @@ function homePage(all) {
     siteNav: true,
     current: 'find',
     jsonLd: { '@context': 'https://schema.org', '@type': 'Organization', name: SITE.name, url: SITE.baseUrl, slogan: SITE.tagline },
-    body: hero + freshSec + how + joinBand({ title: 'Join the club', text: 'Pick your city and type. New listings, price drops and visits, all in one WhatsApp group.', href: communityLink(), label: 'Join the community', chips: groupChips(up) }) + owners,
+    body: hero + freshSec + how + joinBand({ title: "Can't find it?", text: 'Tell us what you need. We will message you when a match comes up.', href: askLink(), label: 'WhatsApp us', eyebrow: 'Looking for a place', eyeIcon: 'search' }) + owners,
   });
 }
 
@@ -577,7 +583,7 @@ function cityPage(city, all) {
 </div></section>
 <section class="wrap"><div class="cats cats-static">${catTiles(city, all, up)}</div></section>
 ${list.length ? `<section class="wrap"><h2>All in ${esc(city.name)}</h2><ul class="lgrid">${list.map((l) => card(l, up)).join('')}</ul></section>` : ''}
-${joinBand({ title: `Join EaseMyLease ${city.name}`, text: 'New listings reach the group first.', href: COMM.communityUrl ?? groupLink(city, CAT[city.categories[0]]) })}`,
+${joinBand({ title: `Looking in ${city.name}?`, text: 'Tell us what you need. We will message you when a match comes up.', href: askLink(city, { name: 'a place' }), label: 'WhatsApp us', eyebrow: 'Looking for a place', eyeIcon: 'search' })}`,
   });
 }
 
@@ -586,7 +592,7 @@ function filterPage(city, cat, all) {
   const up = upTo(2);
   const list = all.filter((l) => l.citySlug === city.slug && l.category === cat.slug);
   const open = list.filter((l) => l.available).length;
-  const join = groupLink(city, cat);
+  const ask = askLink(city, cat);
   const name = `${city.name} ${cat.name}`;
   const rents = list.map((l) => l.rent).filter(has);
   // Max-rent options: a 1-1.5-2-3-5 ladder that covers this page's actual rent range, whatever its size.
@@ -624,16 +630,16 @@ function filterPage(city, cat, all) {
   const empty = `
 <div class="empty-state">
   <div class="es-art">${icon(cat.icon)}</div>
-  <h2>Be first in ${esc(name)}</h2>
-  <p>No ${esc(cat.name.toLowerCase())} listings yet. Join the group and new ones reach you before anyone else.</p>
-  <div class="cta"><a class="btn btn-wa" href="${esc(join)}" rel="noopener">${icon('whatsapp')}<span>Join ${esc(name)}</span></a><a class="btn btn-ghost" href="${up}owners/">${icon('home')}<span>List yours</span></a></div>
+  <h2>${esc(name)}: opening soon</h2>
+  <p>No ${esc(cat.name.toLowerCase())} listings yet. Tell us what you need and we will message you when one comes up.</p>
+  <div class="cta"><a class="btn btn-wa" href="${esc(ask)}" rel="noopener">${icon('whatsapp')}<span>Tell us what you need</span></a><a class="btn btn-ghost" href="${up}owners/">${icon('home')}<span>Own one? List it</span></a></div>
 </div>`;
   const results = list.length
     ? `
 <section class="wrap results" aria-label="Listings">
   <p class="rcount" aria-live="polite"><b>${open}</b> of ${list.length} shown</p>
   <ul class="lgrid" data-filter>${list.map((l, i) => card(l, up, { eager: i < 3 })).join('')}</ul>
-  <div class="no-match" hidden><h3>No match</h3><p>Try fewer filters, or join the group to hear when one fits.</p><div class="cta"><button class="btn btn-ghost" type="button" data-clear>Clear filters</button><a class="btn btn-wa" href="${esc(join)}" rel="noopener">${icon('whatsapp')}<span>Join group</span></a></div></div>
+  <div class="no-match" hidden><h3>No match</h3><p>Try fewer filters, or tell us what you need.</p><div class="cta"><button class="btn btn-ghost" type="button" data-clear>Clear filters</button><a class="btn btn-wa" href="${esc(ask)}" rel="noopener">${icon('whatsapp')}<span>WhatsApp us</span></a></div></div>
 </section>`
     : `<section class="wrap">${empty}</section>`;
   return page({
@@ -649,12 +655,12 @@ function filterPage(city, cat, all) {
     body: `
 <section class="band"><div class="wrap">
   <nav class="crumbs" aria-label="Breadcrumb"><a href="${up}">Home</a><span>/</span><a href="${up}${city.slug}/">${esc(city.name)}</a><span>/</span><b>${esc(cat.name)}</b></nav>
-  <div class="band-head"><h1>${esc(name)}</h1><a class="band-join" href="${esc(join)}" rel="noopener">${icon('whatsapp')}<span>Join group</span></a></div>
+  <div class="band-head"><h1>${esc(name)}</h1><a class="band-join" href="${esc(ask)}" rel="noopener">${icon('whatsapp')}<span>Ask on WhatsApp</span></a></div>
   <p class="band-sub">${esc(cat.blurb)} · ${list.length ? plural(open, 'listing') + ' open' : 'Opening soon'}</p>
   ${switcher}
 </div></section>
 ${toolbar}${results}
-${list.length ? joinBand({ title: `${name} group`, text: 'Get new listings and price drops first, straight from owners.', href: join }) : ''}`,
+${list.length ? joinBand({ title: 'Not quite right?', text: `Tell us what you need in ${city.name}. We will message you when a match comes up.`, href: ask, label: 'WhatsApp us', eyebrow: 'Looking for a place', eyeIcon: 'search' }) : ''}`,
   });
 }
 
@@ -668,7 +674,7 @@ function ownersPage(all) {
     ['camera', 'Your own page', 'Photos, video tour and map on easymylease.in.'],
     ['chart', 'Right rent', 'Asking rent backed by comparable listings.'],
     ['megaphone', 'Listed widely', '99acres, NoBroker, Housing.com and more.'],
-    ['users', 'Ready tenants', 'Club members see your home first.'],
+    ['users', 'Owner network', 'Tips and leads from fellow owners.'],
     ['doc', 'Paperwork help', 'Leave and licence, police verification, society NOC.'],
   ];
   return page({
@@ -697,12 +703,12 @@ function ownersPage(all) {
   <ol class="steps-row four">
     <li>${icon('whatsapp')}<b>Join the group</b><span>Say hello with your city and property type.</span></li>
     <li>${icon('camera')}<b>Share details</b><span>Photos, a short video and your terms.</span></li>
-    <li>${icon('megaphone')}<b>Go live</b><span>Your page, the club groups and the portals.</span></li>
+    <li>${icon('megaphone')}<b>Go live</b><span>Your page on easymylease.in and the portals.</span></li>
     <li>${icon('handshake')}<b>Meet tenants</b><span>Direct, on WhatsApp. You choose.</span></li>
   </ol>
 </section>
 ${live.length ? `<section class="wrap"><div class="head"><h2>Live in the club</h2></div><ul class="lgrid">${live.map((l) => card(l, up)).join('')}</ul></section>` : ''}
-${joinBand({ title: "Owners' group", text: 'One group for owners across all our cities. Free to join.', href: join, label: "Join owners' group" })}`,
+${joinBand({ title: "Owners' groups", text: 'Join the EaseMyLease owners community, or the group for your city and property type.', href: join, label: "Join owners' community", chips: groupChips(up) })}`,
   });
 }
 
