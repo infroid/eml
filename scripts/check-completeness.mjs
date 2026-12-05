@@ -16,6 +16,7 @@ const report = [];
 
 for (const slug of only ? [only] : propertySlugs()) {
   const { property, research, listings } = loadProperty(slug);
+  if (property.sample) continue; // demo listings are not checked
   const missing = required.filter((f) => {
     // Maintenance amount is not needed when it is included in the rent.
     if (f === 'rental.maintenanceMonthly' && property.rental?.maintenanceIncluded === true) return false;

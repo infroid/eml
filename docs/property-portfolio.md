@@ -60,7 +60,7 @@ Graph and sitemap URLs.
 
 | URL | Page |
 |---|---|
-| `/` | Home for tenants: pick city + type, fresh listings, WhatsApp enquiry |
+| `/` | Home for tenants: City + Type search, city grid, latest homes (no WhatsApp) |
 | `/owners/` | Owners: benefits, how it works, WhatsApp owners' community and groups (owners only) |
 | `/<city>/` | City: category tiles and all its listings |
 | `/<city>/<category>/` | Listings with search, filters (BHK, furnishing, max rent, pets) and sort |
@@ -69,4 +69,7 @@ Graph and sitemap URLs.
 
 Categories: Residential, Commercial, PG & Co-living, Holiday homes, Plots & land.
 Cities and WhatsApp group links are set in `site/site.config.json` (see the
-`property-website` skill).
+`property-website` skill). WhatsApp appears only on `/owners/`.
+
+Sample listings live in `properties/sample-<city>/` with `"sample": true` (no PII).
+Remove them all with `npm run remove-samples`.

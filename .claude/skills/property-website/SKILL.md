@@ -29,14 +29,21 @@ push to master ─> Cloudflare Pages (easymylease.in) + GitHub Pages mirror
   city × category gets a page even when empty; empty pages show an "opening soon" card with a
   tenant WhatsApp enquiry button and an "Own one? List it" link, so they look intentional. A property in a city or category
   not in the config is still built (with a console warning); add it to the config afterwards.
-- **WhatsApp groups are for owners only.** Invite links live in `site.config.json > community`
-  (`communityUrl`, `ownersUrl`, `groups["<city>-<category>"]`) and appear **only on `/owners/`**.
-  Null falls back to a WhatsApp chat with `contactWhatsapp` asking to be added. Never show a
-  group or community join link on tenant pages (home, city, category, property). Tenants get a
-  WhatsApp enquiry instead ("Hi, I'm looking for ... in <city>"), and empty categories say
-  "opening soon" with that enquiry button. Never put a group link on the site that the owner has not shared.
+- **No WhatsApp on tenant pages (owner's rule).** Home, city, category and property pages show no
+  WhatsApp link, button or icon. Tenants call the owner (`tel:`, only when `contact.publishPhone`)
+  or use the portal links. WhatsApp appears **only on `/owners/`**: invite links in
+  `site.config.json > community` (`communityUrl`, `ownersUrl`, `groups["<city>-<category>"]`);
+  null falls back to a chat with `contactWhatsapp` asking to be added. Check with
+  `grep -c "wa.me\|whatsapp" dist/index.html dist/*/index.html` (only `owners` may be non-zero).
+- **Home is minimal and search-first:** City + Type search, trust line (₹0 platform fee for owners
+  and tenants, ₹0 brokerage, word of mouth, quality listings), city grid, latest homes, how it works,
+  owners teaser. Keep it that short.
+- **Sample listings:** `properties/sample-<city>/` with `"sample": true` show a "Sample" badge and
+  banner, are `noindex`, left out of the sitemap and of all counts. Delete them all with
+  `npm run remove-samples` (`-- --dry-run` to list).
 - Property slugs must not equal a city slug or `owners` (the build stops if they do).
-- To add a **city**: add it to `cities[]`. To add a **category**: add it to `categories[]`
+- Cities covered: Bengaluru, Mumbai, Pune, Hyderabad, Delhi, Gurugram, Noida, Chennai, Kolkata,
+  Ahmedabad, Goa. To add a **city**: add it to `cities[]` (slug, name, state, categories). To add a **category**: add it to `categories[]`
   (slug, name, icon, blurb), to the schema enum `category`, and to the cities that show it.
 
 ## What each property page shows
