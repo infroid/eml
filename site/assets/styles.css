@@ -312,7 +312,7 @@ section.wrap, .video, .society, .enquire { margin-top: 88px; }
 @media (max-width: 520px) { .cats { grid-template-columns: 1fr; } .cat span { display: none; } .cat .ic { grid-row: span 2; } }
 
 /* listing cards */
-.lgrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+.lgrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 20px; }
 .lcard[hidden] { display: none; }
 .lcard a { display: block; height: 100%; text-decoration: none; background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; transition: transform .15s, box-shadow .15s; }
 .lcard a:hover { transform: translateY(-3px); box-shadow: 0 16px 36px rgba(16,54,44,.14); }

@@ -130,7 +130,12 @@
       else if (el.type === 'checkbox') el.checked = v !== '0';
       else el.value = v;
     }
-    if (matchMedia('(max-width: 760px)').matches) form.querySelector('.filters')?.removeAttribute('open');
+    // Filters panel: folded on phones (with a toggle), always open on wider screens.
+    const filters = form.querySelector('.filters');
+    const narrow = matchMedia('(max-width: 760px)');
+    const syncFilters = () => { if (narrow.matches) filters?.removeAttribute('open'); else filters?.setAttribute('open', ''); };
+    syncFilters();
+    narrow.addEventListener('change', syncFilters);
     form.addEventListener('input', apply);
     form.addEventListener('change', apply);
     form.addEventListener('reset', () => setTimeout(apply));

@@ -48,6 +48,16 @@
     "contact.name",
     "contact.phone"
   ],
+  "x-residentialOnly": [
+    "unit.configuration",
+    "unit.bedrooms",
+    "unit.bathrooms",
+    "unit.floor",
+    "unit.totalFloors",
+    "unit.furnishing",
+    "unit.parking.covered",
+    "rental.preferredTenants"
+  ],
   "x-minimums": {
     "media.images": 8,
     "media.videos": 1,

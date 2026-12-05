@@ -445,7 +445,7 @@ function toListing({ slug, property: p, listings }) {
 
 /** One listing card. `up` is the path back to the site root. */
 function card(l, up, { eager = false } = {}) {
-  const when = !l.available ? 'Rented' : l.availableNow ? 'Available now' : has(l.availableFrom) ? `From ${date(l.availableFrom)}` : 'Available';
+  const when = l.status === 'paused' ? 'Not available' : l.status === 'rented' ? 'Rented' : l.availableNow ? 'Available now' : has(l.availableFrom) ? `From ${date(l.availableFrom)}` : 'Available';
   const head = [l.configuration ?? cap(l.propertyType), FURN[l.furnishing]].filter(has).join(' · ') || l.title;
   const tags = [
     has(l.areaSqft) ? `${l.areaSqft.toLocaleString('en-IN')} sq ft` : null,
@@ -530,7 +530,7 @@ function homePage(all) {
   </div>
 </section>`;
   const freshSec = fresh.length
-    ? `<section class="wrap fresh"><div class="head"><h2>Fresh in the club</h2><a class="more-link" href="${up}${fresh[0].citySlug}/${fresh[0].category}/">See all ${icon('right')}</a></div><ul class="lgrid">${fresh.map((l, i) => card(l, up, { eager: i < 3 })).join('')}</ul></section>`
+    ? `<section class="wrap fresh"><div class="head"><h2>Fresh in the club</h2>${new Set(fresh.map((l) => `${l.citySlug}/${l.category}`)).size === 1 ? `<a class="more-link" href="${up}${fresh[0].citySlug}/${fresh[0].category}/">All ${esc(fresh[0].city)} ${esc(CAT[fresh[0].category].name)} ${icon('right')}</a>` : `<a class="more-link" href="#find">Browse by city ${icon('right')}</a>`}</div><ul class="lgrid">${fresh.map((l, i) => card(l, up, { eager: i < 3 })).join('')}</ul></section>`
     : '';
   const how = `
 <section class="wrap how"><h2>How the club works</h2>
@@ -589,10 +589,13 @@ function filterPage(city, cat, all) {
   const join = groupLink(city, cat);
   const name = `${city.name} ${cat.name}`;
   const rents = list.map((l) => l.rent).filter(has);
-  const steps = [10000, 15000, 20000, 25000, 30000, 40000, 50000, 75000, 100000, 150000, 200000, 300000, 500000];
-  const maxOpts = rents.length ? steps.filter((s) => s >= Math.min(...rents) && s < Math.max(...rents) * 1.6) : [];
+  // Max-rent options: a 1-1.5-2-3-5 ladder that covers this page's actual rent range, whatever its size.
+  const ladder = [];
+  for (let m = 1000; m <= 1e9 && ladder.length < 60; m *= 10) for (const f of [1, 1.5, 2, 2.5, 3, 4, 5, 7.5]) ladder.push(f * m);
+  const lo = Math.min(...rents), hi = Math.max(...rents);
+  const maxOpts = rents.length > 1 && lo < hi ? ladder.filter((s) => s >= lo && s < hi * 1.6).slice(0, 12) : [];
   const residential = ['residential', 'pg-coliving', 'holiday-home'].includes(cat.slug);
-  const bhks = [...new Set(list.map((l) => l.bedrooms).filter(has))].sort();
+  const bhks = [...new Set(list.map((l) => l.bedrooms).filter(has).map((b) => Math.min(b, 4)))].sort();
   const furns = Object.keys(FURN).filter((f) => list.some((l) => l.furnishing === f));
   const switcher = `
   <div class="switch">
@@ -710,8 +713,10 @@ const all = propertySlugs().map(loadProperty);
 
 // Cities: those in site.config.json, plus any city a property uses (so a new city never breaks the build).
 CITIES = SITE.cities.map((c) => ({ ...c }));
+for (const c of CITIES) if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(c.slug ?? '')) throw new Error(`site.config.json: city "${c.name}" needs a slug like "pune"`);
 for (const { property: p } of all) {
   const c = cityOf(p);
+  if (!c.slug) throw new Error(`${p.slug}: city "${c.name}" has no Latin letters for a URL; write it in English (e.g. "Pune")`);
   const k = p.category ?? 'residential';
   let city = CITIES.find((x) => x.slug === c.slug);
   if (!city) {
