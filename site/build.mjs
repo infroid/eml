@@ -406,7 +406,7 @@ function cityOf(p) {
 function toListing({ slug, property: p, listings }) {
   const u = p.unit, r = p.rental, cover = coverImage(p);
   const today = new Date().toISOString().slice(0, 10);
-  const available = !['rented', 'paused'].includes(p.status);
+  const available = ['ready', 'listed'].includes(p.status); // drafts are still being filled in
   const area = u.superBuiltUpAreaSqft ?? u.carpetWithBalconiesSqft ?? u.carpetAreaSqft ?? null;
   return {
     slug,
@@ -445,7 +445,7 @@ function toListing({ slug, property: p, listings }) {
 
 /** One listing card. `up` is the path back to the site root. */
 function card(l, up, { eager = false } = {}) {
-  const when = l.status === 'paused' ? 'Not available' : l.status === 'rented' ? 'Rented' : l.availableNow ? 'Available now' : has(l.availableFrom) ? `From ${date(l.availableFrom)}` : 'Available';
+  const when = l.status === 'draft' ? 'Coming soon' : l.status === 'paused' ? 'Not available' : l.status === 'rented' ? 'Rented' : l.availableNow ? 'Available now' : has(l.availableFrom) ? `From ${date(l.availableFrom)}` : 'Available';
   const head = [l.configuration ?? cap(l.propertyType), FURN[l.furnishing]].filter(has).join(' · ') || l.title;
   const tags = [
     has(l.areaSqft) ? `${l.areaSqft.toLocaleString('en-IN')} sq ft` : null,
