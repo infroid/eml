@@ -179,6 +179,13 @@ section.wrap, .video, .society, .enquire { margin-top: 88px; }
 .cards .ic { color: var(--accent); margin-bottom: 8px; }
 .cards b { font: 700 22px var(--head); }
 .cards span { font-size: 13px; color: var(--muted); }
+.portal-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.portal-cards a { display: grid; gap: 4px; padding: 18px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); color: inherit; text-decoration: none; }
+.portal-cards a:hover { border-color: var(--accent); }
+.portal-cards b { font: 700 20px var(--head); }
+.portal-cards span { font-size: 13px; color: var(--muted); }
+.portal-cards em { font-style: normal; font-weight: 600; font-size: 14px; color: var(--accent); display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; }
+.portal-cards em .ic { width: 16px; height: 16px; }
 .cards li:first-child { background: var(--accent); border-color: var(--accent); color: #fff; }
 .cards li:first-child .ic, .cards li:first-child span { color: rgba(255,255,255,.85) !important; }
 
