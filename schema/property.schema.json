@@ -115,6 +115,17 @@
       "type": "string",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
     },
+    "category": {
+      "enum": [
+        "residential",
+        "commercial",
+        "pg-coliving",
+        "holiday-home",
+        "plot-land"
+      ],
+      "default": "residential",
+      "description": "Website and WhatsApp group category. residential = homes on long lease; commercial = office, shop, showroom, warehouse; pg-coliving = rooms or beds; holiday-home = short stays (e.g. Goa); plot-land = plots and farm land on lease. City comes from location.address.city. Missing = residential."
+    },
     "title": {
       "type": "string",
       "minLength": 5,
@@ -296,6 +307,15 @@
             "studio",
             "penthouse",
             "row-house",
+            "builder-floor",
+            "office",
+            "shop",
+            "showroom",
+            "warehouse",
+            "coworking",
+            "pg-room",
+            "farmhouse",
+            "plot",
             null
           ]
         },

@@ -55,3 +55,18 @@ Live site: https://easymylease.in/ (Cloudflare Pages project `easymylease`, buil
 Cloudflare). The GitHub Pages workflow still deploys a mirror at
 https://infroid.github.io/eml/. `site/site.config.json > baseUrl` sets canonical, Open
 Graph and sitemap URLs.
+
+## Site structure
+
+| URL | Page |
+|---|---|
+| `/` | Home for tenants: pick city + type, fresh listings, join the community |
+| `/owners/` | Owners: benefits, how it works, WhatsApp owners' group |
+| `/<city>/` | City: category tiles and all its listings |
+| `/<city>/<category>/` | Listings with search, filters (BHK, furnishing, max rent, pets) and sort |
+| `/<slug>/` | One property |
+| `/listings.json` | Generated index of all listings |
+
+Categories: Residential, Commercial, PG & Co-living, Holiday homes, Plots & land.
+Cities and WhatsApp group links are set in `site/site.config.json` (see the
+`property-website` skill).
