@@ -48,9 +48,9 @@ band. Empty fields are hidden or shown as "coming soon"; nothing private is publ
    - accessible: alt text, focus outlines, reduced-motion, colour contrast
    - JSON-LD (`Apartment` + `Offer`) and Open Graph tags for link previews
 6. **Publish.** Commit on a branch and open a PR. Merging to `master` runs
-   `.github/workflows/portfolio.yml`, which validates, builds and deploys to GitHub
-   Pages. First time only: repo Settings > Pages > Source: "GitHub Actions".
-   The public URL is `site.config.json > baseUrl` + `<slug>/`.
+   Cloudflare Pages (project `easymylease`, live at https://easymylease.in/) and
+   `.github/workflows/portfolio.yml` (GitHub Pages mirror). The public URL is
+   `site.config.json > baseUrl` + `<slug>/`.
 7. **Share.** Post the property URL in the listing descriptions (`rental-listing` skill)
    and WhatsApp replies.
 

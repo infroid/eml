@@ -50,8 +50,8 @@ npm run new-property -- <slug> "<Project>" "<City>" "<State>"
 
 ## Hosting
 
-The workflow deploys `dist/` to GitHub Pages when `master` changes. One-time setup:
-repo Settings > Pages > Source: GitHub Actions. GitHub Pages on a private repository
-needs a paid GitHub plan; the published site itself is public. If Pages is not
-available, `dist/` can be deployed as-is to Netlify, Cloudflare Pages or Vercel.
-Update `site/site.config.json > baseUrl` to the final URL.
+Live site: https://easymylease.in/ (Cloudflare Pages project `easymylease`, built from
+`master` with `npm run build`, output `dist`; domain registered at GoDaddy, DNS on
+Cloudflare). The GitHub Pages workflow still deploys a mirror at
+https://infroid.github.io/eml/. `site/site.config.json > baseUrl` sets canonical, Open
+Graph and sitemap URLs.
