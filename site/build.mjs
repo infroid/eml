@@ -527,9 +527,9 @@ function homePage(all) {
       <h1>Rent from owners.<br><span>Not brokers.</span></h1>
       <p class="club-sub">${esc(SITE.intro)}</p>
       <ul class="club-stats">
+        <li><b>₹0</b><span>platform fee, ever</span></li>
         <li><b>₹0</b><span>brokerage</span></li>
         <li><b>${avail.length}</b><span>${avail.length === 1 ? 'home' : 'homes'} open</span></li>
-        <li><b>${CITIES.length}</b><span>cities</span></li>
       </ul>
     </div>
     ${finder}
@@ -538,6 +538,14 @@ function homePage(all) {
   const freshSec = fresh.length
     ? `<section class="wrap fresh"><div class="head"><h2>Fresh in the club</h2>${new Set(fresh.map((l) => `${l.citySlug}/${l.category}`)).size === 1 ? `<a class="more-link" href="${up}${fresh[0].citySlug}/${fresh[0].category}/">All ${esc(fresh[0].city)} ${esc(CAT[fresh[0].category].name)} ${icon('right')}</a>` : `<a class="more-link" href="#find">Browse by city ${icon('right')}</a>`}</div><ul class="lgrid">${fresh.map((l, i) => card(l, up, { eager: i < 3 })).join('')}</ul></section>`
     : '';
+  const promise = `
+<section class="wrap promise" aria-label="Our promise">
+  <ul>
+    <li>${icon('users')}<b>Word of mouth</b><span>No ads. We grow by referrals.</span></li>
+    <li>${icon('star')}<b>Quality listings</b><span>Real photos, video tour, checked details.</span></li>
+    <li>${icon('nobroker')}<b>₹0 platform fee</b><span>For owners and tenants. Ever.</span></li>
+  </ul>
+</section>`;
   const how = `
 <section class="wrap how"><h2>How the club works</h2>
   <ol class="steps-row">
@@ -559,7 +567,7 @@ function homePage(all) {
     siteNav: true,
     current: 'find',
     jsonLd: { '@context': 'https://schema.org', '@type': 'Organization', name: SITE.name, url: SITE.baseUrl, slogan: SITE.tagline },
-    body: hero + freshSec + how + joinBand({ title: "Can't find it?", text: 'Tell us what you need. We will message you when a match comes up.', href: askLink(), label: 'WhatsApp us', eyebrow: 'Looking for a place', eyeIcon: 'search' }) + owners,
+    body: hero + promise + freshSec + how + joinBand({ title: "Can't find it?", text: 'Tell us what you need. We will message you when a match comes up.', href: askLink(), label: 'WhatsApp us', eyebrow: 'Looking for a place', eyeIcon: 'search' }) + owners,
   });
 }
 
@@ -670,7 +678,7 @@ function ownersPage(all) {
   const join = ownersLink();
   const live = all.filter((l) => l.available).slice(0, 3);
   const perks = [
-    ['nobroker', 'Zero brokerage', 'Tenants reach you directly.'],
+    ['nobroker', '₹0, ever', 'No platform fee, no brokerage.'],
     ['camera', 'Your own page', 'Photos, video tour and map on easymylease.in.'],
     ['chart', 'Right rent', 'Asking rent backed by comparable listings.'],
     ['megaphone', 'Listed widely', '99acres, NoBroker, Housing.com and more.'],
