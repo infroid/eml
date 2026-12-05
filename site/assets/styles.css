@@ -463,3 +463,48 @@ section.promise { margin-top: 40px; }
 .promise span { color: var(--muted); font-size: 14px; }
 @media (max-width: 760px) { .promise ul { grid-template-columns: 1fr; } }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .promise .ic { color: var(--accent-dark); } }
+
+/* ---------- minimal home: search-first hero, city grid ---------- */
+.min-hero { position: relative; padding: 72px 0 40px; background: radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%); }
+.min-hero::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(color-mix(in srgb, var(--accent) 16%, transparent) 1px, transparent 1.4px); background-size: 18px 18px; mask-image: linear-gradient(180deg, #000, transparent 85%); pointer-events: none; }
+.min-hero .wrap { position: relative; }
+.eyebrow-dark { margin: 0 0 14px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
+.min-hero h1 { font-size: clamp(40px, 6.4vw, 80px); font-weight: 800; line-height: .98; max-width: 14ch; }
+.min-hero h1 span { color: var(--accent); }
+.search-bar { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-top: 32px; max-width: 760px; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 18px 50px rgba(16,54,44,.12); scroll-margin-top: 90px; }
+.sb-field { position: relative; display: flex; align-items: center; gap: 10px; padding: 0 18px; border-radius: 999px; min-height: 56px; }
+.sb-field + .sb-field { border-left: 1px solid var(--line); border-radius: 0; }
+.sb-field .ic { color: var(--accent); width: 20px; height: 20px; }
+.sb-field select { flex: 1; min-width: 0; height: 56px; border: 0; background: none; font: 600 16px var(--body); color: var(--text); appearance: none; cursor: pointer; outline: none; }
+.sb-field:focus-within { background: var(--soft); border-radius: 999px; }
+.sb-go { min-height: 56px; padding: 0 28px; font-size: 16px; }
+.trust { list-style: none; margin: 22px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 14.5px; color: var(--muted); }
+.trust li { display: inline-flex; align-items: center; gap: 6px; }
+.trust .ic { width: 18px; height: 18px; color: var(--accent); }
+@media (max-width: 640px) {
+  .min-hero { padding: 44px 0 28px; }
+  .search-bar { grid-template-columns: 1fr; border-radius: 22px; gap: 0; }
+  .sb-field + .sb-field { border-left: 0; border-top: 1px solid var(--line); }
+  .sb-field, .sb-field:focus-within { border-radius: 14px; }
+  .sb-go { justify-content: center; margin-top: 6px; border-radius: 16px; }
+}
+.muted { color: var(--muted); margin: 0; }
+.city-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 10px; }
+@media (max-width: 640px) { .city-grid { grid-template-columns: 1fr 1fr; } .city-grid a { padding: 14px 34px 14px 14px; } .city-grid b { font-size: 17px; } .city-grid .go { right: 10px; } }
+.city-grid a { position: relative; display: grid; gap: 2px; padding: 18px 44px 18px 20px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; text-decoration: none; transition: border-color .15s, transform .15s; }
+.city-grid a:hover { border-color: var(--accent); transform: translateY(-2px); }
+.city-grid b { font: 700 20px var(--head); }
+.city-grid span { font-size: 13px; color: var(--muted); }
+.city-grid em { font-style: normal; font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 6px; }
+.city-grid em.has { color: var(--accent); }
+.city-grid .go { position: absolute; right: 16px; top: 50%; translate: 0 -50%; width: 20px; height: 20px; color: var(--muted); }
+.city-grid a:hover .go { color: var(--accent); }
+section.promise { margin-top: 32px; }
+.lc-badge.sample { background: #fff4d6; color: #6b4e00; }
+.sample-bar { margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; background: #fff4d6; color: #6b4e00; font-weight: 600; font-size: 14px; }
+.sample-bar .ic { width: 18px; height: 18px; }
+.foot-links span { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .eyebrow-dark, :root:not([data-theme='light']) .min-hero h1 span, :root:not([data-theme='light']) .sb-field .ic,
+  :root:not([data-theme='light']) .trust .ic, :root:not([data-theme='light']) .city-grid em.has { color: var(--accent-dark); }
+}

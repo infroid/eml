@@ -82,18 +82,18 @@ ${rows}
 const upTo = (depth) => (depth ? '../'.repeat(depth) : './');
 const LOGO = (accent) => `<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="${accent}"/><path d="M8 23.5V14l8-6 8 6v9.5h-5.5v-5h-5v5z" fill="#fff"/><circle cx="16" cy="14.6" r="1.6" fill="${accent}"/></svg>`;
 
-function page({ title, description, body, accent, accentDark, canonical, ogImage, jsonLd, depth, nav, navCta, navCtaLabel = 'Book a visit', siteNav = false, current = '' }) {
+function page({ title, description, body, accent, accentDark, canonical, ogImage, jsonLd, depth, nav, navCta, navCtaLabel = 'Book a visit', siteNav = false, current = '', noindex = false }) {
   const up = upTo(depth);
   const siteLinks = siteNav
     ? `<nav class="site" aria-label="Site">
     <a href="${up}#find"${current === 'find' ? ' aria-current="page"' : ''}>Find a home</a>
-    <a class="owners-link" href="${up}owners/"${current === 'owners' ? ' aria-current="page"' : ''}>For owners</a>
+    <a href="${up}#cities">Cities</a>
     ${current === 'owners'
       ? `<a class="nav-cta" href="${esc(ownersLink())}" rel="noopener">${icon('whatsapp')}<span class="long">Join owners' group</span><span class="short">Join</span></a>`
-      : `<a class="nav-cta" href="${esc(askLink())}" rel="noopener">${icon('whatsapp')}<span class="long">WhatsApp us</span><span class="short">Ask</span></a>`}
+      : `<a class="nav-cta" href="${up}owners/">${icon('key')}<span class="long">For owners</span><span class="short">Owners</span></a>`}
   </nav>`
     : nav
-      ? `<nav aria-label="Sections">${nav.map(([h, t]) => `<a href="#${h}">${t}</a>`).join('')}${navCta ? `<a class="nav-cta" href="${esc(navCta)}" rel="noopener">${icon('whatsapp')}<span>${esc(navCtaLabel)}</span></a>` : ''}</nav>`
+      ? `<nav aria-label="Sections">${nav.map(([h, t]) => `<a href="#${h}">${t}</a>`).join('')}${navCta ? `<a class="nav-cta" href="${esc(navCta)}">${icon('phone')}<span>${esc(navCtaLabel)}</span></a>` : ''}</nav>`
       : '';
   return `<!doctype html>
 <html lang="en-IN">
@@ -102,7 +102,7 @@ function page({ title, description, body, accent, accentDark, canonical, ogImage
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
-<link rel="canonical" href="${esc(canonical)}">
+<link rel="canonical" href="${esc(canonical)}">${noindex ? '\n<meta name="robots" content="noindex">' : ''}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${esc(SITE.name)}">
 <meta property="og:title" content="${esc(title)}">
@@ -127,7 +127,7 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
 <footer class="footer">
   <div class="foot-grid">
     <div><a class="brand" href="${up}">${LOGO(accent)}<span>${esc(SITE.name)}</span></a><p>${esc(SITE.tagline)}</p></div>
-    <ul class="foot-links">${CITIES.map((c) => `<li><b>${esc(c.name)}</b>${c.categories.map((k) => `<a href="${up}${c.slug}/${k}/">${esc(CAT[k].name)}</a>`).join('')}</li>`).join('')}<li><b>Club</b><a href="${up}owners/">For owners</a><a href="${esc(askLink())}" rel="noopener">WhatsApp us</a></li></ul>
+    <ul class="foot-links"><li><b>Cities</b>${CITIES.map((c) => `<a href="${up}${c.slug}/">${esc(c.name)}</a>`).join('')}</li><li><b>Types</b>${SITE.categories.map((k) => `<span>${esc(k.name)}</span>`).join('')}</li><li><b>Owners</b><a href="${up}owners/">List your property</a></li></ul>
   </div>
   <p class="fine">Listed by owners. Project facts come from public RERA and listing sources. Rents and availability can change; confirm before visiting.</p>
 </footer>
@@ -142,14 +142,12 @@ const CAT = Object.fromEntries(SITE.categories.map((c) => [c.slug, c]));
 const COMM = SITE.community ?? {};
 const waTo = (text) => `https://wa.me/${String(SITE.contactWhatsapp ?? '').replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
 // WhatsApp groups and the community are for OWNERS only. They appear only on /owners/.
-// Tenants get a direct WhatsApp enquiry instead (askLink).
+// Tenant pages have no WhatsApp at all (Aman, 5 Dec): tenants call the owner from a listing.
 /** Owners' invite link for one city+category group. Falls back to the owners' community link, then to a chat asking to be added. */
 const groupLink = (city, cat) =>
   COMM.groups?.[`${city.slug}-${cat.slug}`] ?? COMM.communityUrl ?? waTo(`Hi, I own a property and would like to join the EaseMyLease ${city.name} ${cat.name} owners' group.`);
 const ownersLink = () => COMM.ownersUrl ?? COMM.communityUrl ?? waTo('Hi, I own a property and would like to join the EaseMyLease owners group.');
-/** Tenant enquiry: a WhatsApp chat with a prefilled "looking for" message. */
-const askLink = (city, cat) =>
-  waTo(city && cat ? `Hi, I'm looking for ${cat.name.toLowerCase()} to rent in ${city.name}. Anything available?` : "Hi, I'm looking for a place to rent. Can you help?");
+
 let CITIES = []; // filled in the build step: config cities plus any city a property uses
 const RESERVED = new Set(['owners', 'listings.json', 'sitemap.xml']);
 
@@ -176,10 +174,9 @@ function propertyPage({ slug, property: p, listings }) {
   const accentDark = th.accentDark ?? SITE.defaultAccentDark;
   const cover = coverImage(p);
   const canonical = new URL(`${slug}/`, SITE.baseUrl).href;
-  const wa = c.whatsapp ?? (c.publishPhone ? c.phone : null);
-  const waText = encodeURIComponent(`Hi, I saw your listing "${p.title}" and would like to arrange a visit.`);
-  const waLink = wa ? `https://wa.me/${wa.replace(/\D/g, '')}?text=${waText}` : null;
-  const showPhone = c.publishPhone && c.phone;
+  // Tenant pages never show WhatsApp (owners-only). Tenants call the owner, or use the portals.
+  const showPhone = !p.sample && c.publishPhone && c.phone;
+  const callLink = showPhone ? `tel:${c.phone.replace(/[^\d+]/g, '')}` : null;
   const ctaLabel = p.status === 'rented' ? 'Ask about availability' : 'Book a visit';
   const rentLine = inr(r.expectedRent);
   const tg = p.tenantGuide ?? {};
@@ -191,8 +188,8 @@ function propertyPage({ slug, property: p, listings }) {
     : has(u.carpetWithBalconiesSqft) ? [u.carpetWithBalconiesSqft, 'sq ft incl. balconies'] : [u.carpetAreaSqft, 'sq ft carpet'];
   const today = new Date().toISOString().slice(0, 10);
   const open = ['ready', 'listed', 'draft'].includes(p.status);
-  const availWhen = open && has(r.availableFrom) ? (r.availableFrom <= today ? 'Available now' : `From ${date(r.availableFrom)}`) : p.status === 'rented' ? 'Rented' : null;
-  const waBtn = (cls = 'btn btn-wa', label = 'WhatsApp') => (waLink ? `<a class="${cls}" href="${esc(waLink)}" rel="noopener">${icon('whatsapp')}<span>${label}</span></a>` : '');
+  const availWhen = p.sample ? 'Sample listing' : open && has(r.availableFrom) ? (r.availableFrom <= today ? 'Available now' : `From ${date(r.availableFrom)}`) : p.status === 'rented' ? 'Rented' : null;
+  const callBtn = (cls = 'btn btn-wa', label = 'Call') => (callLink ? `<a class="${cls}" href="${esc(callLink)}">${icon('phone')}<span>${label}</span></a>` : '');
 
   // ---- hero: background society video over the best photo, one line of text, one button ----
   const bgVid = vids.find((v) => v.kind === 'society') ?? null;
@@ -204,10 +201,10 @@ function propertyPage({ slug, property: p, listings }) {
   <div class="hero-dots"></div>
   <div class="hero-shade"></div>
   <div class="hero-body wrap">
-    <p class="pill">${availWhen ? `<span class="dot"></span>${esc(availWhen)} · ` : ''}${esc(shortWhere)}</p>
+    <p class="pill">${availWhen ? `${p.sample ? '' : '<span class="dot"></span>'}${esc(availWhen)} · ` : ''}${esc(shortWhere)}</p>
     <h1>${esc(u.configuration ?? p.title)} <span>${rentLine ? `${rentLine}<small>/month</small>` : 'Rent on request'}</span></h1>
     <div class="hero-actions">
-      ${waBtn('btn btn-wa', ctaLabel)}
+      ${callBtn('btn btn-wa', ctaLabel)}
       ${imgs.length ? `<a class="btn btn-glass" href="#photos">${icon('photo')}<span>Photos</span></a>` : ''}
     </div>
   </div>
@@ -363,13 +360,13 @@ function propertyPage({ slug, property: p, listings }) {
   const enquire = `
 <section class="enquire" id="enquire">
   <div class="wrap">
-    <h2>${p.status === 'rented' ? 'Rented' : 'See it this week'}</h2>
-    <p>${p.status === 'rented' ? 'Message us to hear when it frees up.' : 'Visits by appointment, weekends included.'}</p>
-    <div class="cta">${waBtn('btn btn-light', 'WhatsApp')}${showPhone ? `<a class="btn btn-line" href="tel:${esc(c.phone)}">${icon('phone')}<span>Call</span></a>` : ''}</div>
+    <h2>${p.sample ? 'Sample listing' : p.status === 'rented' ? 'Rented' : 'See it this week'}</h2>
+    <p>${p.sample ? 'This is a sample listing to show the layout. It is not available.' : p.status === 'rented' ? 'Call to hear when it frees up.' : 'Visits by appointment, weekends included.'}</p>
+    ${callLink ? `<div class="cta">${callBtn('btn btn-light', 'Call the owner')}</div>` : ''}
     ${portalLinks}
   </div>
 </section>
-${waLink && rentLine && p.status !== 'rented' ? `<div class="dock"><p><b>${rentLine}</b>/mo</p>${waBtn('btn btn-wa', 'Book a visit')}</div>` : ''}`;
+${callLink && rentLine && p.status !== 'rented' ? `<div class="dock"><p><b>${rentLine}</b>/mo</p>${callBtn('btn btn-wa', 'Call to visit')}</div>` : ''}`;
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -397,9 +394,10 @@ ${waLink && rentLine && p.status !== 'rented' ? `<div class="dock"><p><b>${rentL
     jsonLd,
     depth: 1,
     nav,
-    navCta: waLink,
+    navCta: callLink,
     navCtaLabel: ctaLabel,
-    body: hero + factStrip + gallery + video + flat + society + termsSec + listingsSec + location + more + enquire,
+    noindex: !!p.sample,
+    body: (p.sample ? `<p class="sample-bar">${icon('bell')}Sample listing to show the layout. Not a real home.</p>` : '') + hero + factStrip + gallery + video + flat + society + termsSec + listingsSec + location + more + enquire,
   });
 }
 
@@ -446,6 +444,7 @@ function toListing({ slug, property: p, listings }) {
     video: p.media.videos.length > 0,
     portals: (listings?.platforms ?? []).filter((l) => l.status === 'live').map((l) => l.platform),
     updated: p.lastUpdated,
+    sample: !!p.sample,
   };
 }
 
@@ -463,7 +462,7 @@ function card(l, up, { eager = false } = {}) {
   return `<li class="lcard${l.available ? '' : ' is-rented'}" data-rent="${l.rent ?? ''}" data-bhk="${l.bedrooms ?? ''}" data-furn="${esc(l.furnishing ?? '')}" data-avail="${l.available ? 1 : 0}" data-pets="${l.petsAllowed ? 1 : 0}" data-date="${esc(l.updated)}" data-q="${esc(q)}">
   <a href="${up}${esc(l.url)}">
     <div class="lc-media">${l.cover ? `<img src="${up}${esc(l.cover)}" alt="${esc(l.coverAlt ?? l.title)}" loading="${eager ? 'eager' : 'lazy'}">` : `<div class="lc-ph">${icon(CAT[l.category]?.icon ?? 'home')}</div>`}
-      <span class="lc-badge${l.available ? '' : ' off'}">${l.available ? '<span class="dot"></span>' : ''}${esc(when)}</span>
+      ${l.sample ? `<span class="lc-badge sample">Sample</span>` : `<span class="lc-badge${l.available ? '' : ' off'}">${l.available ? '<span class="dot"></span>' : ''}${esc(when)}</span>`}
       ${l.photos || l.video ? `<span class="lc-media-meta">${l.photos ? `${icon('photo')}${l.photos}` : ''}${l.video ? `${icon('play')}Video` : ''}</span>` : ''}
     </div>
     <div class="lc-body">
@@ -484,7 +483,7 @@ function catTiles(city, all, up) {
   return city.categories
     .map((k) => {
       const c = CAT[k];
-      const n = all.filter((l) => l.citySlug === city.slug && l.category === k && l.available).length;
+      const n = all.filter((l) => l.citySlug === city.slug && l.category === k && l.available && !l.sample).length;
       return `<a class="cat${n ? ' has' : ''}" href="${up}${city.slug}/${k}/">${icon(c.icon)}<b>${esc(c.name)}</b><span>${esc(c.blurb)}</span><em>${esc(countLabel(n))}</em></a>`;
     })
     .join('');
@@ -504,39 +503,45 @@ function groupChips(up) {
 }
 
 // ---------- home (tenants) ----------
+// Minimal and search-first: one City + Type search, a city grid, latest listings. No WhatsApp on tenant pages.
+const realOpen = (l) => l.available && !l.sample;
+function ownerTeaser(up) {
+  return `<section class="wrap owner-teaser"><a href="${up}owners/">${icon('home')}<div><b>Own a home or shop?</b><span>List it here. ₹0 platform fee, no brokers.</span></div><em>For owners ${icon('right')}</em></a></section>`;
+}
 function homePage(all) {
   const up = './';
-  const avail = all.filter((l) => l.available);
-  const fresh = [...avail].sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 6);
-  const cityCss = CITIES.map((c) => `.finder:has(#city-${c.slug}:checked) .cats-${c.slug}{display:grid}`).join('');
-  const finder = `
-<form class="finder" id="find" aria-label="Find a home" onsubmit="return false">
-  <style>${cityCss}</style>
-  <fieldset class="seg"><legend>City</legend>
-    ${CITIES.map((c, i) => `<label><input type="radio" name="city" id="city-${c.slug}" value="${c.slug}"${i === 0 ? ' checked' : ''}><span>${icon('pin')}${esc(c.name)}</span></label>`).join('')}
-  </fieldset>
-  <p class="finder-q">Looking for</p>
-  ${CITIES.map((c) => `<div class="cats cats-${c.slug}">${catTiles(c, all, up)}</div>`).join('')}
+  const open = all.filter(realOpen);
+  const fresh = all.filter((l) => l.available).sort((a, b) => a.sample - b.sample || b.updated.localeCompare(a.updated)).slice(0, 6);
+  const cityMap = Object.fromEntries(CITIES.map((c) => [c.slug, c.categories]));
+  const search = `
+<form class="search-bar" id="find" action="${up}" data-city-types="${esc(JSON.stringify(cityMap))}">
+  <label class="sb-field">${icon('pin')}<span class="sr">City</span>
+    <select name="city" required><option value="">Choose city</option>${CITIES.map((c) => `<option value="${c.slug}">${esc(c.name)}</option>`).join('')}</select>
+  </label>
+  <label class="sb-field">${icon('home')}<span class="sr">Property type</span>
+    <select name="type">${SITE.categories.map((c) => `<option value="${c.slug}">${esc(c.name)}</option>`).join('')}</select>
+  </label>
+  <button class="btn btn-wa sb-go" type="submit">${icon('search')}<span>Search</span></button>
 </form>`;
   const hero = `
-<section class="club-hero">
-  <div class="club-dots" aria-hidden="true"></div>
-  <div class="wrap club-in">
-    <div class="club-copy">
-      <p class="pill"><span class="dot"></span>Owner-run rental club · ${CITIES.map((c) => esc(c.name)).join(' · ')}</p>
-      <h1>Rent from owners.<br><span>Not brokers.</span></h1>
-      <p class="club-sub">${esc(SITE.intro)}</p>
-      <ul class="club-stats">
-        <li><b>₹0</b><span>platform fee, ever</span></li>
-        <li><b>₹0</b><span>brokerage</span></li>
-        <li><b>${avail.length}</b><span>${avail.length === 1 ? 'home' : 'homes'} open</span></li>
-      </ul>
-    </div>
-    ${finder}
+<section class="min-hero">
+  <div class="wrap">
+    <p class="eyebrow-dark">Owner-listed rentals across India</p>
+    <h1>Rent from owners.<br><span>Not brokers.</span></h1>
+    ${search}
+    <ul class="trust"><li>${icon('nobroker')}₹0 platform fee for owners and tenants, ever</li><li>${icon('check')}₹0 brokerage</li><li>${icon('users')}Grows by word of mouth</li><li>${icon('star')}Quality listings only</li></ul>
   </div>
 </section>`;
+  const cities = `
+<section class="wrap" id="cities">
+  <div class="head"><h2>Cities</h2><p class="muted">${plural(open.length, 'home')} open now</p></div>
+  <ul class="city-grid">${CITIES.map((c) => {
+    const n = open.filter((l) => l.citySlug === c.slug).length;
+    return `<li><a href="${up}${c.slug}/"><b>${esc(c.name)}</b><span>${esc(c.state ?? '')}</span><em class="${n ? 'has' : ''}">${n ? plural(n, 'listing') : 'Opening soon'}</em>${icon('right', 'ic go')}</a></li>`;
+  }).join('')}</ul>
+</section>`;
   const freshSec = fresh.length
-    ? `<section class="wrap fresh"><div class="head"><h2>Fresh in the club</h2>${new Set(fresh.map((l) => `${l.citySlug}/${l.category}`)).size === 1 ? `<a class="more-link" href="${up}${fresh[0].citySlug}/${fresh[0].category}/">All ${esc(fresh[0].city)} ${esc(CAT[fresh[0].category].name)} ${icon('right')}</a>` : `<a class="more-link" href="#find">Browse by city ${icon('right')}</a>`}</div><ul class="lgrid">${fresh.map((l, i) => card(l, up, { eager: i < 3 })).join('')}</ul></section>`
+    ? `<section class="wrap fresh"><div class="head"><h2>Latest homes</h2></div><ul class="lgrid">${fresh.map((l, i) => card(l, up, { eager: i < 3 })).join('')}</ul></section>`
     : '';
   const promise = `
 <section class="wrap promise" aria-label="Our promise">
@@ -547,37 +552,35 @@ function homePage(all) {
   </ul>
 </section>`;
   const how = `
-<section class="wrap how"><h2>How the club works</h2>
+<section class="wrap how"><h2>How it works</h2>
   <ol class="steps-row">
-    <li>${icon('search')}<b>Pick a place</b><span>Choose city and type, then filter.</span></li>
-    <li>${icon('whatsapp')}<b>Message the owner</b><span>One tap on WhatsApp to book a visit.</span></li>
-    <li>${icon('key')}<b>Deal direct</b><span>Visit, agree and move in. No broker.</span></li>
+    <li>${icon('search')}<b>Search</b><span>Pick a city and type.</span></li>
+    <li>${icon('sliders')}<b>Shortlist</b><span>Filter by rent, BHK and more.</span></li>
+    <li>${icon('key')}<b>Deal direct</b><span>Call the owner, visit, move in.</span></li>
   </ol>
 </section>`;
-  const owners = `
-<section class="wrap owner-teaser"><a href="${up}owners/">${icon('home')}<div><b>Own a home or shop?</b><span>List it with the club, free of brokers.</span></div><em>For owners ${icon('right')}</em></a></section>`;
   return page({
     title: `${SITE.name}: rent from owners, not brokers`,
     description: `${SITE.tagline} ${SITE.intro}`,
     accent: SITE.defaultAccent,
     accentDark: SITE.defaultAccentDark,
     canonical: SITE.baseUrl,
-    ogImage: fresh[0]?.cover ? new URL(fresh[0].cover, SITE.baseUrl).href : null,
+    ogImage: open[0]?.cover ? new URL(open[0].cover, SITE.baseUrl).href : null,
     depth: 0,
     siteNav: true,
     current: 'find',
     jsonLd: { '@context': 'https://schema.org', '@type': 'Organization', name: SITE.name, url: SITE.baseUrl, slogan: SITE.tagline },
-    body: hero + promise + freshSec + how + joinBand({ title: "Can't find it?", text: 'Tell us what you need. We will message you when a match comes up.', href: askLink(), label: 'WhatsApp us', eyebrow: 'Looking for a place', eyeIcon: 'search' }) + owners,
+    body: hero + cities + freshSec + how + ownerTeaser(up),
   });
 }
 
 // ---------- city page: /<city>/ ----------
 function cityPage(city, all) {
   const up = upTo(1);
-  const list = all.filter((l) => l.citySlug === city.slug).sort((a, b) => b.available - a.available || b.updated.localeCompare(a.updated));
+  const list = all.filter((l) => l.citySlug === city.slug).sort((a, b) => a.sample - b.sample || b.available - a.available || b.updated.localeCompare(a.updated));
   return page({
     title: `Rent in ${city.name} from owners | ${SITE.name}`,
-    description: `${city.name} rentals straight from owners: ${city.categories.map((k) => CAT[k].name).join(', ')}. No brokerage.`,
+    description: `${city.name} rentals straight from owners: ${city.categories.map((k) => CAT[k].name).join(', ')}. No brokerage, no platform fee.`,
     accent: SITE.defaultAccent,
     accentDark: SITE.defaultAccentDark,
     canonical: new URL(`${city.slug}/`, SITE.baseUrl).href,
@@ -587,11 +590,11 @@ function cityPage(city, all) {
 <section class="band"><div class="wrap">
   <nav class="crumbs" aria-label="Breadcrumb"><a href="${up}">Home</a><span>/</span><b>${esc(city.name)}</b></nav>
   <h1>${esc(city.name)}</h1>
-  <p class="band-sub">${plural(list.filter((l) => l.available).length, 'listing')} open · ₹0 brokerage</p>
+  <p class="band-sub">${plural(list.filter(realOpen).length, 'listing')} open · ₹0 brokerage · ₹0 platform fee</p>
 </div></section>
 <section class="wrap"><div class="cats cats-static">${catTiles(city, all, up)}</div></section>
 ${list.length ? `<section class="wrap"><h2>All in ${esc(city.name)}</h2><ul class="lgrid">${list.map((l) => card(l, up)).join('')}</ul></section>` : ''}
-${joinBand({ title: `Looking in ${city.name}?`, text: 'Tell us what you need. We will message you when a match comes up.', href: askLink(city, { name: 'a place' }), label: 'WhatsApp us', eyebrow: 'Looking for a place', eyeIcon: 'search' })}`,
+${ownerTeaser(up)}`,
   });
 }
 
@@ -599,8 +602,7 @@ ${joinBand({ title: `Looking in ${city.name}?`, text: 'Tell us what you need. We
 function filterPage(city, cat, all) {
   const up = upTo(2);
   const list = all.filter((l) => l.citySlug === city.slug && l.category === cat.slug);
-  const open = list.filter((l) => l.available).length;
-  const ask = askLink(city, cat);
+  const open = list.filter(realOpen).length;
   const name = `${city.name} ${cat.name}`;
   const rents = list.map((l) => l.rent).filter(has);
   // Max-rent options: a 1-1.5-2-3-5 ladder that covers this page's actual rent range, whatever its size.
@@ -639,15 +641,15 @@ function filterPage(city, cat, all) {
 <div class="empty-state">
   <div class="es-art">${icon(cat.icon)}</div>
   <h2>${esc(name)}: opening soon</h2>
-  <p>No ${esc(cat.name.toLowerCase())} listings yet. Tell us what you need and we will message you when one comes up.</p>
-  <div class="cta"><a class="btn btn-wa" href="${esc(ask)}" rel="noopener">${icon('whatsapp')}<span>Tell us what you need</span></a><a class="btn btn-ghost" href="${up}owners/">${icon('home')}<span>Own one? List it</span></a></div>
+  <p>No ${esc(cat.name.toLowerCase())} listings here yet. New ones from owners appear here first.</p>
+  <div class="cta"><a class="btn btn-wa" href="${up}${city.slug}/">${icon('search')}<span>See all of ${esc(city.name)}</span></a><a class="btn btn-ghost" href="${up}owners/">${icon('home')}<span>Own one? List it</span></a></div>
 </div>`;
   const results = list.length
     ? `
 <section class="wrap results" aria-label="Listings">
   <p class="rcount" aria-live="polite"><b>${open}</b> of ${list.length} shown</p>
   <ul class="lgrid" data-filter>${list.map((l, i) => card(l, up, { eager: i < 3 })).join('')}</ul>
-  <div class="no-match" hidden><h3>No match</h3><p>Try fewer filters, or tell us what you need.</p><div class="cta"><button class="btn btn-ghost" type="button" data-clear>Clear filters</button><a class="btn btn-wa" href="${esc(ask)}" rel="noopener">${icon('whatsapp')}<span>WhatsApp us</span></a></div></div>
+  <div class="no-match" hidden><h3>No match</h3><p>Try fewer filters.</p><div class="cta"><button class="btn btn-wa" type="button" data-clear>Clear filters</button></div></div>
 </section>`
     : `<section class="wrap">${empty}</section>`;
   return page({
@@ -663,12 +665,12 @@ function filterPage(city, cat, all) {
     body: `
 <section class="band"><div class="wrap">
   <nav class="crumbs" aria-label="Breadcrumb"><a href="${up}">Home</a><span>/</span><a href="${up}${city.slug}/">${esc(city.name)}</a><span>/</span><b>${esc(cat.name)}</b></nav>
-  <div class="band-head"><h1>${esc(name)}</h1><a class="band-join" href="${esc(ask)}" rel="noopener">${icon('whatsapp')}<span>Ask on WhatsApp</span></a></div>
+  <div class="band-head"><h1>${esc(name)}</h1></div>
   <p class="band-sub">${esc(cat.blurb)} · ${list.length ? plural(open, 'listing') + ' open' : 'Opening soon'}</p>
   ${switcher}
 </div></section>
 ${toolbar}${results}
-${list.length ? joinBand({ title: 'Not quite right?', text: `Tell us what you need in ${city.name}. We will message you when a match comes up.`, href: ask, label: 'WhatsApp us', eyebrow: 'Looking for a place', eyeIcon: 'search' }) : ''}`,
+${ownerTeaser(up)}`,
   });
 }
 
@@ -773,6 +775,7 @@ writeFileSync(join(DIST, '.nojekyll'), '');
 writeFileSync(
   join(DIST, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${new URL(u, SITE.baseUrl).href}</loc></url>`).join('\n')}\n${all
+    .filter((p) => !p.property.sample)
     .map((p) => `<url><loc>${new URL(`${p.slug}/`, SITE.baseUrl).href}</loc><lastmod>${p.property.lastUpdated}</lastmod></url>`)
     .join('\n')}\n</urlset>\n`,
 );
