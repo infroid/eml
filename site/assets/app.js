@@ -1,4 +1,5 @@
-// Gallery lightbox and click-to-load YouTube. Works without JS (images and links still show).
+// Gallery lightbox, click-to-load YouTube, home finder and listing filters.
+// Works without JS: every listing and category is a plain link.
 (() => {
   const data = document.getElementById('gallery-data');
   const box = document.querySelector('.lightbox');
@@ -63,4 +64,82 @@
       el.classList.add('playing');
     });
   });
+
+  // Home finder: remember the last city picked.
+  const cityKey = 'eml-city';
+  document.querySelectorAll('.finder input[name=city]').forEach((r) => {
+    try { if (localStorage.getItem(cityKey) === r.value) r.checked = true; } catch {}
+    r.addEventListener('change', () => { try { localStorage.setItem(cityKey, r.value); } catch {} });
+  });
+
+  // Listing filters (city/category pages). State lives in the URL so results can be shared.
+  const form = document.querySelector('.toolbar');
+  const list = document.querySelector('[data-filter]');
+  if (form && list) {
+    const cards = [...list.children];
+    const count = document.querySelector('.rcount');
+    const none = document.querySelector('.no-match');
+    const badge = form.querySelector('.fcount');
+    const fields = ['q', 'bhk', 'furn', 'max', 'sort', 'avail', 'pets'];
+    const defaults = { avail: true, sort: 'new' };
+    const get = () => {
+      const fd = new FormData(form);
+      return { q: (fd.get('q') || '').trim().toLowerCase(), bhk: fd.get('bhk') || '', furn: fd.get('furn') || '', max: Number(fd.get('max')) || 0, sort: fd.get('sort') || 'new', avail: fd.has('avail'), pets: fd.has('pets') };
+    };
+    const apply = () => {
+      const s = get();
+      const words = s.q.split(/\s+/).filter(Boolean);
+      let shown = 0;
+      for (const c of cards) {
+        const d = c.dataset;
+        const ok =
+          words.every((w) => d.q.includes(w)) &&
+          (!s.bhk || (s.bhk === '4' ? Number(d.bhk) >= 4 : d.bhk === s.bhk)) &&
+          (!s.furn || d.furn === s.furn) &&
+          (!s.max || (d.rent && Number(d.rent) <= s.max)) &&
+          (!s.avail || d.avail === '1') &&
+          (!s.pets || d.pets === '1');
+        c.hidden = !ok;
+        if (ok) shown++;
+      }
+      const rent = (c) => (c.dataset.rent ? Number(c.dataset.rent) : Infinity);
+      const sorted = [...cards].sort((a, b) =>
+        s.sort === 'low' ? rent(a) - rent(b) : s.sort === 'high' ? rent(b) - rent(a) : b.dataset.avail - a.dataset.avail || b.dataset.date.localeCompare(a.dataset.date));
+      sorted.forEach((c) => list.appendChild(c));
+      if (count) count.innerHTML = `<b>${shown}</b> of ${cards.length} shown`;
+      if (none) none.hidden = shown > 0;
+      const active = (s.q ? 1 : 0) + (s.bhk ? 1 : 0) + (s.furn ? 1 : 0) + (s.max ? 1 : 0) + (s.pets ? 1 : 0) + (s.avail ? 0 : 1);
+      if (badge) { badge.hidden = !active; badge.textContent = active; }
+      const u = new URL(location.href);
+      for (const f of fields) u.searchParams.delete(f);
+      if (s.q) u.searchParams.set('q', s.q);
+      if (s.bhk) u.searchParams.set('bhk', s.bhk);
+      if (s.furn) u.searchParams.set('furn', s.furn);
+      if (s.max) u.searchParams.set('max', s.max);
+      if (s.sort !== defaults.sort) u.searchParams.set('sort', s.sort);
+      if (!s.avail) u.searchParams.set('avail', '0');
+      if (s.pets) u.searchParams.set('pets', '1');
+      history.replaceState(null, '', u);
+    };
+    // Restore from the URL.
+    const params = new URLSearchParams(location.search);
+    for (const [k, v] of params) {
+      const el = form.elements[k];
+      if (!el) continue;
+      if (el instanceof RadioNodeList) { for (const r of el) r.checked = r.value === v; }
+      else if (el.type === 'checkbox') el.checked = v !== '0';
+      else el.value = v;
+    }
+    // Filters panel: folded on phones (with a toggle), always open on wider screens.
+    const filters = form.querySelector('.filters');
+    const narrow = matchMedia('(max-width: 760px)');
+    const syncFilters = () => { if (narrow.matches) filters?.removeAttribute('open'); else filters?.setAttribute('open', ''); };
+    syncFilters();
+    narrow.addEventListener('change', syncFilters);
+    form.addEventListener('input', apply);
+    form.addEventListener('change', apply);
+    form.addEventListener('reset', () => setTimeout(apply));
+    document.querySelector('[data-clear]')?.addEventListener('click', () => { form.reset(); });
+    apply();
+  }
 })();

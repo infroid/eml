@@ -5,6 +5,9 @@ import { ROOT, propertySlugs, loadProperty, readJson, getPath } from './lib.mjs'
 
 const schema = readJson(join(ROOT, 'schema', 'property.schema.json'));
 const required = schema['x-requiredForListing'];
+// Fields that only make sense for homes (BHK, bedrooms...). Skipped for other categories.
+const homeOnly = new Set(schema['x-residentialOnly'] ?? []);
+const HOME_CATEGORIES = new Set(['residential', 'holiday-home', undefined]);
 const minimums = schema['x-minimums'];
 const args = process.argv.slice(2);
 const asJson = args.includes('--json');
@@ -16,13 +19,14 @@ for (const slug of only ? [only] : propertySlugs()) {
   const missing = required.filter((f) => {
     // Maintenance amount is not needed when it is included in the rent.
     if (f === 'rental.maintenanceMonthly' && property.rental?.maintenanceIncluded === true) return false;
+    if (homeOnly.has(f) && !HOME_CATEGORIES.has(property.category)) return false;
     const v = getPath(property, f);
     return v == null || v === '' || (Array.isArray(v) && v.length === 0);
   });
   const short = Object.entries(minimums)
     .map(([f, min]) => ({ field: f, have: (getPath(property, f) ?? []).length, min }))
     .filter((x) => x.have < x.min);
-  const total = required.length + Object.keys(minimums).length;
+  const total = required.filter((f) => !(homeOnly.has(f) && !HOME_CATEGORIES.has(property.category))).length + Object.keys(minimums).length;
   const score = Math.round(((total - missing.length - short.length) / total) * 100);
   report.push({
     slug,

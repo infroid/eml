@@ -1,8 +1,26 @@
 {
-  "name": "EaseMyLease Homes",
-  "tagline": "Homes we own and rent out ourselves. No brokers, no brokerage.",
-  "intro": "Every home here is listed by its owner. Browse the details, watch the walkthrough, and message us on WhatsApp to arrange a visit.",
+  "name": "EaseMyLease",
+  "tagline": "An owner-run rental club. No brokers, no brokerage.",
+  "intro": "Pick a city and a type. Every listing comes straight from its owner.",
   "baseUrl": "https://easymylease.in/",
   "defaultAccent": "#1E5B4B",
-  "defaultAccentDark": "#7FC6AE"
+  "defaultAccentDark": "#7FC6AE",
+  "contactWhatsapp": "+917007488735",
+  "cities": [
+    { "slug": "pune", "name": "Pune", "categories": ["residential", "commercial", "pg-coliving", "plot-land"] },
+    { "slug": "goa", "name": "Goa", "categories": ["residential", "commercial", "holiday-home", "plot-land"] }
+  ],
+  "categories": [
+    { "slug": "residential", "name": "Residential", "short": "Homes", "icon": "home", "blurb": "Flats, villas and houses on 11-month lease" },
+    { "slug": "commercial", "name": "Commercial", "short": "Commercial", "icon": "work", "blurb": "Offices, shops and showrooms" },
+    { "slug": "pg-coliving", "name": "PG & Co-living", "short": "PG", "icon": "bed", "blurb": "Rooms and beds, often furnished" },
+    { "slug": "holiday-home", "name": "Holiday homes", "short": "Holiday", "icon": "sun", "blurb": "Villas and flats for short stays" },
+    { "slug": "plot-land", "name": "Plots & land", "short": "Land", "icon": "tree", "blurb": "Plots and farm land on lease" }
+  ],
+  "community": {
+    "_note": "OWNERS ONLY. WhatsApp invite links shown only on /owners/. Leave null until created: buttons then open a WhatsApp chat asking to be added. groups keys are <city>-<category>. Tenant pages never show these; tenants get a WhatsApp enquiry to contactWhatsapp.",
+    "communityUrl": null,
+    "ownersUrl": null,
+    "groups": {}
+  }
 }
