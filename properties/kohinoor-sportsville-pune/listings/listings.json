@@ -12,9 +12,9 @@
       "postedOn": "2026-11-29",
       "expiresOn": null,
       "lastRefreshedOn": null,
-      "rentListed": 33000,
+      "rentListed": 35000,
       "leads": null,
-      "notes": "Relisted 29 Nov 2026 at ₹38K with 897 carpet and 1,287 super built-up. Old listing W94548002 deleted. Rent cut to ₹33K (deposit ₹66K) on 7 Dec 2026."
+      "notes": "Relisted 29 Nov 2026 at ₹38K with 897 carpet and 1,287 super built-up. Old listing W94548002 deleted. Rent cut to ₹33K on 7 Dec 2026, then set to ₹35K (deposit ₹70K) the same day to match the website."
     },
     {
       "platform": "magicbricks",
@@ -38,9 +38,9 @@
       "postedOn": "2026-11-29",
       "expiresOn": null,
       "lastRefreshedOn": null,
-      "rentListed": 33000,
+      "rentListed": 35000,
       "leads": null,
-      "notes": "Relisted 29 Nov 2026 at ₹38K. Earlier ₹42K listing (105 views, 2 contacts) was deactivated 2026-11-07. Rent cut to ₹33K (deposit ₹66K) on 7 Dec 2026."
+      "notes": "Relisted 29 Nov 2026 at ₹38K. Earlier ₹42K listing (105 views, 2 contacts) was deactivated 2026-11-07. Rent cut to ₹33K on 7 Dec 2026, then set to ₹35K (deposit ₹70K) the same day to match the website."
     },
     {
       "platform": "housing",
@@ -51,9 +51,9 @@
       "postedOn": "2026-11-29",
       "expiresOn": null,
       "lastRefreshedOn": null,
-      "rentListed": 33000,
+      "rentListed": 35000,
       "leads": null,
-      "notes": "Live 2 Dec 2026 at ₹38K after review. Rent cut to ₹33K (deposit ₹66K) on 7 Dec 2026."
+      "notes": "Live 2 Dec 2026 at ₹38K after review. Rent cut to ₹33K on 7 Dec 2026, then set to ₹35K (deposit ₹70K) the same day to match the website."
     },
     {
       "platform": "facebook-marketplace",
@@ -67,9 +67,40 @@
       "rentListed": null,
       "leads": null,
       "notes": null
+    },
+    {
+      "platform": "mygate",
+      "status": "not-started",
+      "listingId": null,
+      "url": null,
+      "plan": null,
+      "postedOn": null,
+      "expiresOn": null,
+      "lastRefreshedOn": null,
+      "rentListed": 35000,
+      "leads": null,
+      "notes": "Posted by the owner in the MyGate app (residents only, no public URL), so no website card. Text: ₹35K rent, ₹70K deposit."
     }
   ],
   "log": [
+    {
+      "date": "2026-12-07",
+      "platform": "housing",
+      "action": "price-change",
+      "note": "Rent set to ₹35K, deposit ₹70K (owner: same price everywhere)"
+    },
+    {
+      "date": "2026-12-07",
+      "platform": "nobroker",
+      "action": "price-change",
+      "note": "Rent set to ₹35K, deposit ₹70K (owner: same price everywhere)"
+    },
+    {
+      "date": "2026-12-07",
+      "platform": "99acres",
+      "action": "price-change",
+      "note": "Rent set to ₹35K, deposit ₹70K (owner: same price everywhere)"
+    },
     {
       "date": "2026-12-07",
       "platform": "housing",
