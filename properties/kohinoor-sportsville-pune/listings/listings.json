@@ -80,9 +80,28 @@
       "rentListed": 35000,
       "leads": null,
       "notes": "Posted by the owner in the MyGate app (residents only, no public URL), so no website card. Text: ₹35K rent, ₹70K deposit."
+    },
+    {
+      "platform": "facebook-groups",
+      "status": "live",
+      "listingId": null,
+      "url": null,
+      "plan": "free",
+      "postedOn": "2026-12-07",
+      "expiresOn": null,
+      "lastRefreshedOn": null,
+      "rentListed": 38000,
+      "leads": null,
+      "notes": "Owner's own FB account, 16 Pune flats/flatmates groups (Hinjewadi, Wakad, Baner, Marunji, Pune-wide; ~1.4M members). ₹38K rent, ₹76K deposit, WhatsApp-only wa.me link (owner's choice for FB). Some posts held for admin review. Skipped: 1 paid group (owner: never pay), 2 buy/sell-only groups. No single URL, so no website card. Group list: project files listings/kohinoor-sportsville-facebook-groups.md. Repost ~14 Dec only after asking the owner."
     }
   ],
   "log": [
+    {
+      "date": "2026-12-07",
+      "platform": "facebook-groups",
+      "action": "posted",
+      "note": "Posted in 16 FB flats/flatmates groups at ₹38K / ₹76K deposit"
+    },
     {
       "date": "2026-12-07",
       "platform": "housing",
