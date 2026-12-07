@@ -89,10 +89,10 @@ before submitting each platform's form** (one approval can cover all five).
 ## Changing price on every channel
 
 1. Ask before an edit that sends an ad back to review if a lead is waiting on it.
-2. Edit each live channel first (portal quirks below). For portals, open the public page
-   and confirm the new rent and deposit show. Edit Facebook posts too, and update the
-   shared text files (portal ad, Facebook, WhatsApp, MyGate); tell the owner to change
-   the MyGate post in the app.
+2. Edit each live channel first (portal quirks below) and confirm the new rent and
+   deposit show: open each portal's public page and each edited Facebook post. Update the
+   shared text files (portal ad, Facebook, WhatsApp, MyGate); ask the owner to change
+   the MyGate post in the app and to confirm when done.
 3. Then open one PR: property.json (`rental.*`, `lastUpdated`), market-research
    `recommendation` (dated `reasoning` line), listings.json (`notes`, one `log` entry
    per platform with `action: "price-change"`). Set `rentListed` only for channels
@@ -162,5 +162,5 @@ before submitting each platform's form** (one approval can cover all five).
 
 - Every chosen channel is `live` (or has a logged reason why not), with URLs in
   listings.json where the platform has one.
-- The site's "Listed on" section shows each live portal that has a URL.
+- The site's "Listed on" section shows each live portal that has an `https://` URL.
 - property.json `status` is `listed` and the website shows "Available".
