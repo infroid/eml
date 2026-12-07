@@ -63,6 +63,9 @@ or furnishing is unknown, research every band for the project and leave
    then the recommended asking rent, floor rent and deposit, and 2–3 comps with links.
    Ask the owner to confirm `rental.expectedRent` and `rental.securityDeposit`;
    write their answer into property.json (never the recommendation by itself).
+   If the owner later sets a different price (e.g. to rent faster), update
+   `askingRent`/`floorRent`/`deposit` to match and add a dated `reasoning` line saying
+   it was the owner's call. Per-channel prices live in listings.json (`rental-listing`).
 
 ## Done when
 
