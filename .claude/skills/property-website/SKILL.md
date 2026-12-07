@@ -46,6 +46,9 @@ WhatsApp button, key-facts strip, description and highlights, photo mosaic with
 lightbox, YouTube walkthrough (click-to-load, privacy-enhanced), home details and
 lease terms, society amenities and project facts, map with nearby places, enquiry
 band. Empty fields are hidden or shown as "coming soon"; nothing private is published.
+"Listed on" / "Also listed on" come from `listings/listings.json`: only entries with
+`status: "live"` and an `https://` `url` get a card, and cards say "View listing" (never the portal's
+rent, which may differ from the site price). App-only channels (MyGate) have no card.
 
 ## Steps
 
