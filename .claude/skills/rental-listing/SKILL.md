@@ -136,8 +136,7 @@ before submitting each platform's form** (one approval can cover all five).
 5. Pace about one post every 12 minutes to avoid spam limits. Some posts wait for
    admin approval; note that.
 6. Log every group in listings.json (`facebook-groups` entry and one `log` line per group
-   with the group id and status). The `facebook-groups` platform value needs the schema
-   change from PR #14; until that is merged, `npm run validate` rejects it.
+   with the group id and status).
 7. Repost or bump only after asking the owner each time.
 
 ## MyGate
