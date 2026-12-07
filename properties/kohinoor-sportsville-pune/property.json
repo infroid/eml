@@ -134,9 +134,9 @@
     "possessionDate": "2026-09-04"
   },
   "rental": {
-    "expectedRent": 38000,
+    "expectedRent": 35000,
     "negotiable": true,
-    "securityDeposit": 76000,
+    "securityDeposit": 70000,
     "maintenanceMonthly": null,
     "maintenanceIncluded": true,
     "availableFrom": "2026-11-29",

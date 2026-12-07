@@ -12,9 +12,9 @@
       "postedOn": "2026-11-29",
       "expiresOn": null,
       "lastRefreshedOn": null,
-      "rentListed": 38000,
+      "rentListed": 33000,
       "leads": null,
-      "notes": "Relisted 29 Nov 2026 at ₹38K with 897 carpet and 1,287 super built-up. Old listing W94548002 deleted."
+      "notes": "Relisted 29 Nov 2026 at ₹38K with 897 carpet and 1,287 super built-up. Old listing W94548002 deleted. Rent cut to ₹33K (deposit ₹66K) on 7 Dec 2026."
     },
     {
       "platform": "magicbricks",
@@ -38,9 +38,9 @@
       "postedOn": "2026-11-29",
       "expiresOn": null,
       "lastRefreshedOn": null,
-      "rentListed": 38000,
+      "rentListed": 33000,
       "leads": null,
-      "notes": "Relisted 29 Nov 2026 at ₹38K. Earlier ₹42K listing (105 views, 2 contacts) was deactivated 2026-11-07."
+      "notes": "Relisted 29 Nov 2026 at ₹38K. Earlier ₹42K listing (105 views, 2 contacts) was deactivated 2026-11-07. Rent cut to ₹33K (deposit ₹66K) on 7 Dec 2026."
     },
     {
       "platform": "housing",
@@ -51,9 +51,9 @@
       "postedOn": "2026-11-29",
       "expiresOn": null,
       "lastRefreshedOn": null,
-      "rentListed": 38000,
+      "rentListed": 33000,
       "leads": null,
-      "notes": "Live 2 Dec 2026 at ₹38K after review."
+      "notes": "Live 2 Dec 2026 at ₹38K after review. Rent cut to ₹33K (deposit ₹66K) on 7 Dec 2026."
     },
     {
       "platform": "facebook-marketplace",
@@ -70,6 +70,24 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-12-07",
+      "platform": "housing",
+      "action": "price-change",
+      "note": "Rent cut to ₹33K, deposit ₹66K (owner, to rent out fast)"
+    },
+    {
+      "date": "2026-12-07",
+      "platform": "nobroker",
+      "action": "price-change",
+      "note": "Rent cut to ₹33K, deposit ₹66K (owner, to rent out fast)"
+    },
+    {
+      "date": "2026-12-07",
+      "platform": "99acres",
+      "action": "price-change",
+      "note": "Rent cut to ₹33K, deposit ₹66K (owner, to rent out fast)"
+    },
     {
       "date": "2026-12-02",
       "platform": "housing",
