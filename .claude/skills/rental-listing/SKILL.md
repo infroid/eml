@@ -42,14 +42,15 @@ Generate from property.json and save nothing new to the repo except listings.jso
 - **Photos:** cover first, then the `media.images` order. Upload 10–20 where allowed.
 - **Video:** the YouTube walkthrough URL where the form accepts one.
 - **Field map** (what each form asks → property.json path): BHK → `unit.configuration`,
-  area → a portal's super built-up field takes `unit.superBuiltUpAreaSqft` (1,287 for Kohinoor, owner-stated) and when a portal has both a super built-up and another area field, fill both (owner wants both figures shown everywhere); any other area field takes `unit.carpetWithBalconiesSqft` when set, always labelled "carpet incl. balconies" (owner does not want the bare carpet figure shown); put it in the portal's built-up or area field, never in a strict RERA carpet-area field: that field takes `unit.carpetAreaSqft` only after the owner agrees to publish the bare carpet figure, whether the field is required or optional; if they decline, leave an optional field blank and skip the portal when it is required; with no balcony figure, use `unit.carpetAreaSqft`, floor / total → `unit.floor` / `unit.totalFloors`,
+  area → a portal's super built-up field takes `unit.superBuiltUpAreaSqft` and when a portal has both a super built-up and another area field, fill both (owner wants both figures shown everywhere); any other area field takes `unit.carpetWithBalconiesSqft` when set, always labelled "carpet incl. balconies" (owner does not want the bare carpet figure shown); put it in the portal's built-up or area field, never in a strict RERA carpet-area field: that field takes `unit.carpetAreaSqft` only after the owner agrees to publish the bare carpet figure, whether the field is required or optional; if they decline, leave an optional field blank and skip the portal when it is required; with no balcony figure, use `unit.carpetAreaSqft`, floor / total → `unit.floor` / `unit.totalFloors`,
   furnishing → `unit.furnishing`, bathrooms/balconies → `unit.*`, parking →
-  `unit.parking`, rent → `rental.expectedRent`, deposit → `rental.securityDeposit`,
+  `unit.parking`, rent / deposit → the owner-approved price for that channel (default
+  `rental.expectedRent` / `rental.securityDeposit`; see "Pricing per channel"),
   maintenance → `rental.maintenanceMonthly`, available from → `rental.availableFrom`,
   tenant type → `rental.preferredTenants`, age / possession → `unit.possessionDate`,
   amenities → `amenities.*`, address → `location.address` (never `private.flatNumber`).
-- **Never publish:** flat number, agreement price, loan, PAN, or any claim not checked
-  on Google Maps (e.g. "opposite <IT park>", an unbuilt metro line).
+- **Never publish:** flat number, agreement price, loan, PAN, or any location claim not
+  checked on Google Maps (e.g. "opposite <IT park>", an unbuilt metro line).
 
 ## Steps per platform
 
@@ -67,14 +68,16 @@ before submitting each platform's form** (one approval can cover all five).
 6. Record in `listings/listings.json`: `status` (pending-review/live), `listingId`,
    `url`, `plan`, `postedOn`, `expiresOn` (if shown), `rentListed`; append to `log`.
 7. Facebook: post on Marketplace (Property for rent), then the local groups (see below).
-8. Delete any older ad for the same flat on that platform so tenants see one price.
-   One live ad per platform account.
+8. Once the new ad is confirmed live, delete any older ad for the same flat in the same
+   place (same portal account, Marketplace, or same group) so tenants see one price.
+   Posting once in each of several groups is fine.
 
 ## Pricing per channel
 
 - The owner sets rent per channel; never pick it yourself. The website always shows
   `rental.expectedRent` / `rental.securityDeposit`. Each platform's actual price goes in
   its `listings.json` entry as `rentListed` (portal cards on the site never show it).
+  Use that channel price in the form and in the description text for that channel.
 - When the owner says "everywhere", that means every channel in listings.json: site,
   each portal, Facebook (Marketplace post and every group post), MyGate, and the
   WhatsApp/ad text files. Make a checklist of all of them before starting.
@@ -85,14 +88,18 @@ before submitting each platform's form** (one approval can cover all five).
 
 ## Changing price on every channel
 
-1. Update property.json (`rental.*`, `lastUpdated`), market-research `recommendation`
-   (add a dated line to `reasoning`), listings.json (`rentListed`, `notes`, one `log`
-   entry per platform with `action: "price-change"`) in one PR; merge only on the
-   owner's word.
-2. Edit each live portal ad (quirks below), then open the public page and confirm the
-   new rent and deposit show.
-3. Update the shared ad text files (portal ad, Facebook, WhatsApp, MyGate) in project files.
-4. Ask before an edit that sends an ad back to review if a lead is waiting on it.
+1. Ask before an edit that sends an ad back to review if a lead is waiting on it.
+2. Edit each live channel first (portal quirks below). For portals, open the public page
+   and confirm the new rent and deposit show. Edit Facebook posts too, and update the
+   shared text files (portal ad, Facebook, WhatsApp, MyGate); tell the owner to change
+   the MyGate post in the app.
+3. Then open one PR: property.json (`rental.*`, `lastUpdated`), market-research
+   `recommendation` (dated `reasoning` line), listings.json (`notes`, one `log` entry
+   per platform with `action: "price-change"`). Set `rentListed` only for channels
+   confirmed showing the new price; for one still in review or delayed (NoBroker up to
+   12 hours), keep the old `rentListed` and say "pending ₹X" in `notes`, then update it
+   once live. Merge only on the owner's word, so the site doesn't show a new price
+   while portals show the old one.
 
 ## Portal edit quirks
 
@@ -124,11 +131,13 @@ before submitting each platform's form** (one approval can cover all five).
    buy-and-sell only (it only allows "Sell something" listings).
 4. Post the shared Facebook text with 4-5 photos. Contact is WhatsApp only through a
    `https://wa.me/<number>?text=<prefilled message>` link; no "call me". Drop links
-   where a group bans them.
+   where a group bans them only if the group allows a WhatsApp number in the text;
+   otherwise skip that group.
 5. Pace about one post every 12 minutes to avoid spam limits. Some posts wait for
    admin approval; note that.
 6. Log every group in listings.json (`facebook-groups` entry and one `log` line per group
-   with the group id and status).
+   with the group id and status). The `facebook-groups` platform value needs the schema
+   change from PR #14; until that is merged, `npm run validate` rejects it.
 7. Repost or bump only after asking the owner each time.
 
 ## MyGate
