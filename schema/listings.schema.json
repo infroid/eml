@@ -17,7 +17,7 @@
         "additionalProperties": false,
         "required": ["platform", "status"],
         "properties": {
-          "platform": { "enum": ["99acres", "magicbricks", "nobroker", "housing", "facebook-marketplace"] },
+          "platform": { "enum": ["99acres", "magicbricks", "nobroker", "housing", "facebook-marketplace", "mygate"] },
           "status": { "enum": ["not-started", "draft", "pending-review", "live", "expired", "removed", null] },
           "listingId": { "type": ["string", "null"] },
           "url": { "type": ["string", "null"] },
