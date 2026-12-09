@@ -77,9 +77,9 @@
       "postedOn": null,
       "expiresOn": null,
       "lastRefreshedOn": null,
-      "rentListed": 34000,
+      "rentListed": 35000,
       "leads": null,
-      "notes": "Posted by the owner in the MyGate app (residents only, no public URL), so no website card. Text: ₹34K rent, ₹68K deposit (owner asked for ₹34K on 9 Dec; owner must update the app post)."
+      "notes": "Posted by the owner in the MyGate app (residents only, no public URL), so no website card. Text: ₹34K rent, ₹68K deposit (owner asked for ₹34K on 9 Dec; rentListed stays 35000 until the owner confirms the app post is updated to ₹34K)."
     },
     {
       "platform": "facebook-groups",
