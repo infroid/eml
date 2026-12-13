@@ -8,6 +8,7 @@
     "validate": "node scripts/validate.mjs",
     "check": "node scripts/check-completeness.mjs",
     "new-property": "node scripts/new-property.mjs",
+    "remove-samples": "node scripts/remove-samples.mjs",
     "build": "node scripts/validate.mjs && node site/build.mjs",
     "dev": "node site/build.mjs && node site/serve.mjs"
   },

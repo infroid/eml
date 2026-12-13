@@ -1,0 +1,109 @@
+{
+  "$schema": "../../schema/property.schema.json",
+  "schemaVersion": 1,
+  "slug": "sample-delhi",
+  "status": "listed",
+  "lastUpdated": "2026-12-05",
+  "category": "residential",
+  "title": "Sample: 2 BHK in Saket, Delhi",
+  "summary": "Sample listing to show the layout. Not a real home. 2 BHK, fully furnished, in Saket.",
+  "description": "This is a sample listing. It shows how a home looks on EaseMyLease. It is not available to rent.",
+  "highlights": [],
+  "project": {
+    "name": "Sample society",
+    "developer": null,
+    "reraNumber": null,
+    "landAreaAcres": null,
+    "towers": null,
+    "floorsPerTower": null,
+    "totalUnits": null,
+    "possession": null,
+    "website": null
+  },
+  "location": {
+    "address": {
+      "line": null,
+      "locality": "Saket",
+      "city": "Delhi",
+      "state": "Delhi",
+      "pincode": null
+    },
+    "geo": {
+      "lat": null,
+      "lng": null
+    },
+    "mapsUrl": null,
+    "nearby": []
+  },
+  "unit": {
+    "propertyType": "apartment",
+    "configuration": "2 BHK",
+    "bedrooms": 2,
+    "bathrooms": 2,
+    "balconies": 1,
+    "carpetAreaSqft": null,
+    "builtUpAreaSqft": null,
+    "superBuiltUpAreaSqft": 1000,
+    "tower": null,
+    "floor": 4,
+    "totalFloors": 12,
+    "facing": null,
+    "view": null,
+    "furnishing": "fully-furnished",
+    "furnishingItems": [],
+    "flooring": null,
+    "parking": {
+      "covered": 1,
+      "open": null,
+      "twoWheeler": null
+    },
+    "powerBackup": null,
+    "waterSupply": null,
+    "gasPipeline": null,
+    "possessionDate": null
+  },
+  "rental": {
+    "expectedRent": 38000,
+    "negotiable": null,
+    "securityDeposit": 76000,
+    "maintenanceMonthly": null,
+    "maintenanceIncluded": true,
+    "availableFrom": "2026-12-05",
+    "leaseTermMonths": 11,
+    "lockInMonths": null,
+    "noticeMonths": null,
+    "annualEscalationPercent": null,
+    "preferredTenants": [
+      "family"
+    ],
+    "petsAllowed": false,
+    "nonVegAllowed": null,
+    "brokerage": "none"
+  },
+  "amenities": {
+    "society": [
+      "Lift",
+      "Security",
+      "Power backup for lifts"
+    ],
+    "unit": []
+  },
+  "media": {
+    "images": [],
+    "videos": []
+  },
+  "contact": {
+    "name": null,
+    "phone": null,
+    "whatsapp": null,
+    "email": null,
+    "publishPhone": false
+  },
+  "private": {
+    "flatNumber": null,
+    "notes": null
+  },
+  "sources": [],
+  "openQuestions": [],
+  "sample": true
+}

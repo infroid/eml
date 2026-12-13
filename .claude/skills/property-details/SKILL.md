@@ -32,6 +32,8 @@ videos as YouTube links. Facts are never guessed.
      and `unit.propertyType`. City comes from `location.address.city`; together they decide
      which website page (`/<city>/<category>/`) and WhatsApp group the property belongs to.
      A new city also goes in `site/site.config.json > cities` (see `property-website`).
+   - Real properties never set `sample`. Demo listings are `properties/sample-<city>/` with
+     `"sample": true`; `npm run remove-samples` deletes them.
      Slug format: `<project>-<city>`, kebab-case (e.g. `kohinoor-sportsville-pune`).
      For a second unit in the same project add the configuration: `kohinoor-sportsville-2bhk-pune`.
    - Existing: run `npm run check -- <slug>` to see what is missing.

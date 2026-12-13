@@ -1,0 +1,109 @@
+{
+  "$schema": "../../schema/property.schema.json",
+  "schemaVersion": 1,
+  "slug": "sample-hyderabad",
+  "status": "listed",
+  "lastUpdated": "2026-12-05",
+  "category": "residential",
+  "title": "Sample: 3 BHK in Gachibowli, Hyderabad",
+  "summary": "Sample listing to show the layout. Not a real home. 3 BHK, semi furnished, in Gachibowli.",
+  "description": "This is a sample listing. It shows how a home looks on EaseMyLease. It is not available to rent.",
+  "highlights": [],
+  "project": {
+    "name": "Sample society",
+    "developer": null,
+    "reraNumber": null,
+    "landAreaAcres": null,
+    "towers": null,
+    "floorsPerTower": null,
+    "totalUnits": null,
+    "possession": null,
+    "website": null
+  },
+  "location": {
+    "address": {
+      "line": null,
+      "locality": "Gachibowli",
+      "city": "Hyderabad",
+      "state": "Telangana",
+      "pincode": null
+    },
+    "geo": {
+      "lat": null,
+      "lng": null
+    },
+    "mapsUrl": null,
+    "nearby": []
+  },
+  "unit": {
+    "propertyType": "apartment",
+    "configuration": "3 BHK",
+    "bedrooms": 3,
+    "bathrooms": 3,
+    "balconies": 1,
+    "carpetAreaSqft": null,
+    "builtUpAreaSqft": null,
+    "superBuiltUpAreaSqft": 1650,
+    "tower": null,
+    "floor": 4,
+    "totalFloors": 12,
+    "facing": null,
+    "view": null,
+    "furnishing": "semi-furnished",
+    "furnishingItems": [],
+    "flooring": null,
+    "parking": {
+      "covered": 1,
+      "open": null,
+      "twoWheeler": null
+    },
+    "powerBackup": null,
+    "waterSupply": null,
+    "gasPipeline": null,
+    "possessionDate": null
+  },
+  "rental": {
+    "expectedRent": 40000,
+    "negotiable": null,
+    "securityDeposit": 80000,
+    "maintenanceMonthly": null,
+    "maintenanceIncluded": true,
+    "availableFrom": "2026-12-05",
+    "leaseTermMonths": 11,
+    "lockInMonths": null,
+    "noticeMonths": null,
+    "annualEscalationPercent": null,
+    "preferredTenants": [
+      "family"
+    ],
+    "petsAllowed": false,
+    "nonVegAllowed": null,
+    "brokerage": "none"
+  },
+  "amenities": {
+    "society": [
+      "Lift",
+      "Security",
+      "Power backup for lifts"
+    ],
+    "unit": []
+  },
+  "media": {
+    "images": [],
+    "videos": []
+  },
+  "contact": {
+    "name": null,
+    "phone": null,
+    "whatsapp": null,
+    "email": null,
+    "publishPhone": false
+  },
+  "private": {
+    "flatNumber": null,
+    "notes": null
+  },
+  "sources": [],
+  "openQuestions": [],
+  "sample": true
+}

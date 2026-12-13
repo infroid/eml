@@ -142,4 +142,27 @@
     document.querySelector('[data-clear]')?.addEventListener('click', () => { form.reset(); });
     apply();
   }
+
+  // Home search: City + Type -> /<city>/<type>/ (or /<city>/ when that city has no such type).
+  const sb = document.querySelector('.search-bar');
+  if (sb) {
+    const map = JSON.parse(sb.dataset.cityTypes || '{}');
+    const citySel = sb.elements.city;
+    const typeSel = sb.elements.type;
+    const sync = () => {
+      const allowed = map[citySel.value];
+      for (const o of typeSel.options) o.disabled = !!allowed && !allowed.includes(o.value);
+      if (typeSel.selectedOptions[0]?.disabled) typeSel.value = allowed[0];
+    };
+    try { const last = localStorage.getItem('eml-city'); if (last && map[last]) citySel.value = last; } catch {}
+    sync();
+    citySel.addEventListener('change', () => { sync(); try { localStorage.setItem('eml-city', citySel.value); } catch {} });
+    sb.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const city = citySel.value;
+      if (!city) { citySel.focus(); return; }
+      const ok = (map[city] || []).includes(typeSel.value);
+      location.href = new URL(`${city}/${ok ? typeSel.value + '/' : ''}`, sb.action).href;
+    });
+  }
 })();
