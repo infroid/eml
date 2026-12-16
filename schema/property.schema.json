@@ -889,6 +889,35 @@
               }
             }
           }
+        },
+        "living": {
+          "type": "array",
+          "description": "Day-to-day living cards for tenants (gate, water, clubhouse, rules, safety). Short factual lines from society notices, dated where a fact may change.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "icon",
+              "title",
+              "items"
+            ],
+            "properties": {
+              "icon": {
+                "type": "string",
+                "description": "Icon name from site/assets/icons.mjs"
+              },
+              "title": {
+                "type": "string"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              }
+            }
+          }
         }
       }
     }

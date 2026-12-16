@@ -293,7 +293,15 @@ function propertyPage({ slug, property: p, listings }) {
   </div>
 </section>`;
 
+  // ---- day-to-day living (society notices) ----
+  const living = has(tg.living)
+    ? `<section class="living wrap" id="living"><h2>Living here</h2><ul class="live-grid">${tg.living
+        .map((c) => `<li><h3>${icon(c.icon)}<span>${esc(c.title)}</span></h3><ul>${c.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></li>`)
+        .join('')}</ul>${has(tg.checkedOn) ? `<p class="c-note">From society notices, checked ${date(tg.checkedOn)}. Society rules change, so confirm with the society office.</p>` : ''}</section>`
+    : '';
+
   // ---- rent terms as cards ----
+
   const terms = [
     ['rupee', rentLine, r.maintenanceIncluded ? 'rent, maintenance incl.' : 'rent / month'],
     ['tap', !r.maintenanceIncluded && has(r.maintenanceMonthly) ? inr(r.maintenanceMonthly) : null, 'maintenance / month, extra'],
@@ -393,7 +401,7 @@ ${waLink && rentLine && p.status !== 'rented' ? `<div class="dock"><p><b>${rentL
     offers: has(r.expectedRent) ? { '@type': 'Offer', price: r.expectedRent, priceCurrency: 'INR', availability: p.status === 'rented' ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock' } : undefined,
   };
 
-  const nav = [imgs.length ? ['photos', 'Photos'] : null, mainVid ? ['video', 'Video'] : null, ['society', 'Society'], ['rent', 'Rent'], live.length ? ['listings', 'Listings'] : null, ['location', 'Location']].filter(Boolean);
+  const nav = [imgs.length ? ['photos', 'Photos'] : null, mainVid ? ['video', 'Video'] : null, ['society', 'Society'], has(tg.living) ? ['living', 'Living'] : null, ['rent', 'Rent'], live.length ? ['listings', 'Listings'] : null, ['location', 'Location']].filter(Boolean);
   return page({
     title: `${p.title} | ${SITE.name}`,
     description: p.summary ?? p.title,
@@ -405,7 +413,7 @@ ${waLink && rentLine && p.status !== 'rented' ? `<div class="dock"><p><b>${rentL
     nav,
     navCta: waLink,
     navCtaLabel: ctaLabel,
-    body: hero + factStrip + gallery + video + flat + society + termsSec + listingsSec + location + more + enquire,
+    body: hero + factStrip + gallery + video + flat + society + living + termsSec + listingsSec + location + more + enquire,
   });
 }
 
