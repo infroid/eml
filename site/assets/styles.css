@@ -29,7 +29,10 @@
   :root:not([data-theme='light']) .cards .ic,
   :root:not([data-theme='light']) .near .ic,
   :root:not([data-theme='light']) .near b,
-  :root:not([data-theme='light']) .fold summary .ic { color: var(--accent-dark); }
+  :root:not([data-theme='light']) .fold summary .ic,
+  :root:not([data-theme='light']) .live-grid h3 .ic,
+  :root:not([data-theme='light']) .contacts .c-mail,
+  :root:not([data-theme='light']) .contacts .c-emergency b { color: var(--accent-dark); }
   :root:not([data-theme='light']) .chip.on { background: var(--accent-dark); color: #0d1714; border-color: var(--accent-dark); }
 }
 
