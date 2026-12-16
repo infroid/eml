@@ -293,7 +293,15 @@ function propertyPage({ slug, property: p, listings }) {
   </div>
 </section>`;
 
+  // ---- day-to-day living (society notices) ----
+  const living = has(tg.living)
+    ? `<section class="living wrap" id="living"><h2>Living here</h2><ul class="live-grid">${tg.living
+        .map((c) => `<li><h3>${icon(c.icon)}<span>${esc(c.title)}</span></h3><ul>${c.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></li>`)
+        .join('')}</ul>${has(tg.checkedOn) ? `<p class="c-note">From society notices, checked ${date(tg.checkedOn)}. Society rules change, so confirm with the society office.</p>` : ''}</section>`
+    : '';
+
   // ---- rent terms as cards ----
+
   const terms = [
     ['rupee', rentLine, r.maintenanceIncluded ? 'rent, maintenance incl.' : 'rent / month'],
     ['tap', !r.maintenanceIncluded && has(r.maintenanceMonthly) ? inr(r.maintenanceMonthly) : null, 'maintenance / month, extra'],
@@ -311,9 +319,15 @@ function propertyPage({ slug, property: p, listings }) {
 
   // ---- everything else, folded away ----
   const spec = (rows) => `<dl class="spec">${rows.filter(([, v]) => has(v)).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
-  const fold = (id, ic, title, inner) => `<details class="fold" id="${id}"><summary>${icon(ic)}<span>${title}</span>${icon('right', 'ic chev')}</summary><div class="fold-body">${inner}</div></details>`;
+  const fold = (id, ic, title, inner, open = false) => `<details class="fold" id="${id}"${open ? ' open' : ''}><summary>${icon(ic)}<span>${title}</span>${icon('right', 'ic chev')}</summary><div class="fold-body">${inner}</div></details>`;
+  const CONTACT_GROUPS = { emergency: 'Emergency', security: 'Security desks', office: 'Society office', fire: 'Fire safety', builder: 'Builder', app: 'App support' };
+  const telHref = (n) => `tel:${n.replace(/[^\d+]/g, '')}`;
+  const contactList = (list) => `<ul class="contacts">${list
+    .map((x) => `<li class="c-${esc(x.group)}"><div><b>${esc(x.label)}</b><small>${esc(CONTACT_GROUPS[x.group] ?? '')}${x.note ? ` · ${esc(x.note)}` : ''}</small></div>${has(x.phone) ? `<a class="btn c-call" href="${esc(telHref(x.phone))}" aria-label="Call ${esc(x.label)}">${icon('phone')}<span>${esc(x.phone)}</span></a>` : ''}${has(x.email) ? `<a class="c-mail" href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}</li>`)
+    .join('')}</ul>${has(tg.checkedOn) ? `<p class="c-note">Numbers from society notices, checked ${date(tg.checkedOn)}.</p>` : ''}`;
   const more = `
 <section class="more wrap">
+  ${has(tg.contacts) ? fold('contacts', 'shield', 'Society and emergency contacts', contactList(tg.contacts), true) : ''}
   ${fold('details', 'doc', 'All flat details', spec([
     ['Tower', u.tower],
     ['Floor', has(u.floor) ? `${ordinal(u.floor)} of ${u.totalFloors ?? '?'}` : null],
@@ -387,7 +401,7 @@ ${waLink && rentLine && p.status !== 'rented' ? `<div class="dock"><p><b>${rentL
     offers: has(r.expectedRent) ? { '@type': 'Offer', price: r.expectedRent, priceCurrency: 'INR', availability: p.status === 'rented' ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock' } : undefined,
   };
 
-  const nav = [imgs.length ? ['photos', 'Photos'] : null, mainVid ? ['video', 'Video'] : null, ['society', 'Society'], ['rent', 'Rent'], live.length ? ['listings', 'Listings'] : null, ['location', 'Location']].filter(Boolean);
+  const nav = [imgs.length ? ['photos', 'Photos'] : null, mainVid ? ['video', 'Video'] : null, ['society', 'Society'], has(tg.living) ? ['living', 'Living'] : null, ['rent', 'Rent'], live.length ? ['listings', 'Listings'] : null, ['location', 'Location']].filter(Boolean);
   return page({
     title: `${p.title} | ${SITE.name}`,
     description: p.summary ?? p.title,
@@ -399,7 +413,7 @@ ${waLink && rentLine && p.status !== 'rented' ? `<div class="dock"><p><b>${rentL
     nav,
     navCta: waLink,
     navCtaLabel: ctaLabel,
-    body: hero + factStrip + gallery + video + flat + society + termsSec + listingsSec + location + more + enquire,
+    body: hero + factStrip + gallery + video + flat + society + living + termsSec + listingsSec + location + more + enquire,
   });
 }
 

@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "slug": "kohinoor-sportsville-pune",
   "status": "listed",
-  "lastUpdated": "2026-12-09",
+  "lastUpdated": "2026-12-16",
   "category": "residential",
   "title": "Semi-furnished 3 BHK at Kohinoor Sportsville, Hinjewadi Phase 3",
   "summary": "Semi-furnished 3 BHK, 1,287 sq ft super built-up (897 sq ft carpet incl. balconies), Tower 1, 3rd floor at Kohinoor Sportsville, Maan Road. Three bathrooms, fitted kitchen, inverter. Clubhouse and pool now open.",
@@ -506,6 +506,23 @@
       "url": "owner-stated:project-chat",
       "accessed": "2026-11-29",
       "note": "Owner stated super built-up area is 1,287 sq ft."
+    },
+    {
+      "fields": [
+        "tenantGuide.contacts"
+      ],
+      "url": "owner-email:kohinoor-sportsville-chs-notices",
+      "accessed": "2026-12-16",
+      "note": "Security desk numbers and facility manager from the NoBrokerHood notice of 15 Dec 2026. Office location from the tenant sticker notice (14 Nov 2026). Fire vendor number from the fire safety notice (14 Oct 2026). SSR mail from the same notice. 112/101/108 are the national and Maharashtra emergency numbers. NoBrokerHood support from the footer of its notices."
+    },
+    {
+      "fields": [
+        "tenantGuide.living",
+        "tenantGuide.charges"
+      ],
+      "url": "owner-email:kohinoor-sportsville-chs-notices",
+      "accessed": "2026-12-16",
+      "note": "Society notices: clubhouse opening (20 Nov 2026), amenities update (23 Nov), vegetable vending machine (17 Nov), vehicle sticker notices (3 and 14 Nov), PNG gas update (1 Dec), solar water timings (29 Oct), worker verification (10 Sep), common-area misuse and parking (4 Sep), fire safety (14 Oct), snake advisory (29 Sep), lift safety demo (10 Sep), terrace booking (9 Dec), minutes of the 29 Nov owners' meeting (5 Dec)."
     }
   ],
   "openQuestions": [
@@ -513,14 +530,14 @@
     "Two-wheeler parking: how many slots?"
   ],
   "tenantGuide": {
-    "checkedOn": "2026-11-29",
+    "checkedOn": "2026-12-16",
     "charges": [
       {
         "name": "Gym, swimming pool and steam room",
         "amount": 500,
         "per": "person per month",
         "paidTo": "society",
-        "note": "Announced 20 Nov 2026 for tenants (free for owners). Free for everyone until 30 Nov 2026 while the committee reviews it."
+        "note": "Announced 20 Nov 2026 for tenants (free for owners). Free for everyone until 30 Nov 2026. After the owners' meeting on 29 Nov the committee changed nothing (minutes sent 5 Dec), so the charge stands; it can still change."
       },
       {
         "name": "Other indoor games (billiards, carrom, foosball, PlayStation, shooting)",
@@ -541,7 +558,7 @@
         "amount": 100,
         "per": "sticker",
         "paidTo": "society",
-        "note": "Also ₹100 to reissue on tenant change or loss."
+        "note": "Free tenant stickers ended on 22 Nov 2026. Extra and replacement stickers are also ₹100 each."
       },
       {
         "name": "Society maintenance",
@@ -560,12 +577,136 @@
       "Society ID card with a passport-size photo for gym and pool access",
       "Vehicle RC copy to get a society sticker; vehicles without one are checked at the gate"
     ],
-    "notes": [
-      "Gym and swimming pool are closed every Tuesday for maintenance.",
-      "Solar hot water runs 6 AM to 11 AM every day in Tower 1.",
-      "The society does not allow flats to be used as company guest houses or for short stays.",
-      "Badminton, table tennis and the shooting simulator were briefly under maintenance in late Nov 2026.",
-      "The video door phone opens the tower glass entrance doors."
+    "contacts": [
+      {
+        "group": "emergency",
+        "label": "Police, fire, ambulance (all India)",
+        "phone": "112",
+        "email": null,
+        "note": "National emergency number. Fire is 101 and ambulance is 108 in Maharashtra."
+      },
+      {
+        "group": "security",
+        "label": "Main gate security desk",
+        "phone": "9922949452",
+        "email": null,
+        "note": "Emergencies and urgent security help only."
+      },
+      {
+        "group": "security",
+        "label": "Tower 1 security desk",
+        "phone": "9922949461",
+        "email": null,
+        "note": "Emergencies and urgent security help only."
+      },
+      {
+        "group": "security",
+        "label": "Tower 2 security desk",
+        "phone": "9922949463",
+        "email": null,
+        "note": "Emergencies and urgent security help only."
+      },
+      {
+        "group": "security",
+        "label": "Tower 4 security desk",
+        "phone": "9922949451",
+        "email": null,
+        "note": "Emergencies and urgent security help only."
+      },
+      {
+        "group": "office",
+        "label": "Facility manager: Mr. Pabitra Nayak",
+        "phone": null,
+        "email": "officemanagersportsvillechs@gmail.com",
+        "note": "For requests and complaints, write to the office or visit it. Do not instruct security guards directly."
+      },
+      {
+        "group": "office",
+        "label": "Society office",
+        "phone": null,
+        "email": "officemanagersportsvillechs@gmail.com",
+        "note": "Tower 2, 1st floor, entrance office. Vehicle stickers, tenant registration and amenity booking."
+      },
+      {
+        "group": "fire",
+        "label": "Fire safety vendor",
+        "phone": "7028883755",
+        "email": null,
+        "note": "For smoke detector or sprinkler checks and repairs. Tell the facility manager before any interior work."
+      },
+      {
+        "group": "builder",
+        "label": "Builder service team (SSR)",
+        "phone": null,
+        "email": "ssr@kohinoorpune.com",
+        "note": "Raise a ticket here for defects in the flat or building systems."
+      },
+      {
+        "group": "app",
+        "label": "NoBrokerHood app support",
+        "phone": "+919119300000",
+        "email": "hello@nobrokerhood.com",
+        "note": "Visitor approvals, app login and document upload. The society runs gate entry through this app."
+      }
+    ],
+    "living": [
+      {
+        "icon": "doorphone",
+        "title": "Gate and visitors",
+        "items": [
+          "Guests, deliveries and domestic staff are approved in the NoBrokerHood app.",
+          "The video door phone opens the tower entrance doors.",
+          "Vehicles need a society sticker, or they are stopped at the main gate.",
+          "Guards may ask for ID at the gate. The society asks residents to stay patient."
+        ]
+      },
+      {
+        "icon": "sun",
+        "title": "Water and power",
+        "items": [
+          "Solar hot water runs 6 AM to 11 AM every day in Towers 1, 2 and 4.",
+          "Please do not leave taps running while waiting for hot water."
+        ]
+      },
+      {
+        "icon": "pool",
+        "title": "Clubhouse and games",
+        "items": [
+          "Gym, swimming pool and steam room. Gym and pool are closed on Tuesdays.",
+          "Carrom, billiards, foosball, PlayStation and a shooting simulator.",
+          "Multipurpose hall and clubhouse terrace can be booked. Terrace bookings opened 15 Dec 2026.",
+          "Gym, pool and steam room need a society membership card with a passport photo."
+        ]
+      },
+      {
+        "icon": "shopping",
+        "title": "Daily needs",
+        "items": [
+          "A vegetable vending machine opened inside the society on 19 Nov 2026.",
+          "Piped gas (PNG): pipeline work was due to start in early Dec 2026 and should take 2 to 3 months.",
+          "For PNG forms, wait for the committee. The society warns about fake online forms."
+        ]
+      },
+      {
+        "icon": "check",
+        "title": "House rules",
+        "items": [
+          "Domestic help and workers need police verification or agency papers, given to the security desk.",
+          "Do not use common-area power points, and do not dump food or waste in the drains.",
+          "Do not park in front of the Tower 1 and Tower 2 parking gates.",
+          "Tell the facility manager before any interior work.",
+          "Flats cannot be used as company guest houses or for short stays."
+        ]
+      },
+      {
+        "icon": "shield",
+        "title": "Safety",
+        "items": [
+          "Do not remove or cover smoke detectors or sprinklers. Report faults to the builder service team.",
+          "Keep children out of bushes and dark corners after sunset. A snake was seen near the podium in Sep 2026.",
+          "Lifts are by Schindler. The society ran a lift safety demo in Sep 2026."
+        ]
+      }
     ]
   }
 }

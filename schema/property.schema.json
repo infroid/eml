@@ -843,6 +843,81 @@
             "type": "string"
           },
           "description": "Practical things to know: timings, rules, restrictions."
+        },
+        "contacts": {
+          "type": "array",
+          "description": "Society and emergency contacts for tenants. Take from society notices only; never invent numbers. Shown on the public page, so list only numbers the society issues to residents for general use.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "group",
+              "label"
+            ],
+            "properties": {
+              "group": {
+                "enum": [
+                  "emergency",
+                  "security",
+                  "office",
+                  "fire",
+                  "builder",
+                  "app"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "phone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "email": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "email"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "living": {
+          "type": "array",
+          "description": "Day-to-day living cards for tenants (gate, water, clubhouse, rules, safety). Short factual lines from society notices, dated where a fact may change.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "icon",
+              "title",
+              "items"
+            ],
+            "properties": {
+              "icon": {
+                "type": "string",
+                "description": "Icon name from site/assets/icons.mjs"
+              },
+              "title": {
+                "type": "string"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              }
+            }
+          }
         }
       }
     }
