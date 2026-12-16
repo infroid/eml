@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "slug": "kohinoor-sportsville-pune",
   "status": "listed",
-  "lastUpdated": "2026-12-09",
+  "lastUpdated": "2026-12-16",
   "category": "residential",
   "title": "Semi-furnished 3 BHK at Kohinoor Sportsville, Hinjewadi Phase 3",
   "summary": "Semi-furnished 3 BHK, 1,287 sq ft super built-up (897 sq ft carpet incl. balconies), Tower 1, 3rd floor at Kohinoor Sportsville, Maan Road. Three bathrooms, fitted kitchen, inverter. Clubhouse and pool now open.",
@@ -506,6 +506,14 @@
       "url": "owner-stated:project-chat",
       "accessed": "2026-11-29",
       "note": "Owner stated super built-up area is 1,287 sq ft."
+    },
+    {
+      "fields": [
+        "tenantGuide.contacts"
+      ],
+      "url": "owner-email:kohinoor-sportsville-chs-notices",
+      "accessed": "2026-12-16",
+      "note": "Security desk numbers and facility manager from the NoBrokerHood notice of 15 Dec 2026. Office location from the tenant sticker notice (14 Nov 2026). Fire vendor number from the fire safety notice (14 Oct 2026). SSR mail from the same notice. 112/101/108 are the national and Maharashtra emergency numbers. NoBrokerHood support from the footer of its notices."
     }
   ],
   "openQuestions": [
@@ -513,7 +521,7 @@
     "Two-wheeler parking: how many slots?"
   ],
   "tenantGuide": {
-    "checkedOn": "2026-11-29",
+    "checkedOn": "2026-12-16",
     "charges": [
       {
         "name": "Gym, swimming pool and steam room",
@@ -565,7 +573,80 @@
       "Solar hot water runs 6 AM to 11 AM every day in Tower 1.",
       "The society does not allow flats to be used as company guest houses or for short stays.",
       "Badminton, table tennis and the shooting simulator were briefly under maintenance in late Nov 2026.",
-      "The video door phone opens the tower glass entrance doors."
+      "The video door phone opens the tower glass entrance doors.",
+      "Do not give instructions to security guards directly. Raise requests with the facility manager or at the society office."
+    ],
+    "contacts": [
+      {
+        "group": "emergency",
+        "label": "Police, fire, ambulance (all India)",
+        "phone": "112",
+        "email": null,
+        "note": "National emergency number. Fire is 101 and ambulance is 108 in Maharashtra."
+      },
+      {
+        "group": "security",
+        "label": "Main gate security desk",
+        "phone": "9922949452",
+        "email": null,
+        "note": "Emergencies and urgent security help only."
+      },
+      {
+        "group": "security",
+        "label": "Tower 1 security desk",
+        "phone": "9922949461",
+        "email": null,
+        "note": "Emergencies and urgent security help only."
+      },
+      {
+        "group": "security",
+        "label": "Tower 2 security desk",
+        "phone": "9922949463",
+        "email": null,
+        "note": "Emergencies and urgent security help only."
+      },
+      {
+        "group": "security",
+        "label": "Tower 4 security desk",
+        "phone": "9922949451",
+        "email": null,
+        "note": "Emergencies and urgent security help only."
+      },
+      {
+        "group": "office",
+        "label": "Facility manager: Mr. Pabitra Nayak",
+        "phone": null,
+        "email": "officemanagersportsvillechs@gmail.com",
+        "note": "For requests and complaints, write to the office or visit it. Do not instruct security guards directly."
+      },
+      {
+        "group": "office",
+        "label": "Society office",
+        "phone": null,
+        "email": "officemanagersportsvillechs@gmail.com",
+        "note": "Tower 2, 1st floor, entrance office. Vehicle stickers, tenant registration and amenity booking."
+      },
+      {
+        "group": "fire",
+        "label": "Fire safety vendor",
+        "phone": "7028883755",
+        "email": null,
+        "note": "For smoke detector or sprinkler checks and repairs. Tell the facility manager before any interior work."
+      },
+      {
+        "group": "builder",
+        "label": "Builder service team (SSR)",
+        "phone": null,
+        "email": "ssr@kohinoorpune.com",
+        "note": "Raise a ticket here for defects in the flat or building systems."
+      },
+      {
+        "group": "app",
+        "label": "NoBrokerHood app support",
+        "phone": "+919119300000",
+        "email": "hello@nobrokerhood.com",
+        "note": "Visitor approvals, app login and document upload. The society runs gate entry through this app."
+      }
     ]
   }
 }

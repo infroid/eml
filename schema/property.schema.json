@@ -843,6 +843,52 @@
             "type": "string"
           },
           "description": "Practical things to know: timings, rules, restrictions."
+        },
+        "contacts": {
+          "type": "array",
+          "description": "Society and emergency contacts for tenants. Take from society notices only; never invent numbers. Shown on the public page, so list only numbers the society issues to residents for general use.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "group",
+              "label"
+            ],
+            "properties": {
+              "group": {
+                "enum": [
+                  "emergency",
+                  "security",
+                  "office",
+                  "fire",
+                  "builder",
+                  "app"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "phone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "email": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "email"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
         }
       }
     }

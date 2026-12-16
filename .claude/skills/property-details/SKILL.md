@@ -112,5 +112,11 @@ properties/<slug>/media/
   vehicle sticker) and practical notes (timings, rules). Take these only from society
   notices in the owner's email or from the owner; set `checkedOn` to today. Re-check
   before each listing round because societies change charges.
+- `tenantGuide.contacts`: society and emergency contacts (security desks, office and facility
+  manager, fire vendor, builder service mail, app support). Groups: emergency, security,
+  office, fire, builder, app. Take them only from society notices; note the notice date in
+  `sources`. They are shown publicly in an open "Society and emergency contacts" section, so
+  leave out personal numbers (committee members, builder relationship managers) and anything
+  from the builder dispute file. Re-check each listing round, since numbers change.
 - `theme`: `accent`/`accentDark` colours, plus `flatFeatures` and `societyFeatures`:
   short icon tiles (`{icon, label}`, label 2-3 words) for the property page.

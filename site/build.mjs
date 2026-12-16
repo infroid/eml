@@ -311,9 +311,15 @@ function propertyPage({ slug, property: p, listings }) {
 
   // ---- everything else, folded away ----
   const spec = (rows) => `<dl class="spec">${rows.filter(([, v]) => has(v)).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
-  const fold = (id, ic, title, inner) => `<details class="fold" id="${id}"><summary>${icon(ic)}<span>${title}</span>${icon('right', 'ic chev')}</summary><div class="fold-body">${inner}</div></details>`;
+  const fold = (id, ic, title, inner, open = false) => `<details class="fold" id="${id}"${open ? ' open' : ''}><summary>${icon(ic)}<span>${title}</span>${icon('right', 'ic chev')}</summary><div class="fold-body">${inner}</div></details>`;
+  const CONTACT_GROUPS = { emergency: 'Emergency', security: 'Security desks', office: 'Society office', fire: 'Fire safety', builder: 'Builder', app: 'App support' };
+  const telHref = (n) => `tel:${n.replace(/[^\d+]/g, '')}`;
+  const contactList = (list) => `<ul class="contacts">${list
+    .map((x) => `<li class="c-${esc(x.group)}"><div><b>${esc(x.label)}</b><small>${esc(CONTACT_GROUPS[x.group] ?? '')}${x.note ? ` · ${esc(x.note)}` : ''}</small></div>${has(x.phone) ? `<a class="btn c-call" href="${esc(telHref(x.phone))}" aria-label="Call ${esc(x.label)}">${icon('phone')}<span>${esc(x.phone)}</span></a>` : ''}${has(x.email) ? `<a class="c-mail" href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}</li>`)
+    .join('')}</ul>${has(tg.checkedOn) ? `<p class="c-note">Numbers from society notices, checked ${date(tg.checkedOn)}.</p>` : ''}`;
   const more = `
 <section class="more wrap">
+  ${has(tg.contacts) ? fold('contacts', 'shield', 'Society and emergency contacts', contactList(tg.contacts), true) : ''}
   ${fold('details', 'doc', 'All flat details', spec([
     ['Tower', u.tower],
     ['Floor', has(u.floor) ? `${ordinal(u.floor)} of ${u.totalFloors ?? '?'}` : null],
