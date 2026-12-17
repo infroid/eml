@@ -12,9 +12,9 @@
       "postedOn": "2026-11-29",
       "expiresOn": null,
       "lastRefreshedOn": null,
-      "rentListed": 34000,
+      "rentListed": 34999,
       "leads": null,
-      "notes": "Relisted 29 Nov 2026 at ₹38K with 897 carpet and 1,287 super built-up. Old listing W94548002 deleted. Rent cut to ₹33K on 7 Dec 2026, then set to ₹35K (deposit ₹70K) the same day to match the website. Set to ₹34K, deposit ₹68K (2x) on 9 Dec 2026."
+      "notes": "Relisted 29 Nov 2026 at ₹38K with 897 carpet and 1,287 super built-up. Old listing W94548002 deleted. Rent cut to ₹33K on 7 Dec 2026, then set to ₹35K (deposit ₹70K) the same day to match the website. Set to ₹34K, deposit ₹68K (2x) on 9 Dec 2026. Set to ₹34,999, deposit ₹68K on 17 Dec 2026 (owner request). 99acres removed 1 photo on 29 Nov 2026 (kitchen cutlery drawer, reason \"Irrelevant Images\"). 3 photos added 17 Dec 2026 (19 live)."
     },
     {
       "platform": "magicbricks",
@@ -27,7 +27,7 @@
       "lastRefreshedOn": null,
       "rentListed": null,
       "leads": null,
-      "notes": "Skipped on 29 Nov 2026."
+      "notes": "A listing exists on MagicBricks with no photos (photo-request alerts 28 Nov and 3 Dec 2026). Browser tool is blocked on magicbricks.com; owner to upload photos. Earlier note: skipped on 29 Nov 2026."
     },
     {
       "platform": "nobroker",
@@ -38,9 +38,9 @@
       "postedOn": "2026-11-29",
       "expiresOn": null,
       "lastRefreshedOn": null,
-      "rentListed": 34000,
+      "rentListed": 34999,
       "leads": null,
-      "notes": "Relisted 29 Nov 2026 at ₹38K. Earlier ₹42K listing (105 views, 2 contacts) was deactivated 2026-11-07. Rent cut to ₹33K on 7 Dec 2026, then set to ₹35K (deposit ₹70K) the same day to match the website. Set to ₹34K, deposit ₹68K (2x) on 9 Dec 2026."
+      "notes": "Relisted 29 Nov 2026 at ₹38K. Earlier ₹42K listing (105 views, 2 contacts) was deactivated 2026-11-07. Rent cut to ₹33K on 7 Dec 2026, then set to ₹35K (deposit ₹70K) the same day to match the website. Set to ₹34K, deposit ₹68K (2x) on 9 Dec 2026. Set to ₹34,999, deposit ₹68K on 17 Dec 2026 (owner request)."
     },
     {
       "platform": "housing",
@@ -53,7 +53,7 @@
       "lastRefreshedOn": null,
       "rentListed": 34000,
       "leads": null,
-      "notes": "Live 2 Dec 2026 at ₹38K after review. Rent cut to ₹33K on 7 Dec 2026, then set to ₹35K (deposit ₹70K) the same day to match the website. Set to ₹34K, deposit ₹68K (2x) on 9 Dec 2026."
+      "notes": "Live 2 Dec 2026 at ₹38K after review. Rent cut to ₹33K on 7 Dec 2026, then set to ₹35K (deposit ₹70K) the same day to match the website. Set to ₹34K, deposit ₹68K (2x) on 9 Dec 2026. 17 Dec 2026: owner approved ₹34,999 but Housing.com was signed out in the browser; edit pending (owner to log in)."
     },
     {
       "platform": "facebook-marketplace",
@@ -96,6 +96,24 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-12-17",
+      "platform": "99acres",
+      "action": "price-change",
+      "note": "Rent ₹34,999, deposit ₹68K (owner request)"
+    },
+    {
+      "date": "2026-12-17",
+      "platform": "nobroker",
+      "action": "price-change",
+      "note": "Rent ₹34,999, deposit ₹68K (owner request); verified live on the public page"
+    },
+    {
+      "date": "2026-12-17",
+      "platform": "99acres",
+      "action": "photos",
+      "note": "Added 3 photos (common bathroom, clubhouse view, wide master bedroom); 19 live. Removed 29 Nov: kitchen cutlery drawer, 'Irrelevant Images'"
+    },
     {
       "date": "2026-12-09",
       "platform": "housing",
