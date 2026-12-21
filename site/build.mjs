@@ -180,7 +180,7 @@ function propertyPage({ slug, property: p, listings }) {
   const waText = encodeURIComponent(`Hi, I saw your listing "${p.title}" and would like to arrange a visit.`);
   const waLink = wa ? `https://wa.me/${wa.replace(/\D/g, '')}?text=${waText}` : null;
   const showPhone = c.publishPhone && c.phone;
-  const ctaLabel = p.status === 'rented' ? 'Ask about availability' : 'Book a visit';
+  const ctaLabel = p.status === 'rented' ? 'Contact the owner' : 'Book a visit';
   const rentLine = inr(r.expectedRent);
   const tg = p.tenantGuide ?? {};
   const imgs = p.media.images;
@@ -377,8 +377,8 @@ function propertyPage({ slug, property: p, listings }) {
   const enquire = `
 <section class="enquire" id="enquire">
   <div class="wrap">
-    <h2>${p.status === 'rented' ? 'Rented' : 'See it this week'}</h2>
-    <p>${p.status === 'rented' ? 'Message us to hear when it frees up.' : 'Visits by appointment, weekends included.'}</p>
+    <h2>${p.status === 'rented' ? 'Questions?' : 'See it this week'}</h2>
+    <p>${p.status === 'rented' ? 'Message the owner about the flat or the society.' : 'Visits by appointment, weekends included.'}</p>
     <div class="cta">${waBtn('btn btn-light', 'WhatsApp')}${showPhone ? `<a class="btn btn-line" href="tel:${esc(c.phone)}">${icon('phone')}<span>Call</span></a>` : ''}</div>
     ${portalLinks}
   </div>
