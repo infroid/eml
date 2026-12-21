@@ -177,7 +177,7 @@ function propertyPage({ slug, property: p, listings }) {
   const cover = coverImage(p);
   const canonical = new URL(`${slug}/`, SITE.baseUrl).href;
   const wa = c.whatsapp ?? (c.publishPhone ? c.phone : null);
-  const waText = encodeURIComponent(`Hi, I saw your listing "${p.title}" and would like to arrange a visit.`);
+  const waText = encodeURIComponent(p.status === 'rented' ? `Hi, I have a question about "${p.title}".` : `Hi, I saw your listing "${p.title}" and would like to arrange a visit.`);
   const waLink = wa ? `https://wa.me/${wa.replace(/\D/g, '')}?text=${waText}` : null;
   const showPhone = c.publishPhone && c.phone;
   const ctaLabel = p.status === 'rented' ? 'Contact the owner' : 'Book a visit';
