@@ -18,10 +18,10 @@ Owners list a property in minutes and run the rent-out steps in one place. Tenan
 | Files | R2 10 GB, egress free | 1 GB, 5 GB egress | R2 10 GB |
 | Auth | none built in (build or add library) | built in, 50k MAU | Supabase |
 | Pauses when idle | no | yes, after 1 week | yes |
-| Backups | export by script | none on Free | none on Free |
+| Backups | Time Travel: restore to any minute in last 7 days on Free (30 on Paid); plus our own script exports | none on Free | none on Free |
 | Next step up | Workers Paid $5/month | Pro $25/month | both |
 
-Sources: [Cloudflare plans](https://www.cloudflare.com/plans.md), [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/index.md), [R2 pricing](https://developers.cloudflare.com/r2/pricing), [D1 enforcement notice](https://developers.cloudflare.com/changelog/post/2026-09-01-d1-free-tier-limit-enforcement/), [Supabase pricing](https://supabase.com/pricing.md).
+Sources: [Cloudflare plans](https://www.cloudflare.com/plans.md), [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/index.md), [R2 pricing](https://developers.cloudflare.com/r2/pricing), [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/), [D1 enforcement notice](https://developers.cloudflare.com/changelog/post/2026-09-01-d1-free-tier-limit-enforcement/), [Supabase pricing](https://supabase.com/pricing.md).
 
 Catches:
 - D1 on Free fails queries after the daily limit (enforced from 1 Sep 2026) until midnight UTC. Data is safe; the site's dynamic parts go down for the rest of the day.
@@ -51,7 +51,7 @@ Owner flow, 5 screens, phone first:
 
 Rent-out tracker per listing: Enquiry → Visit → Screening → Agreement → Registration → Police verification → Society NOC → Move-in. Each step has a short checklist and a template. Legal templates need a lawyer's check; EML is not a lawyer.
 
-Tenant side stays as decided: search by city and type, call or portal link, no WhatsApp on tenant pages.
+Tenant side keeps Aman's 5 Dec rule: search by city and type, call or portal link, no WhatsApp on tenant pages. This differs from `docs/product-plan.md`, which has verified-account WhatsApp contact, and from the current site build; see open decisions.
 
 ## Costs
 - Hosting: ₹0 on Free plans. Domain already owned.
@@ -63,7 +63,12 @@ Tenant side stays as decided: search by city and type, call or portal link, no W
 2. Rent-out flow: enquiry inbox, viewing slots, tracker, agreement and checklist templates.
 3. Growth: rent suggestions from collected data, portal kit, WhatsApp OTP and alerts, paid tiers.
 
+## Decided
+- 22 Dec 2026, Aman: Cloudflare only, web-first. Replaces the Flutter + Supabase plan. See `docs/decisions.md`.
+
 ## Open decisions
 - Marketplace for other owners from day one, or Aman's own properties first? (Assumed: Aman's network first, moderated.)
-- Replace the Flutter + Supabase plan with web-first Cloudflare, and allow the rent-out tracker? (Recommended: yes, as a decision in `docs/decisions.md` once approved.)
+- Allow the rent-out tracker, which the old spec excluded? (Recommended: yes, phase 2.)
+- Tenant contact: keep call/portal link (Aman's 5 Dec rule) or follow the spec's verified-account WhatsApp contact? Proposed: keep call/portal link.
+- Identity: the spec requires phone verification, passkey enrolment and fresh passkey proof for listing submission. Phase 1 here defers all three (Google sign-in plus manual review). Approve the deferral?
 - JSON in git vs D1 as source of truth. Proposed: D1 is live truth; nightly export to JSON in the repo as backup.
