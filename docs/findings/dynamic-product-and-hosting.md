@@ -29,8 +29,8 @@ Catches:
 
 ## Recommendation: Cloudflare only, web first
 - Pages/Workers static assets for the shell (already used).
-- One Worker (Hono) as API and for server-rendering listing pages, cached at the edge for SEO.
-- D1 for data, R2 for photos, Turnstile against bots, Cloudflare Access for the admin queue, Cron Trigger for 30-day "still available?" reminders.
+- One Worker (Hono) as API and MCP server, and for server-rendering listing pages, cached at the edge for SEO.
+- D1 for data, R2 for photos, Turnstile against bots, Cloudflare Access for the admin queue, a GitHub Actions tick for 30-day "still available?" reminders (Pages has no scheduler).
 - Trade-off: no Row Level Security or ready auth. Every permission check lives in Worker code, so it needs tests.
 
 Capacity (assumed): an indexed search reads about 50 rows, so 5M reads/day ≈ 100k searches/day. The 100k Worker requests/day cap binds first. That fits thousands of daily visitors. Photos at ~3 MB per listing (about 20 web-size images) fit ~3,000 listings in 10 GB. Resize in the browser before upload; Cloudflare Images allows only 5,000 transformations/month free.
@@ -40,6 +40,24 @@ Upgrade trigger: sustained traffic near 70% of any daily cap. Then Workers Paid 
 Why not Supabase now: its free pausing and missing backups. Why not the hybrid: it keeps those problems and adds a second vendor.
 
 Not checked: Firebase, Neon, Vercel. Vercel Hobby is non-commercial (assumed; verify before considering).
+
+## Pattern to follow: foundation.infroid.in (Aman, 22 Dec)
+Read from `infroid/infroid-foundation` (its `CLAUDE.md`, `docs/decisions.md`, `docs/deploy.md`, `worker/`). The site itself is not reachable from this container.
+- One Cloudflare Pages project, Git-connected, in advanced mode: the Worker (Hono, TypeScript) is bundled to `dist/_worker.js` and serves `/api`, `/auth`, `/media`, `/mcp`; everything else is the static site.
+- Web: Preact + Vite SPA with its own design-system tokens. Data: D1 (migrations applied by hand), KV for OAuth state and media, Workers AI binding.
+- MCP server at `/mcp` using `@modelcontextprotocol/sdk` (web-standard streamable HTTP) with `@cloudflare/workers-oauth-provider`. Tools run with the signed-in user's own permissions, so the web app and the AI assistant share one set of services and checks. Tools there: `search_needs`, `get_need`, `submit_need`, `accept_need`, `my_needs`, and similar.
+- Auth: Google/Apple sign-in, then WhatsApp OTP before sensitive actions; phone numbers AES-GCM encrypted plus keyed HMAC, never logged; Turnstile and rate limits.
+- Lessons that change this plan:
+  - R2 needs a billing profile on the account, so foundation keeps media in KV for now. My "R2 is free" line holds only after a card is on file.
+  - Pages has no scheduler. Foundation runs a 10-minute GitHub Actions call to `/api/tick`. Use the same for the 30-day reminders, not a Cron Trigger.
+  - D1's 5M reads/day cap forced foundation to cache public lists for 10 minutes at the edge. Do the same here from day one.
+  - The Worker and D1 free limits are per Cloudflare account (my reading of the docs; verify). If EML shares the account with foundation, they share 100k requests/day and 5M row reads/day. Workers Paid ($5/month) covers the whole account and, with the billing profile, also unlocks R2. Decide before EML goes live.
+
+### Proposed EML shape
+- Same layout in `infroid/eml`: `web/`, `worker/`, `migrations/`, existing `site/` kept until the SPA replaces it. Own D1 database and own Pages project (already Git-connected).
+- Reuse by copying foundation's auth, OTP, phone-crypto, rate-limit, Turnstile and MCP/OAuth code (assumed: separate repos, so copy first; extract a shared package only if a third product needs it).
+- MCP tools (draft): `create_listing_draft`, `update_listing`, `add_photo`, `suggest_rent`, `submit_listing_for_review`, `set_availability`, `list_enquiries`, `update_rent_status`, `search_listings`, `get_listing`. Publishing stays behind manual EML review and the owner's own confirmation; no tool posts to portals or messages tenants.
+- Private fields (owner phone, exact unit number, documents) never appear in public tools or pages unless the owner approves.
 
 ## Product: make listing and renting simple
 Owner flow, 5 screens, phone first:
@@ -65,6 +83,7 @@ Tenant side keeps Aman's 5 Dec rule: search by city and type, call or portal lin
 
 ## Decided
 - 22 Dec 2026, Aman: Cloudflare only, web-first. Replaces the Flutter + Supabase plan. See `docs/decisions.md`.
+- 22 Dec 2026, Aman: follow foundation.infroid.in: web app plus an MCP server so AI assistants can act. See the pattern section.
 
 ## Open decisions
 - Marketplace for other owners from day one, or Aman's own properties first? (Assumed: Aman's network first, moderated.)
