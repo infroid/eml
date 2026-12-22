@@ -51,7 +51,7 @@ Read from `infroid/infroid-foundation` (its `CLAUDE.md`, `docs/decisions.md`, `d
   - R2 needs a billing profile on the account, so foundation keeps media in KV for now. My "R2 is free" line holds only after a card is on file.
   - Pages has no scheduler. Foundation runs a 10-minute GitHub Actions call to `/api/tick`. Use the same for the 30-day reminders, not a Cron Trigger.
   - D1's 5M reads/day cap forced foundation to cache public lists for 10 minutes at the edge. Do the same here from day one.
-  - The Worker and D1 free limits are per Cloudflare account (my reading of the docs; verify). If EML shares the account with foundation, they share 100k requests/day and 5M row reads/day. Workers Paid ($5/month) covers the whole account and, with the billing profile, also unlocks R2. Decide before EML goes live.
+  - The Worker and D1 free limits are per Cloudflare account (my reading of the docs; verify). If EML shares the account with foundation, they share 100k requests/day and 5M row reads/day. Workers Paid ($5/month) covers the whole account and, with the billing profile, also unlocks R2. Decided 22 Dec (Aman): share the limits for now, move EML to its own Cloudflare account later, and pay for hosting only once demand shows. Until then keep edge caching on and watch the daily counters on both products.
 
 ### Proposed EML shape
 - Same layout in `infroid/eml`: `web/`, `worker/`, `migrations/`, existing `site/` kept until the SPA replaces it. Own D1 database and own Pages project (already Git-connected).
@@ -83,6 +83,7 @@ Tenant side keeps Aman's 5 Dec rule: search by city and type, call or portal lin
 
 ## Decided
 - 22 Dec 2026, Aman: Cloudflare only, web-first. Replaces the Flutter + Supabase plan. See `docs/decisions.md`.
+- 22 Dec 2026, Aman: share the free Cloudflare limits with foundation for now; separate accounts later; pay only when demand shows.
 - 22 Dec 2026, Aman: follow foundation.infroid.in: web app plus an MCP server so AI assistants can act. See the pattern section.
 
 ## Open decisions
