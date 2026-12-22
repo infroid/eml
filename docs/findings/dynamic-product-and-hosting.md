@@ -59,6 +59,13 @@ Read from `infroid/infroid-foundation` (its `CLAUDE.md`, `docs/decisions.md`, `d
 - MCP tools (draft): `create_listing_draft`, `update_listing`, `add_photo`, `suggest_rent`, `submit_listing_for_review`, `set_availability`, `list_enquiries`, `update_rent_status`, `search_listings`, `get_listing`. Publishing stays behind manual EML review and the owner's own confirmation; no tool posts to portals or messages tenants.
 - Private fields (owner phone, exact unit number, documents) never appear in public tools or pages unless the owner approves.
 
+### Photo storage (verified 22 Dec)
+- R2 does give 10 GB-month free with free egress, but you must first add an R2 subscription through checkout, which needs a billing profile with a payment method ([R2 get started](https://developers.cloudflare.com/r2/get-started/index.md), [subscription changelog](https://developers.cloudflare.com/changelog/post/2026-11-25-activate-pay-as-you-go-cli-mcp/)). Within the free usage nothing is charged; the card matters only beyond it.
+- No card needed: Workers KV Free ([limits](https://developers.cloudflare.com/kv/platform/limits/)): 1 GB per account, 100,000 reads/day, 1,000 writes/day, values up to 25 MiB. At about 3 MB per listing (assumed) that is roughly 300 listings; each photo in two sizes costs 2 writes, so about 500 photos/day. Serve with long cache headers so reads stay low.
+- KV limits are per account (my reading), and foundation's media already uses this account's 1 GB, so the real room is smaller until accounts are split.
+- Other free options (limits from memory, not checked): Backblaze B2 (10 GB), Cloudinary free plan (about 25 GB, resizes images), the git repo (slow, about 1 GB).
+- Decided 22 Dec (Aman): KV now, move to R2 when a card is added (a copy job).
+
 ## Product: make listing and renting simple
 Owner flow, 5 screens, phone first:
 1. Sign in with Google (free). Phone/WhatsApp OTP comes later.
