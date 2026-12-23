@@ -142,6 +142,8 @@ export function missingForSubmit(row: ListingRow, photos: PhotoRow[]): string[] 
     ['contact.phone', priv.contact?.phone],
   ];
   const missing = need.filter(([, v]) => v === undefined || v === null || v === '').map(([k]) => k);
+  // Tenants must have a way to reach the owner: a published phone number, or at least one portal link.
+  if (!priv.contact?.publishPhone && !(d.portalLinks ?? []).length) missing.push('contact method (publish your phone number or add a portal link)');
   if (photos.length < MIN_PHOTOS_TO_SUBMIT) missing.push(`photos (need ${MIN_PHOTOS_TO_SUBMIT}, have ${photos.length})`);
   return missing;
 }

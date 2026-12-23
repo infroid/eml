@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { type Me, api, shrink, youtubeId } from './api';
 
 const ROOMS = ['living', 'bedroom', 'kitchen', 'bathroom', 'balcony', 'view', 'entry', 'other'];
+const PLATFORMS = ['99acres', 'magicbricks', 'nobroker', 'housing', 'facebook', 'other'];
 const CONFIG = ['1 RK', '1 BHK', '2 BHK', '3 BHK', '4 BHK', '5 BHK'];
 
 type F = Record<string, any>;
@@ -16,6 +17,7 @@ function toPayload(f: F) {
     rental: { expectedRent: num(f.rent), securityDeposit: num(f.deposit), availableFrom: f.availableFrom || undefined, negotiable: !!f.negotiable },
     contact: { name: f.contactName, phone: f.phone, publishPhone: !!f.publishPhone },
     flatNumber: f.flatNumber || null,
+    portalLinks: (f.portals ?? []).filter((p: F) => p.url?.trim()).map((p: F) => ({ platform: p.platform, url: p.url.trim() })),
   };
   const strip = (o: F): F => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== '' && !(typeof v === 'number' && Number.isNaN(v))).map(([k, v]) => [k, v && typeof v === 'object' && !Array.isArray(v) ? strip(v) : v]));
   return strip(out);
@@ -50,6 +52,7 @@ function fromListing(l: F): F {
     furnishing: l.unit?.furnishing ?? 'semi-furnished',
     rent: l.rental?.expectedRent ?? '', deposit: l.rental?.securityDeposit ?? '', availableFrom: l.rental?.availableFrom ?? '', negotiable: !!l.rental?.negotiable,
     contactName: l.contact?.name ?? '', phone: l.contact?.phone ?? '', publishPhone: !!l.contact?.publishPhone,
+    portals: [...(l.portalLinks ?? []), ...Array(Math.max(0, 2 - (l.portalLinks ?? []).length)).fill({ platform: 'nobroker', url: '' })].map((p: F) => ({ ...p })),
     flatNumber: l.flatNumber ?? '', video: l.videos?.[0]?.youtubeId ? `https://youtu.be/${l.videos[0].youtubeId}` : '',
   };
 }
@@ -65,6 +68,7 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
   const [hint, setHint] = useState<any>(null);
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const note = (kind: string, text: string) => setMsg({ kind, text });
+  const setPortal = (i: number, patch: F) => setF({ ...f, portals: f.portals.map((p: F, j: number) => (j === i ? { ...p, ...patch } : p)) });
 
   useEffect(() => {
     if (!initialId) return;
@@ -99,23 +103,26 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
     if (!files?.length) return;
     const lid = id ?? (await save());
     if (!lid) return;
-    setBusy(true);
+    setBusy(true); setMsg(null);
+    let failure = '';
     try {
       for (const file of Array.from(files)) {
         const blob = await shrink(file);
         await api('POST', `/api/listings/${lid}/photos?room=${ROOMS[ROOMS.length - 1]}`, undefined, blob);
       }
-      setListing(await api('GET', `/api/listings/${lid}`));
-    } catch (e: any) { note('bad', e.message); } finally { setBusy(false); }
+    } catch (e: any) { failure = e.message; }
+    // Photos accepted before a failure are on the server: always show them, and keep the original error.
+    try { setListing(await api('GET', `/api/listings/${lid}`)); } catch { /* the upload error below is the useful one */ }
+    if (failure) note('bad', failure);
+    setBusy(false);
   }
-  async function removePhoto(pid: string) {
-    await api('DELETE', `/api/listings/${id}/photos/${pid}`);
-    setListing(await api('GET', `/api/listings/${id}`));
+  async function photoAction(fn: () => Promise<unknown>) {
+    setMsg(null);
+    try { await fn(); } catch (e: any) { note('bad', e.message); }
+    try { setListing(await api('GET', `/api/listings/${id}`)); } catch { /* keep the previous view */ }
   }
-  async function tagPhoto(pid: string, room: string) {
-    await api('PATCH', `/api/listings/${id}/photos/${pid}`, { room });
-    setListing(await api('GET', `/api/listings/${id}`));
-  }
+  const removePhoto = (pid: string) => photoAction(() => api('DELETE', `/api/listings/${id}/photos/${pid}`));
+  const tagPhoto = (pid: string, room: string) => photoAction(() => api('PATCH', `/api/listings/${id}/photos/${pid}`, { room }));
   async function suggest() {
     try {
       const q = new URLSearchParams({ city: f.city, bedrooms: String(f.bedrooms || f.configuration?.[0] || 2), locality: f.locality, furnishing: f.furnishing });
@@ -161,6 +168,14 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
           <h3 class="full">Contact (private)</h3>
           <label>Your name<input value={f.contactName} onInput={set('contactName')} /></label>
           <label>Phone<small>Digits, with country code, e.g. +919800000000</small><input value={f.phone} onInput={set('phone')} /></label>
+          <h3 class="full">Where tenants can reach you</h3>
+          <p class="hint full">Show your phone number, or link your listing on a portal (99acres, NoBroker, MagicBricks, Housing, Facebook). At least one is needed to submit.</p>
+          {f.portals.map((p: F, i: number) => (
+            <div class="full row" key={i}>
+              <select aria-label="Portal" value={p.platform} onChange={(e: any) => setPortal(i, { platform: e.target.value })}>{PLATFORMS.map((x) => <option key={x}>{x}</option>)}</select>
+              <input style="flex:1;min-width:200px" aria-label="Listing link" placeholder="https://…" value={p.url} onInput={(e: any) => setPortal(i, { url: e.target.value })} />
+            </div>
+          ))}
           <label class="check full"><input type="checkbox" checked={f.publishPhone} onChange={set('publishPhone')} /> Show my phone number on the public page (otherwise tenants reach you through the portals you choose)</label>
           <label class="full">Flat number<small>Never shown publicly.</small><input value={f.flatNumber} onInput={set('flatNumber')} /></label>
         </div></div>

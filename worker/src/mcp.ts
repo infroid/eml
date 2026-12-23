@@ -30,14 +30,40 @@ const run = (fn: () => Promise<unknown>) => async (): Promise<Result> => {
   }
 };
 
+/** https only on every hop, and the body is read in chunks so an oversized or unbounded response is cut off early. */
 async function fetchImage(url: string) {
-  const u = new URL(url);
-  if (u.protocol !== 'https:') throw new HttpError(400, 'invalid_input', 'image_url must be https');
-  const r = await fetch(u, { redirect: 'follow' });
-  if (!r.ok) throw new HttpError(400, 'invalid_input', `Could not fetch image (HTTP ${r.status})`);
-  const len = Number(r.headers.get('content-length') ?? 0);
-  if (len > MAX_PHOTO_BYTES) throw new HttpError(413, 'too_large', 'Image is too large');
-  return new Uint8Array(await r.arrayBuffer());
+  let u = new URL(url);
+  let res: Response | null = null;
+  for (let hop = 0; hop < 4; hop++) {
+    if (u.protocol !== 'https:') throw new HttpError(400, 'invalid_input', 'image_url must be https (including any redirect)');
+    res = await fetch(u, { redirect: 'manual' });
+    const loc = res.headers.get('location');
+    if (res.status >= 300 && res.status < 400 && loc) {
+      u = new URL(loc, u);
+      continue;
+    }
+    break;
+  }
+  if (!res || (res.status >= 300 && res.status < 400)) throw new HttpError(400, 'invalid_input', 'Too many redirects');
+  if (!res.ok || !res.body) throw new HttpError(400, 'invalid_input', `Could not fetch image (HTTP ${res.status})`);
+  if (Number(res.headers.get('content-length') ?? 0) > MAX_PHOTO_BYTES) throw new HttpError(413, 'too_large', 'Image is too large');
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > MAX_PHOTO_BYTES) {
+      await reader.cancel();
+      throw new HttpError(413, 'too_large', 'Image is too large');
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) (out.set(c, off), (off += c.length));
+  return out;
 }
 
 export function buildMcpServer(env: Env, actor: Actor, scopes: string[]) {

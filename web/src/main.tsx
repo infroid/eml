@@ -30,12 +30,20 @@ function SignIn() {
 
 function App() {
   const [me, setMe] = useState<Me | null>(null);
+  const [loadErr, setLoadErr] = useState('');
+  const [tries, setTries] = useState(0);
   const route = useRoute();
-  useEffect(() => void api<Me>('GET', '/api/me').then(setMe), []);
+  useEffect(() => {
+    setLoadErr('');
+    api<Me>('GET', '/api/me').then(setMe).catch((e) => setLoadErr(e.message));
+  }, [tries]);
+  if (loadErr) return <main class="narrow"><div class="card stack"><div class="notice bad">Could not reach EaseMyLease: {loadErr}</div><button class="btn primary" onClick={() => setTries(tries + 1)}>Try again</button></div></main>;
   if (!me) return <main class="narrow"><p class="muted">Loading…</p></main>;
   if (!me.signedIn) return <SignIn />;
   const [page, id] = route;
-  const logout = async () => (await api('POST', '/auth/logout'), location.assign('/app/'));
+  const logout = async () => {
+    try { await api('POST', '/auth/logout'); location.assign('/app/'); } catch (e: any) { alert(`Could not sign out: ${e.message}`); }
+  };
   return (
     <>
       <header class="top">

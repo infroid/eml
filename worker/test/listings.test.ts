@@ -309,3 +309,16 @@ describe('review hardening', () => {
     expect((await api(f.cookie, 'GET', photo)).headers.get('cache-control')).toBe('private, no-store');
   });
 });
+
+describe('contact method', () => {
+  it('needs a published phone or a portal link to submit', async () => {
+    const f = await user('friend@example.com');
+    const id = await completeListing(f.cookie);
+    await api(f.cookie, 'PATCH', `/api/listings/${id}`, { portalLinks: [] });
+    const r = await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
+    expect(r.status).toBe(400);
+    expect(r.json.detail.missing.join()).toContain('contact method');
+    await api(f.cookie, 'PATCH', `/api/listings/${id}`, { contact: { publishPhone: true } });
+    expect((await api(f.cookie, 'POST', `/api/listings/${id}/submit`)).status).toBe(200);
+  });
+});

@@ -71,8 +71,11 @@ export function mountOAuthUi(app: Hono<{ Bindings: Env }>) {
         const denied = await oauth.denyConsent(c.req.raw, handle);
         return new Response(null, { status: 302, headers: denied.headers });
       }
-      const approved = await oauth.approveConsent(c.req.raw, handle, { scope: form.getAll('scope').map(String) });
-      const scope = approved.request.scope.length ? approved.request.scope : ['mcp:read'];
+      const picked = form.getAll('scope').map(String);
+      // Ticking nothing must not quietly grant read access. The page stays valid, so the person can go back and choose.
+      if (!picked.length) return c.text('Select at least one permission, or press Deny. Go back to choose.', 400);
+      const approved = await oauth.approveConsent(c.req.raw, handle, { scope: picked });
+      const scope = approved.request.scope;
       const { redirectTo } = await oauth.completeAuthorization({
         request: approved.request, // from storage, never from the form
         userId: actor.id,

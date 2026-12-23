@@ -35,6 +35,7 @@ export const FULL = {
   unit: { configuration: '2 BHK', bedrooms: 2, bathrooms: 2, carpetAreaSqft: 800, furnishing: 'semi-furnished' as const },
   rental: { expectedRent: 30000, securityDeposit: 90000, availableFrom: '2027-01-15' },
   contact: { name: 'Asha', phone: '+919800000001', publishPhone: false },
+  portalLinks: [{ platform: 'nobroker' as const, url: 'https://www.nobroker.in/property/test' }],
   flatNumber: 'B-502',
   notes: 'Key with security',
 };

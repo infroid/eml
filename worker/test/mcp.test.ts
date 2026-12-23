@@ -94,7 +94,7 @@ describe('MCP server', () => {
     const early = await call(t, 'submit_listing_for_review', { listing_id: id });
     expect(early.error).toBe(true);
     expect(early.data.detail.missing).toContain('description');
-    expect((await call(t, 'update_listing', { listing_id: id, changes: { description: FULL.description, location: FULL.location, unit: FULL.unit, rental: FULL.rental, contact: FULL.contact } })).error).toBe(false);
+    expect((await call(t, 'update_listing', { listing_id: id, changes: { description: FULL.description, location: FULL.location, unit: FULL.unit, rental: FULL.rental, contact: FULL.contact, portalLinks: FULL.portalLinks } })).error).toBe(false);
     for (let i = 0; i < 3; i++) {
       const p = await call(t, 'add_photo', { listing_id: id, image_base64: btoa(String.fromCharCode(...JPEG)), room: 'living' });
       expect(p.error, JSON.stringify(p.data)).toBe(false);
@@ -155,5 +155,48 @@ describe('consent page', () => {
       body: new URLSearchParams({ handle: 'h', decision: 'approve', uid: 'someone-else' }),
     }));
     expect(res.status).toBe(400);
+  });
+});
+
+describe('safety details', () => {
+  it('consent with no permission ticked is refused, not turned into read access', async () => {
+    const f = await user('friend@example.com');
+    const reg = await (await fetchApp(new Request(`${BASE}/oauth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_name: 'X', redirect_uris: [REDIRECT], token_endpoint_auth_method: 'none', grant_types: ['authorization_code'], response_types: ['code'] }) }))).json<any>();
+    const q = new URLSearchParams({ response_type: 'code', client_id: reg.client_id, redirect_uri: REDIRECT, scope: 'mcp:read', state: 's', code_challenge: 'x'.repeat(43), code_challenge_method: 'S256', resource: `${BASE}/mcp` });
+    const page = await fetchApp(new Request(`${BASE}/authorize?${q}`, { headers: { Cookie: f.cookie } }));
+    const html = await page.text();
+    const handle = /name="handle" value="([^"]+)"/.exec(html)![1];
+    const res = await fetchApp(new Request(`${BASE}/authorize`, {
+      method: 'POST', redirect: 'manual',
+      headers: { Cookie: [f.cookie, ...page.headers.getSetCookie().map((c) => c.split(';')[0])].join('; '), 'Content-Type': 'application/x-www-form-urlencoded', Origin: BASE },
+      body: new URLSearchParams({ handle, uid: f.actor.id, decision: 'approve' }),
+    }));
+    expect(res.status).toBe(400);
+    expect(res.headers.get('location')).toBeNull();
+  });
+
+  it('image_url: refuses a redirect to http and cuts off an oversized body without Content-Length', async () => {
+    const f = await user('friend@example.com');
+    const t = await mcpToken(f.cookie, 'mcp:read mcp:write');
+    const id = (await call(t, 'create_listing_draft', { title: 'Image fetch test flat' })).data.id;
+    const real = globalThis.fetch;
+    let pulled = 0;
+    globalThis.fetch = (async (u: any) => {
+      const url = String(u);
+      if (url.includes('redirects')) return new Response(null, { status: 302, headers: { location: 'http://plain.example/x.jpg' } });
+      const body = new ReadableStream({ pull(c) { pulled += 1; c.enqueue(new Uint8Array(512 * 1024).fill(1)); }, });
+      return new Response(body, { status: 200 }); // no Content-Length, never ends
+    }) as any;
+    try {
+      const a = await call(t, 'add_photo', { listing_id: id, image_url: 'https://img.example/redirects.jpg' });
+      expect(a.error).toBe(true);
+      expect(JSON.stringify(a.data)).toContain('https');
+      const b = await call(t, 'add_photo', { listing_id: id, image_url: 'https://img.example/endless.jpg' });
+      expect(b.error).toBe(true);
+      expect(b.data.error).toBe('too_large');
+      expect(pulled).toBeLessThan(10); // stopped early instead of buffering everything
+    } finally {
+      globalThis.fetch = real;
+    }
   });
 });

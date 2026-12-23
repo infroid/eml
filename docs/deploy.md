@@ -20,7 +20,7 @@ One Cloudflare Pages project (`eml`, already Git-connected) in advanced mode:
 7. **Import Kohinoor** (optional): `npm run import:properties`, then
    `npx wrangler d1 execute eml --remote --file seed/import.sql` and
    `npx wrangler kv bulk put seed/media-kv.json --namespace-id <MEDIA id> --remote`.
-   It imports as **rented** (not public). `seed/` is git-ignored: it contains the private notes.
+   It imports as **rented** (not public). Re-running leaves existing listings and photos alone; add `--replace` only if you want the repo version to overwrite app edits. `seed/` is git-ignored: it contains the private notes.
 8. **Daily check**: GitHub repo secret `TICK_SECRET` (same value) and variable `APP_URL`. The workflow `tick.yml` then runs daily and fails, so GitHub e-mails you, when any shared free-tier limit reaches 70%.
 9. **Cut over**: merge to `master`; Pages builds and deploys.
 
