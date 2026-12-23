@@ -52,6 +52,13 @@ async function edgeCached(c: any, ttl: number, build: () => Promise<Response>) {
 
 const actorOr401 = (c: any) => requireActor(c, c.env) as Promise<Actor>;
 
+/** JSON body that must be an object (JSON.parse('null') succeeds, so catching parse errors is not enough). */
+async function bodyObject(c: any): Promise<Record<string, any>> {
+  const b = await c.req.json().catch(() => null);
+  if (typeof b !== 'object' || b === null || Array.isArray(b)) throw new HttpError(400, 'invalid_input', 'Expected a JSON object');
+  return b;
+}
+
 // ---- auth ----
 app.get('/auth/google', (c) => googleStart(c, c.env, safeNext(c.req.query('next'))));
 app.get('/auth/google/callback', (c) => googleCallback(c, c.env));
@@ -111,7 +118,7 @@ app.get('/media/:listingId/:photoId', async (c) => {
       'Content-Type': m.contentType,
       'X-Content-Type-Options': 'nosniff',
       // Photo ids never change, so public photos cache for a year (keeps KV reads low). Private ones are never shared-cached.
-      'Cache-Control': m.isPublic ? 'public, max-age=31536000, immutable' : 'private, max-age=60',
+      'Cache-Control': m.isPublic ? 'public, max-age=31536000, immutable' : 'private, no-store',
     },
   });
 });
@@ -125,7 +132,7 @@ app.delete('/api/listings/:id', async (c) => c.json(await L.archiveListing(c.env
 app.post('/api/listings/:id/submit', async (c) => c.json(await L.submitListing(c.env, await actorOr401(c), c.req.param('id'))));
 app.post('/api/listings/:id/confirm', async (c) => c.json(await L.confirmStillAvailable(c.env, await actorOr401(c), c.req.param('id'))));
 app.post('/api/listings/:id/availability', async (c) => {
-  const b = (await c.req.json().catch(() => ({}))) as { to?: string };
+  const b = await bodyObject(c);
   if (b.to !== 'available' && b.to !== 'paused' && b.to !== 'rented') throw new HttpError(400, 'invalid_input', 'to must be available, paused or rented');
   return c.json(await L.setAvailability(c.env, await actorOr401(c), c.req.param('id'), b.to));
 });
@@ -138,7 +145,7 @@ app.post('/api/listings/:id/photos', async (c) => {
 });
 app.delete('/api/listings/:id/photos/:photoId', async (c) => c.json(await deletePhoto(c.env, await actorOr401(c), c.req.param('id'), c.req.param('photoId'))));
 app.patch('/api/listings/:id/photos/:photoId', async (c) => {
-  const b = (await c.req.json().catch(() => ({}))) as { room?: string; alt?: string };
+  const b = await bodyObject(c);
   return c.json(await updatePhoto(c.env, await actorOr401(c), c.req.param('id'), c.req.param('photoId'), { room: b.room, alt: b.alt }));
 });
 app.get('/api/suggest-rent', async (c) => {
@@ -151,9 +158,12 @@ app.get('/api/suggest-rent', async (c) => {
 
 // ---- admin (web only) ----
 app.get('/api/admin/queue', async (c) => c.json(await L.reviewQueue(c.env, await actorOr401(c))));
-app.post('/api/admin/listings/:id/approve', async (c) => c.json(await L.approveListing(c.env, await actorOr401(c), c.req.param('id'))));
+app.post('/api/admin/listings/:id/approve', async (c) => {
+  const b = await bodyObject(c);
+  return c.json(await L.approveListing(c.env, await actorOr401(c), c.req.param('id'), String(b.revision ?? '')));
+});
 app.post('/api/admin/listings/:id/reject', async (c) => {
-  const b = (await c.req.json().catch(() => ({}))) as { note?: string };
+  const b = await bodyObject(c);
   return c.json(await L.rejectListing(c.env, await actorOr401(c), c.req.param('id'), String(b.note ?? '')));
 });
 app.get('/api/admin/users', async (c) => {
@@ -162,7 +172,7 @@ app.get('/api/admin/users', async (c) => {
 });
 app.post('/api/admin/users/:id/can-list', async (c) => {
   assertHumanAdmin(await actorOr401(c));
-  const b = (await c.req.json().catch(() => ({}))) as { value?: boolean };
+  const b = await bodyObject(c);
   if (!(await setCanList(c.env, c.req.param('id'), b.value !== false))) throw new HttpError(404, 'not_found', 'User not found');
   return c.json({ ok: true });
 });

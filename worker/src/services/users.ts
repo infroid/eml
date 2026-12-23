@@ -24,8 +24,10 @@ export async function upsertUser(env: Env, email: string, name: string | null): 
   const existing = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first<UserRow>();
   const t = now();
   if (existing) {
+    // ALLOWED_EMAILS only grants listing rights when the account is created. After that the admin's switch wins,
+    // so clearing "May list" is not undone by the next sign-in.
     const role = admin ? 'admin' : existing.role;
-    const canList = allowed ? 1 : existing.can_list;
+    const canList = existing.can_list;
     await env.DB.prepare('UPDATE users SET name = COALESCE(?, name), role = ?, can_list = ?, last_login_at = ? WHERE id = ?')
       .bind(name, role, canList, t, existing.id)
       .run();

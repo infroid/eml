@@ -16,12 +16,19 @@ export function Admin() {
     } catch (e: any) { setErr(e.message); }
   };
   useEffect(() => void load(), []);
-  const approve = async (id: string) => { await api('POST', `/api/admin/listings/${id}/approve`); load(); };
+  // Show the error, and reload so a stale queue (another admin acted, or the owner edited) is replaced by the current one.
+  const act = async (fn: () => Promise<unknown>) => {
+    setErr('');
+    try { await fn(); } catch (e: any) { setErr(e.message); }
+    load();
+  };
+  // Approval names the exact version on screen; if the owner changed it since, the server refuses.
+  const approve = (l: any) => act(() => api('POST', `/api/admin/listings/${l.id}/approve`, { revision: l.updatedAt }));
   const reject = async (id: string) => {
     const note = prompt('What should the owner fix?');
-    if (note) { await api('POST', `/api/admin/listings/${id}/reject`, { note }); load(); }
+    if (note) await act(() => api('POST', `/api/admin/listings/${id}/reject`, { note }));
   };
-  const toggle = async (u: any) => { await api('POST', `/api/admin/users/${u.id}/can-list`, { value: !u.can_list }); load(); };
+  const toggle = (u: any) => act(() => api('POST', `/api/admin/users/${u.id}/can-list`, { value: !u.can_list }));
   return (
     <div class="stack">
       <h1>Review</h1>
@@ -31,10 +38,22 @@ export function Admin() {
       {queue?.map((l) => (
         <div class="card stack" key={l.id}>
           <div class="spread"><div><h3>{l.title}</h3><span class="muted">{l.ownerEmail} · ₹{l.rental?.expectedRent?.toLocaleString('en-IN')} · {l.photos.length} photos</span></div>
-            <div class="row"><button class="btn primary small" onClick={() => approve(l.id)}>Approve and publish</button><button class="btn danger small" onClick={() => reject(l.id)}>Send back</button></div></div>
+            <div class="row"><button class="btn primary small" onClick={() => approve(l)}>Approve and publish</button><button class="btn danger small" onClick={() => reject(l.id)}>Send back</button></div></div>
           <p>{l.summary}</p>
           <div class="photos">{l.photos.map((p: any) => <div class="photo" key={p.id}><img src={p.url} alt={p.alt ?? ''} loading="lazy" /><span>{p.room}</span></div>)}</div>
           <div class={l.contact?.publishPhone ? 'notice' : 'muted'}>{l.contact?.publishPhone ? `Owner chose to publish the phone number ${l.contact.phone} on the public page. Approving agrees to that.` : 'Phone number stays private.'}</div>
+          <details open><summary>Everything that becomes public</summary>
+            <dl>
+              <dt>Where</dt><dd>{[l.location?.society, l.location?.locality, l.location?.city, l.location?.pincode].filter(Boolean).join(', ') || '—'}</dd>
+              <dt>Home</dt><dd>{[l.unit?.configuration, l.unit?.bedrooms != null && `${l.unit.bedrooms} bed`, l.unit?.bathrooms != null && `${l.unit.bathrooms} bath`, l.unit?.carpetAreaSqft && `${l.unit.carpetAreaSqft} sq ft`, l.unit?.furnishing].filter(Boolean).join(' · ') || '—'}</dd>
+              <dt>Rent</dt><dd>₹{l.rental?.expectedRent?.toLocaleString('en-IN')} · deposit ₹{l.rental?.securityDeposit?.toLocaleString('en-IN')} · from {l.rental?.availableFrom ?? '—'}</dd>
+              <dt>Highlights</dt><dd>{l.highlights?.join(', ') || '—'}</dd>
+              <dt>Amenities</dt><dd>{[...(l.amenities?.unit ?? []), ...(l.amenities?.society ?? [])].join(', ') || '—'}</dd>
+              <dt>Videos</dt><dd>{l.videos?.map((v: any) => v.youtubeId).join(', ') || '—'}</dd>
+              <dt>Portal links</dt><dd>{l.portalLinks?.map((p: any) => `${p.platform}: ${p.url}`).join(' · ') || '—'}</dd>
+            </dl>
+            <p style="white-space:pre-wrap">{l.description}</p>
+          </details>
           <details><summary>Private fields (not shown publicly)</summary><p>Flat number: {l.flatNumber ?? '—'}<br />Notes: {l.notes ?? '—'}<br />Phone: {l.contact?.phone ?? '—'}</p></details>
         </div>
       ))}

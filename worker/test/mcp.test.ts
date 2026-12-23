@@ -23,7 +23,8 @@ async function mcpToken(cookie: string, scope: string) {
   expect(html).toContain('can never publish');
   const handle = /name="handle" value="([^"]+)"/.exec(html)![1];
   const setCookies = page.headers.getSetCookie().map((c) => c.split(';')[0]);
-  const form = new URLSearchParams({ handle, decision: 'approve' });
+  const uid = /name="uid" value="([^"]+)"/.exec(html)![1];
+  const form = new URLSearchParams({ handle, uid, decision: 'approve' });
   for (const s of scope.split(' ')) form.append('scope', s);
   const approved = await fetchApp(new Request(`${BASE}/authorize`, {
     method: 'POST', redirect: 'manual',
@@ -119,7 +120,7 @@ describe('MCP server', () => {
     // the service layer refuses an mcp-via admin even if some future tool called it
     const { approveListing } = await import('../src/services/listings');
     const { E } = await import('./helpers');
-    await expect(approveListing(E, { ...admin.actor, via: 'mcp' }, created.data.id)).rejects.toMatchObject({ code: 'web_only' });
+    await expect(approveListing(E, { ...admin.actor, via: 'mcp' }, created.data.id, 'x')).rejects.toMatchObject({ code: 'web_only' });
   });
 
   it('owners are isolated through MCP too', async () => {
@@ -142,5 +143,17 @@ describe('MCP server', () => {
     const r = await call(t, 'create_listing_draft', { title: 'Stranger flat title' });
     expect(r.error).toBe(true);
     expect(r.data.error).toBe('invite_only');
+  });
+});
+
+describe('consent page', () => {
+  it('refuses to authorize as a different account than the page showed', async () => {
+    const a = await user('friend@example.com');
+    const res = await fetchApp(new Request(`${BASE}/authorize`, {
+      method: 'POST', redirect: 'manual',
+      headers: { Cookie: a.cookie, 'Content-Type': 'application/x-www-form-urlencoded', Origin: BASE },
+      body: new URLSearchParams({ handle: 'h', decision: 'approve', uid: 'someone-else' }),
+    }));
+    expect(res.status).toBe(400);
   });
 });

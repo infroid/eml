@@ -5,7 +5,7 @@ URL: `https://easymylease.in/mcp` (streamable HTTP, stateless). Sign-in is OAuth
 **An assistant acts as you, with your permissions, and no more.** The web app and every tool call the same services (`worker/src/services/`), which call one set of checks (`worker/src/permissions.ts`).
 
 ## Never possible through MCP
-- Publishing or approving a listing. Approval is web-only and needs a signed-in admin (`assertHumanAdmin`). There is no such tool, and the service refuses an MCP-origin actor even if one were added.
+- Publishing or approving a listing. Approval is web-only and needs a signed-in admin (`assertHumanAdmin`), and is bound to the exact revision the admin was looking at: if the owner changes anything meanwhile, approval is refused. There is no such tool, and the service refuses an MCP-origin actor even if one were added.
 - Posting to a portal, sending a message, or contacting a tenant. No such tool exists.
 - Reading another owner's drafts or private fields (owner phone, flat number, notes).
 

@@ -67,7 +67,11 @@ export type ListingPatch = z.infer<typeof ListingPatch>;
 
 export const CreateListing = ListingInput.partial().required({ title: true });
 
-export const SearchFilters = z.object({
+// A blank form field arrives as '' and must mean "no filter", not 0.
+const blankToUndefined = (v: unknown) => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== '')) : v);
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+
+export const SearchFilters = z.preprocess(blankToUndefined, z.object({
   city: z.string().trim().max(60).optional(),
   category: z.enum(CATEGORIES).optional(),
   bedrooms: z.coerce.number().int().min(0).max(20).optional(),
@@ -76,7 +80,7 @@ export const SearchFilters = z.object({
   max_rent: z.coerce.number().int().min(0).optional(),
   q: z.string().trim().max(80).optional(),
   page: z.coerce.number().int().min(1).max(500).default(1),
-});
+}));
 export type SearchFilters = z.infer<typeof SearchFilters>;
 
 export const LISTING_STATUS = ['draft', 'submitted', 'published', 'rejected', 'paused', 'rented', 'archived'] as const;

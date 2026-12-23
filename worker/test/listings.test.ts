@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FULL, JPEG, api, completeListing, user } from './helpers';
+import { FULL, JPEG, api, approve, completeListing, user } from './helpers';
 
 describe('permissions', () => {
   it('invite-only: a stranger can sign in but not create', async () => {
@@ -40,7 +40,7 @@ describe('permissions', () => {
     const id = await completeListing(f.cookie);
     await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
     for (const [m, p] of [['POST', `/api/admin/listings/${id}/approve`], ['POST', `/api/admin/listings/${id}/reject`], ['GET', '/api/admin/queue'], ['GET', '/api/admin/users'], ['GET', '/api/admin/usage']]) {
-      expect((await api(f.cookie, m, p, m === 'POST' ? { note: 'x' } : undefined)).status, p).toBe(403);
+      expect((await api(f.cookie, m, p, m === 'POST' ? { note: 'x', revision: 'x' } : undefined)).status, p).toBe(403);
     }
   });
 });
@@ -62,7 +62,7 @@ describe('listing lifecycle', () => {
     expect((await api(null, 'GET', `/api/public/listings/${sub.json.slug}`)).status).toBe(404);
     const queue = await api(admin.cookie, 'GET', '/api/admin/queue');
     expect(queue.json.map((q: any) => q.id)).toContain(id);
-    const ap = await api(admin.cookie, 'POST', `/api/admin/listings/${id}/approve`);
+    const ap = await approve(admin.cookie, id);
     expect(ap.json.status).toBe('published');
     const pub = await api(null, 'GET', `/api/public/listings/${sub.json.slug}`);
     expect(pub.status).toBe(200);
@@ -75,7 +75,7 @@ describe('listing lifecycle', () => {
     const id = await completeListing(f.cookie);
     await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
     const slug = (await api(f.cookie, 'GET', `/api/listings/${id}`)).json.slug;
-    await api(admin.cookie, 'POST', `/api/admin/listings/${id}/approve`);
+    await approve(admin.cookie, id);
     const secret = ['B-502', '9800000001', 'Key with security'];
     for (const path of [`/api/public/listings/${slug}`, '/api/public/listings', `/l/${slug}`, '/browse']) {
       const r = await api(null, 'GET', path);
@@ -83,7 +83,7 @@ describe('listing lifecycle', () => {
     }
     await api(f.cookie, 'PATCH', `/api/listings/${id}`, { contact: { publishPhone: true } }); // material: back to review
     expect((await api(null, 'GET', `/api/public/listings/${slug}`)).status).toBe(404);
-    await api(admin.cookie, 'POST', `/api/admin/listings/${id}/approve`);
+    await approve(admin.cookie, id);
     const pub = await api(null, 'GET', `/api/public/listings/${slug}`);
     expect(pub.json.contact.phone).toBe('+919800000001');
     expect(pub.text).not.toContain('B-502');
@@ -95,7 +95,7 @@ describe('listing lifecycle', () => {
     const admin = await user('admin@example.com');
     const id = await completeListing(f.cookie);
     await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
-    await api(admin.cookie, 'POST', `/api/admin/listings/${id}/approve`);
+    await approve(admin.cookie, id);
     const rent = await api(f.cookie, 'PATCH', `/api/listings/${id}`, { rental: { expectedRent: 28000 } });
     expect(rent.json.status).toBe('published');
     const title = await api(f.cookie, 'PATCH', `/api/listings/${id}`, { title: 'A brand new headline' });
@@ -109,7 +109,7 @@ describe('listing lifecycle', () => {
     expect((await api(f.cookie, 'POST', `/api/listings/${id}/availability`, { to: 'available' })).status).toBe(409);
     await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
     expect((await api(f.cookie, 'POST', `/api/listings/${id}/availability`, { to: 'available' })).status).toBe(409);
-    await api(admin.cookie, 'POST', `/api/admin/listings/${id}/approve`);
+    await approve(admin.cookie, id);
     expect((await api(f.cookie, 'POST', `/api/listings/${id}/availability`, { to: 'rented' })).json.status).toBe('rented');
     expect((await api(f.cookie, 'POST', `/api/listings/${id}/availability`, { to: 'available' })).json.status).toBe('published');
   });
@@ -140,7 +140,7 @@ describe('listing lifecycle', () => {
     const admin = await user('admin@example.com');
     const id = await completeListing(f.cookie);
     await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
-    await api(admin.cookie, 'POST', `/api/admin/listings/${id}/approve`);
+    await approve(admin.cookie, id);
     const { E } = await import('./helpers');
     await E.DB.prepare('UPDATE listings SET last_confirmed_at = ? WHERE id = ?').bind(new Date(Date.now() - 31 * 86400000).toISOString(), id).run();
     expect((await api(null, 'POST', '/api/tick')).status).toBe(401);
@@ -164,7 +164,7 @@ describe('photos', () => {
     expect((await api(null, 'GET', url)).status).toBe(404); // draft: private
     expect((await api(f.cookie, 'GET', url)).status).toBe(200);
     await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
-    await api(admin.cookie, 'POST', `/api/admin/listings/${id}/approve`);
+    await approve(admin.cookie, id);
     const pub = await api(null, 'GET', url);
     expect(pub.status).toBe(200);
     expect(pub.headers.get('cache-control')).toContain('immutable');
@@ -224,5 +224,88 @@ describe('usage check', () => {
     } finally {
       globalThis.fetch = real;
     }
+  });
+});
+
+
+describe('review hardening', () => {
+  it('approval is bound to the revision the admin saw', async () => {
+    const f = await user('friend@example.com');
+    const admin = await user('admin@example.com');
+    const id = await completeListing(f.cookie);
+    await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
+    const seen = (await api(admin.cookie, 'GET', '/api/admin/queue')).json.find((q: any) => q.id === id);
+    // owner swaps the phone opt-in after the admin opened the queue
+    await new Promise((r) => setTimeout(r, 5));
+    await api(f.cookie, 'PATCH', `/api/listings/${id}`, { contact: { publishPhone: true } });
+    const stale = await api(admin.cookie, 'POST', `/api/admin/listings/${id}/approve`, { revision: seen.updatedAt });
+    expect(stale.status).toBe(409);
+    expect(stale.json.error).toBe('changed');
+    expect((await api(admin.cookie, 'POST', `/api/admin/listings/${id}/approve`, {})).status).toBe(400); // revision required
+    expect((await approve(admin.cookie, id)).json.status).toBe('published'); // fresh revision works
+  });
+
+  it('deleting or retagging a photo sends a live listing back to review', async () => {
+    const f = await user('friend@example.com');
+    const admin = await user('admin@example.com');
+    const id = await completeListing(f.cookie);
+    await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
+    await approve(admin.cookie, id);
+    const l = (await api(f.cookie, 'GET', `/api/listings/${id}`)).json;
+    await api(f.cookie, 'PATCH', `/api/listings/${id}/photos/${l.photos[0].id}`, { alt: 'New public text' });
+    expect((await api(f.cookie, 'GET', `/api/listings/${id}`)).json.status).toBe('submitted');
+    await approve(admin.cookie, id);
+    await api(f.cookie, 'DELETE', `/api/listings/${id}/photos/${l.photos[1].id}`);
+    expect((await api(f.cookie, 'GET', `/api/listings/${id}`)).json.status).toBe('submitted');
+  });
+
+  it('a rent-only edit keeps imported location columns and stays live', async () => {
+    const f = await user('friend@example.com');
+    const admin = await user('admin@example.com');
+    const id = await completeListing(f.cookie);
+    await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
+    await approve(admin.cookie, id);
+    const { E } = await import('./helpers');
+    await E.DB.prepare("UPDATE listings SET data = json_remove(data, '$.location') WHERE id = ?").bind(id).run(); // like an imported row
+    const r = await api(f.cookie, 'PATCH', `/api/listings/${id}`, { rental: { expectedRent: 29000 } });
+    expect(r.json.status).toBe('published');
+    expect(r.json.location.city).toBe('Pune');
+    expect((await api(null, 'GET', '/api/public/listings?city=Pune')).json.results).toHaveLength(1);
+    const cleared = await api(f.cookie, 'PATCH', `/api/listings/${id}`, { location: { society: null } });
+    expect(cleared.json.location.society).toBeNull();
+  });
+
+  it('blank search fields mean no filter', async () => {
+    const f = await user('friend@example.com');
+    const admin = await user('admin@example.com');
+    const id = await completeListing(f.cookie);
+    await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
+    await approve(admin.cookie, id);
+    expect((await api(null, 'GET', '/api/public/listings?city=Pune&bedrooms=&max_rent=')).json.results).toHaveLength(1);
+    expect((await api(null, 'GET', '/browse?city=Pune&bedrooms=&max_rent=')).text).toContain(FULL.title);
+  });
+
+  it('clearing May list survives the next sign-in, even for an ALLOWED_EMAILS address', async () => {
+    const admin = await user('admin@example.com');
+    const f = await user('friend@example.com');
+    expect(f.actor.canList).toBe(true);
+    await api(admin.cookie, 'POST', `/api/admin/users/${f.actor.id}/can-list`, { value: false });
+    const again = await user('friend@example.com'); // signs in again
+    expect(again.actor.canList).toBe(false);
+    expect((await api(again.cookie, 'POST', '/api/listings', { title: 'Revoked still creates?' })).status).toBe(403);
+  });
+
+  it('safeNext, malformed cookies, null bodies, private photo caching', async () => {
+    const { safeNext } = await import('../src/auth');
+    expect(safeNext('/authorize?client_id=x&state=y')).toBe('/authorize?client_id=x&state=y');
+    for (const bad of ['/\t/example.invalid', '//example.invalid', 'https://example.invalid', '/\\evil', '/a\nb']) expect(safeNext(bad)).toBe('/app/');
+    const me = await api('eml_session=abc.!', 'GET', '/api/me');
+    expect(me.status).toBe(200);
+    expect(me.json.signedIn).toBe(false);
+    const f = await user('friend@example.com');
+    const id = await completeListing(f.cookie);
+    expect((await api(f.cookie, 'POST', `/api/listings/${id}/availability`, null as any)).status).toBe(400);
+    const photo = (await api(f.cookie, 'GET', `/api/listings/${id}`)).json.photos[0].url;
+    expect((await api(f.cookie, 'GET', photo)).headers.get('cache-control')).toBe('private, no-store');
   });
 });

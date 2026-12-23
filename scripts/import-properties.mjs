@@ -46,7 +46,7 @@ for (const slug of readdirSync(join(ROOT, 'properties'))) {
   const data = {
     description: p.description ?? null,
     highlights: p.highlights ?? [],
-    location: { line: p.location?.address?.line ?? null, pincode: p.location?.address?.pincode ?? null, mapsUrl: p.location?.mapsUrl ?? null },
+    location: { city: p.location?.address?.city ?? null, locality: p.location?.address?.locality ?? null, society: p.project?.name ?? null, line: p.location?.address?.line ?? null, pincode: p.location?.address?.pincode ?? null, mapsUrl: p.location?.mapsUrl ?? null },
     unit: p.unit ?? {},
     rental: p.rental ?? {},
     amenities: p.amenities ?? {},

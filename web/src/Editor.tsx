@@ -18,10 +18,28 @@ function toPayload(f: F) {
     flatNumber: f.flatNumber || null,
   };
   const strip = (o: F): F => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== '' && !(typeof v === 'number' && Number.isNaN(v))).map(([k, v]) => [k, v && typeof v === 'object' && !Array.isArray(v) ? strip(v) : v]));
-  const p = strip(out);
+  return strip(out);
+}
+
+/** Only what changed. A rent-only edit must not carry the title or phone, or a live listing would go back to review. */
+function changedOnly(now: F, before: F): F {
+  const out: F = {};
+  for (const [k, v] of Object.entries(now)) {
+    const b = before[k];
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      const sub = changedOnly(v, (b && typeof b === 'object' ? b : {}) as F);
+      if (Object.keys(sub).length) out[k] = sub;
+    } else if (JSON.stringify(v) !== JSON.stringify(b)) out[k] = v;
+  }
+  return out;
+}
+
+/** The form edits the first video only. Other videos (and titles) are kept; clearing the field removes the first one. */
+function videosChange(f: F, existing: { youtubeId: string; title?: string }[]) {
   const yt = youtubeId(f.video ?? '');
-  if (yt) p.videos = [{ youtubeId: yt }];
-  return p;
+  const first = existing[0]?.youtubeId ?? null;
+  if (yt === first) return undefined;
+  return yt ? [{ youtubeId: yt }, ...existing.slice(1)] : existing.slice(1);
 }
 
 function fromListing(l: F): F {
@@ -41,6 +59,7 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
   const [step, setStep] = useState(0);
   const [f, setF] = useState<F>(fromListing({ title: '', unit: {}, location: { city: 'Pune' }, contact: { name: me.name ?? '' } }));
   const [listing, setListing] = useState<F | null>(null);
+  const [base, setBase] = useState<F | null>(null); // the saved form values, to send only what changed
   const [msg, setMsg] = useState<{ kind: string; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState<any>(null);
@@ -49,15 +68,25 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
 
   useEffect(() => {
     if (!initialId) return;
-    api('GET', `/api/listings/${initialId}`).then((l) => (setListing(l), setF(fromListing(l)))).catch((e) => note('bad', e.message));
+    api('GET', `/api/listings/${initialId}`).then((l) => (setListing(l), setF(fromListing(l)), setBase(fromListing(l)))).catch((e) => note('bad', e.message));
   }, [initialId]);
 
   async function save(): Promise<string | undefined> {
     setBusy(true); setMsg(null);
     try {
-      const p = toPayload(f);
-      const l = id ? await api('PATCH', `/api/listings/${id}`, p) : await api('POST', '/api/listings', p);
-      setId(l.id); setListing(l);
+      let l: F;
+      if (id && base && listing) {
+        const p = changedOnly(toPayload(f), toPayload(base));
+        const v = videosChange(f, listing.videos ?? []);
+        if (v) p.videos = v;
+        l = Object.keys(p).length ? await api('PATCH', `/api/listings/${id}`, p) : listing; // nothing changed: no request
+      } else {
+        const p = toPayload(f);
+        const yt = youtubeId(f.video ?? '');
+        if (yt) p.videos = [{ youtubeId: yt }];
+        l = id ? await api('PATCH', `/api/listings/${id}`, p) : await api('POST', '/api/listings', p);
+      }
+      setId(l.id); setListing(l); setBase({ ...f });
       if (!id) history.replaceState(null, '', `#/edit/${l.id}`);
       return l.id;
     } catch (e: any) {

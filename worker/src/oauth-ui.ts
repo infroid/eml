@@ -11,7 +11,7 @@ export const SCOPE_TEXT: Record<string, string> = {
   'mcp:write': 'Draft and edit your listings, add photos, submit them for review',
 };
 
-function page(d: ConsentDescription, handle: string, userEmail: string) {
+function page(d: ConsentDescription, handle: string, userEmail: string, userId: string) {
   const origin = d.clientDomain ? `Published by <strong>${esc(d.clientDomain)}</strong>.` : 'This app registered itself; its name is not verified.';
   const scopes = d.scope
     .map((s) => `<label class="scope"><input type="checkbox" name="scope" value="${esc(s)}" checked> <span><b>${esc(s)}</b><small>${esc(SCOPE_TEXT[s] ?? '')}</small></span></label>`)
@@ -24,7 +24,7 @@ function page(d: ConsentDescription, handle: string, userEmail: string) {
 <p>${origin} It will act as <strong>${esc(userEmail)}</strong>, with your permissions only. It can never publish a listing or contact anyone: you and an admin approve every listing in the web app.</p>
 <p class="muted">Access is sent to <strong>${esc(d.redirectHost)}</strong>.</p>
 ${d.redirectIsLoopback ? '<p class="warn"><strong>This sends access to an app on your computer.</strong> Continue only if you just started signing in from it.</p>' : ''}
-<form method="post"><input type="hidden" name="handle" value="${esc(handle)}">${scopes}
+<form method="post"><input type="hidden" name="handle" value="${esc(handle)}"><input type="hidden" name="uid" value="${esc(userId)}">${scopes}
 <div class="row"><button class="btn primary" name="decision" value="approve">Allow</button><button class="btn" name="decision" value="deny">Deny</button></div></form>
 </div></main></html>`;
 }
@@ -47,7 +47,7 @@ export function mountOAuthUi(app: Hono<{ Bindings: Env }>) {
       const req = await oauth.parseAuthRequest(c.req.raw);
       const details = await oauth.describeConsent(req);
       const consent = await oauth.beginConsent(req);
-      return html(page(details, consent.handle, actor.email), consent.headers);
+      return html(page(details, consent.handle, actor.email, actor.id), consent.headers);
     } catch (e) {
       if (e instanceof AuthorizationError && e.redirectTo) return Response.redirect(e.redirectTo, 302);
       if (e instanceof AuthorizationError || e instanceof CimdFetchError) {
@@ -65,6 +65,8 @@ export function mountOAuthUi(app: Hono<{ Bindings: Env }>) {
       const oauth = env.OAUTH_PROVIDER;
       const form = await c.req.raw.formData();
       const handle = String(form.get('handle'));
+      // The page named one account. If the browser switched accounts since, do not authorize the client as the new one.
+      if (form.get('uid') !== actor.id) return c.text('You signed in as a different account after this page opened. Start again from your AI app.', 400);
       if (form.get('decision') !== 'approve') {
         const denied = await oauth.denyConsent(c.req.raw, handle);
         return new Response(null, { status: 302, headers: denied.headers });

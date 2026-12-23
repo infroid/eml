@@ -4,7 +4,7 @@
   "type": "module",
   "description": "EaseMyLease: rental property portfolio, static site, and the Cloudflare web app + MCP server.",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.19"
   },
   "scripts": {
     "validate": "node scripts/validate.mjs",

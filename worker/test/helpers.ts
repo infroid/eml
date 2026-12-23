@@ -48,3 +48,10 @@ export async function completeListing(cookie: string, overrides: Record<string, 
   }
   return c.json.id as string;
 }
+
+/** Approve what the admin currently sees in the queue (approval is bound to that revision). */
+export async function approve(cookie: string, id: string) {
+  const q = await api(cookie, 'GET', '/api/admin/queue');
+  const seen = q.json?.find((l: any) => l.id === id);
+  return api(cookie, 'POST', `/api/admin/listings/${id}/approve`, { revision: seen?.updatedAt ?? 'missing' });
+}

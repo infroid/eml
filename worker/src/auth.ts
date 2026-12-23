@@ -24,9 +24,9 @@ export async function verifySession(env: Env, token: string | undefined): Promis
   if (!token || !env.SESSION_SECRET) return null;
   const [payload, sig] = token.split('.');
   if (!payload || !sig) return null;
-  const ok = await crypto.subtle.verify('HMAC', await hmacKey(env.SESSION_SECRET), fromB64url(sig), new TextEncoder().encode(payload));
-  if (!ok) return null;
   try {
+    const ok = await crypto.subtle.verify('HMAC', await hmacKey(env.SESSION_SECRET), fromB64url(sig), new TextEncoder().encode(payload));
+    if (!ok) return null;
     const { uid, exp } = JSON.parse(new TextDecoder().decode(fromB64url(payload)));
     return typeof uid === 'string' && exp > Date.now() / 1000 ? uid : null;
   } catch {
@@ -60,7 +60,14 @@ export async function requireActor(c: Context, env: Env): Promise<Actor> {
 
 /** Only same-site relative paths, so /auth/google?next= cannot be used as an open redirect. */
 export function safeNext(next: string | undefined | null) {
-  return next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') ? next : '/app/';
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\') || /[\u0000-\u001f\u007f]/.test(next)) return '/app/';
+  // Final check on what a browser will actually do with it: it must stay on this origin.
+  try {
+    if (new URL(next, 'https://eml.invalid').origin !== 'https://eml.invalid') return '/app/';
+  } catch {
+    return '/app/';
+  }
+  return next;
 }
 
 // ---------- Google sign-in (authorization code flow, server side) ----------

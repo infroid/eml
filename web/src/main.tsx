@@ -48,7 +48,7 @@ function App() {
         </nav>
       </header>
       <main class="wrap">
-        {page === 'new' || page === 'edit' ? <Editor id={page === 'edit' ? id : undefined} me={me} />
+        {page === 'new' || page === 'edit' ? <Editor key={page === 'edit' ? id : 'new'} id={page === 'edit' ? id : undefined} me={me} />
           : page === 'admin' && me.role === 'admin' ? <Admin />
           : <Dashboard me={me} />}
       </main>

@@ -257,14 +257,17 @@ function splitInput(input: Record<string, any>, base?: ListingRow) {
   return { nextData, nextPriv };
 }
 
+/** Search columns follow the data. A key that is absent keeps the row's value (imported rows keep city only in the column);
+ *  a key set to null on purpose clears it. */
 function columnsFrom(row: Partial<ListingRow>, data: Record<string, any>) {
+  const pick = (obj: Record<string, any> | undefined, key: string, fallback: unknown) => (obj && key in obj ? obj[key] : fallback) ?? null;
   return {
-    city: data.location?.city ?? row.city ?? null,
-    locality: data.location?.locality ?? row.locality ?? null,
-    society: data.location?.society ?? row.society ?? null,
-    bedrooms: data.unit?.bedrooms ?? row.bedrooms ?? null,
-    rent: data.rental?.expectedRent ?? row.rent ?? null,
-    furnishing: data.unit?.furnishing ?? row.furnishing ?? null,
+    city: pick(data.location, 'city', row.city),
+    locality: pick(data.location, 'locality', row.locality),
+    society: pick(data.location, 'society', row.society),
+    bedrooms: pick(data.unit, 'bedrooms', row.bedrooms),
+    rent: pick(data.rental, 'expectedRent', row.rent),
+    furnishing: pick(data.unit, 'furnishing', row.furnishing),
   };
 }
 
@@ -304,10 +307,10 @@ function isMaterial(patch: Record<string, any>) {
 }
 
 /** After approval, a content change drops the listing back to review (offline until an admin approves again). */
-function statusAfterEdit(row: ListingRow, material: boolean) {
-  const wasApproved = ['published', 'paused', 'rented'].includes(row.status);
-  return material && wasApproved ? 'submitted' : row.status;
+export function reviewStatusAfterContentEdit(status: string) {
+  return ['published', 'paused', 'rented'].includes(status) ? 'submitted' : status;
 }
+const statusAfterEdit = (row: ListingRow, material: boolean) => (material ? reviewStatusAfterContentEdit(row.status) : row.status);
 
 export async function updateListing(env: Env, actor: Actor, id: string, raw: unknown) {
   const row = await editableRow(env, actor, id);
@@ -317,12 +320,14 @@ export async function updateListing(env: Env, actor: Actor, id: string, raw: unk
   const patch = parsed.data as Record<string, any>;
   if (Object.keys(patch).length === 0) throw new HttpError(400, 'invalid_input', 'No changes given');
   const { nextData, nextPriv } = splitInput(patch, row);
-  const cols = columnsFrom({}, nextData);
+  const cols = columnsFrom(row, nextData);
   const status = statusAfterEdit(row, isMaterial(patch));
   const t = now();
-  await env.DB.prepare(
+  // Conditional on the status we read: if a concurrent edit changed it (say, sent the listing back to review),
+  // this write must not put it back to the stale value.
+  const res = await env.DB.prepare(
     `UPDATE listings SET title = ?, summary = ?, category = ?, city = ?, locality = ?, society = ?, bedrooms = ?, rent = ?, furnishing = ?,
-       data = ?, private = ?, status = ?, submitted_at = ?, updated_at = ? WHERE id = ?`,
+       data = ?, private = ?, status = ?, submitted_at = ?, updated_at = ? WHERE id = ? AND status = ?`,
   )
     .bind(
       patch.title ?? row.title,
@@ -332,9 +337,10 @@ export async function updateListing(env: Env, actor: Actor, id: string, raw: unk
       JSON.stringify(nextData), JSON.stringify(nextPriv),
       status,
       status === 'submitted' && row.status !== 'submitted' ? t : row.submitted_at,
-      t, id,
+      t, id, row.status,
     )
     .run();
+  if (!res.meta.changes) throw new HttpError(409, 'conflict', 'The listing changed while you were editing. Reload and try again.');
   await audit(env, actor, status !== row.status ? 'edit_back_to_review' : 'edit', id, { fields: Object.keys(patch) });
   return getOwnerListing(env, actor, id);
 }
@@ -358,9 +364,13 @@ export async function setAvailability(env: Env, actor: Actor, id: string, to: 'a
   }
   const status = to === 'available' ? 'published' : to;
   const t = now();
-  await env.DB.prepare('UPDATE listings SET status = ?, updated_at = ?, last_confirmed_at = CASE WHEN ? = 1 THEN ? ELSE last_confirmed_at END WHERE id = ?')
-    .bind(status, t, to === 'available' ? 1 : 0, t, id)
+  // Conditional on the approved state we checked: a material edit that landed in between must keep it in review.
+  const res = await env.DB.prepare(
+    'UPDATE listings SET status = ?, updated_at = ?, last_confirmed_at = CASE WHEN ? = 1 THEN ? ELSE last_confirmed_at END WHERE id = ? AND status = ? AND published_at IS NOT NULL',
+  )
+    .bind(status, t, to === 'available' ? 1 : 0, t, id, row.status)
     .run();
+  if (!res.meta.changes) throw new HttpError(409, 'conflict', 'The listing changed while you were editing. Reload and try again.');
   await audit(env, actor, `availability:${to}`, id);
   return getOwnerListing(env, actor, id);
 }
@@ -392,15 +402,21 @@ export async function reviewQueue(env: Env, actor: Actor) {
   return out;
 }
 
-export async function approveListing(env: Env, actor: Actor, id: string) {
+/** `revision` is the updatedAt the admin was looking at. If the owner changed anything since, approval is refused:
+ *  an admin approves exactly what they saw, never a newer version. */
+export async function approveListing(env: Env, actor: Actor, id: string, revision: string) {
   assertHumanAdmin(actor);
+  if (!revision) throw new HttpError(400, 'invalid_input', 'revision is required');
   const row = await rowById(env, id);
   if (!row) throw new HttpError(404, 'not_found', 'Listing not found');
   if (row.status !== 'submitted') throw new HttpError(409, 'bad_state', `Only a submitted listing can be approved (this one is ${row.status})`);
   const t = now();
-  await env.DB.prepare("UPDATE listings SET status = 'published', published_at = COALESCE(published_at, ?), last_confirmed_at = ?, review_note = NULL, updated_at = ? WHERE id = ?")
-    .bind(t, t, t, id)
+  const res = await env.DB.prepare(
+    "UPDATE listings SET status = 'published', published_at = COALESCE(published_at, ?), last_confirmed_at = ?, review_note = NULL, updated_at = ? WHERE id = ? AND status = 'submitted' AND updated_at = ?",
+  )
+    .bind(t, t, t, id, revision)
     .run();
+  if (!res.meta.changes) throw new HttpError(409, 'changed', 'The owner changed this listing after you opened it. Reload the queue and review the new version.');
   await audit(env, actor, 'approve', id);
   return ownerView((await rowById(env, id))!, await photosFor(env, id));
 }
