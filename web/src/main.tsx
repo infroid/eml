@@ -1,0 +1,59 @@
+import { render } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
+import { Admin } from './Admin';
+import { Dashboard } from './Dashboard';
+import { Editor } from './Editor';
+import { type Me, api } from './api';
+
+function useRoute() {
+  const [hash, setHash] = useState(location.hash || '#/');
+  useEffect(() => {
+    const on = () => (setHash(location.hash || '#/'), window.scrollTo(0, 0));
+    addEventListener('hashchange', on);
+    return () => removeEventListener('hashchange', on);
+  }, []);
+  return hash.replace(/^#/, '').split('/').filter(Boolean);
+}
+
+function SignIn() {
+  return (
+    <main class="narrow">
+      <div class="card stack">
+        <p class="eyebrow">EaseMyLease</p>
+        <h1>List your home, keep the brokerage</h1>
+        <p>Sign in with Google to add your property, upload photos and send it for review. You approve nothing alone: every listing is checked by hand before it goes live.</p>
+        <a class="btn primary wide" href="/auth/google?next=/app/">Continue with Google</a>
+      </div>
+    </main>
+  );
+}
+
+function App() {
+  const [me, setMe] = useState<Me | null>(null);
+  const route = useRoute();
+  useEffect(() => void api<Me>('GET', '/api/me').then(setMe), []);
+  if (!me) return <main class="narrow"><p class="muted">Loading…</p></main>;
+  if (!me.signedIn) return <SignIn />;
+  const [page, id] = route;
+  const logout = async () => (await api('POST', '/auth/logout'), location.assign('/app/'));
+  return (
+    <>
+      <header class="top">
+        <a class="brand" href="#/">EaseMyLease</a>
+        <nav>
+          <a href="#/" aria-current={!page ? 'page' : undefined}>My listings</a>
+          {me.role === 'admin' && <a href="#/admin" aria-current={page === 'admin' ? 'page' : undefined}>Review</a>}
+          <a href="/browse">Public site</a>
+          <a href="#" onClick={(e) => (e.preventDefault(), logout())}>Sign out</a>
+        </nav>
+      </header>
+      <main class="wrap">
+        {page === 'new' || page === 'edit' ? <Editor id={page === 'edit' ? id : undefined} me={me} />
+          : page === 'admin' && me.role === 'admin' ? <Admin />
+          : <Dashboard me={me} />}
+      </main>
+    </>
+  );
+}
+
+render(<App />, document.getElementById('root')!);

@@ -1,0 +1,454 @@
+import { type Actor, type Env, HttpError } from '../env';
+import { assertCanCreate, assertCanEdit, assertHumanAdmin, canSeePrivate } from '../permissions';
+import { CreateListing, ListingPatch, type SearchFilters } from '../schemas';
+import { isPlainObject, mergeData, now, slugify, uuid } from '../util';
+import { audit } from './audit';
+
+export const MAX_PHOTOS = 25;
+export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+export const MAX_ACTIVE_LISTINGS_PER_OWNER = 10;
+export const MIN_PHOTOS_TO_SUBMIT = 3;
+export const CONFIRM_EVERY_DAYS = 30;
+
+export interface ListingRow {
+  id: string;
+  owner_id: string;
+  slug: string;
+  status: string;
+  category: string;
+  city: string | null;
+  locality: string | null;
+  society: string | null;
+  bedrooms: number | null;
+  rent: number | null;
+  furnishing: string | null;
+  title: string;
+  summary: string | null;
+  data: string;
+  private: string;
+  review_note: string | null;
+  source: string | null;
+  created_at: string;
+  updated_at: string;
+  submitted_at: string | null;
+  published_at: string | null;
+  last_confirmed_at: string | null;
+}
+
+export interface PhotoRow {
+  id: string;
+  listing_id: string;
+  position: number;
+  room: string | null;
+  alt: string | null;
+  content_type: string;
+  bytes: number;
+}
+
+const parse = (s: string): Record<string, any> => {
+  try {
+    return JSON.parse(s);
+  } catch {
+    return {};
+  }
+};
+
+const photoUrl = (p: PhotoRow) => `/media/${p.listing_id}/${p.id}`;
+const daysSince = (iso: string | null) => (iso ? (Date.now() - Date.parse(iso)) / 86_400_000 : Infinity);
+
+// ---------- views ----------
+
+/** What anyone on the internet may see. A whitelist: new fields stay hidden until added here. */
+export function publicView(row: ListingRow, photos: PhotoRow[]) {
+  const d = parse(row.data);
+  const priv = parse(row.private);
+  const c = priv.contact ?? {};
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    summary: row.summary,
+    description: d.description ?? null,
+    category: row.category,
+    highlights: d.highlights ?? [],
+    location: {
+      city: row.city,
+      locality: row.locality,
+      society: row.society,
+      mapsUrl: d.location?.mapsUrl ?? null,
+    },
+    unit: d.unit ?? {},
+    rental: d.rental ?? {},
+    amenities: d.amenities ?? {},
+    videos: d.videos ?? [],
+    portalLinks: d.portalLinks ?? [],
+    photos: photos.map((p) => ({ url: photoUrl(p), alt: p.alt, room: p.room })),
+    // The phone number appears only when the owner opted in AND an admin approved the listing (it is published).
+    contact: { name: c.name ?? null, phone: c.publishPhone ? (c.phone ?? null) : null },
+    publishedAt: row.published_at,
+  };
+}
+
+export function ownerView(row: ListingRow, photos: PhotoRow[]) {
+  const d = parse(row.data);
+  const priv = parse(row.private);
+  return {
+    id: row.id,
+    slug: row.slug,
+    status: row.status,
+    reviewNote: row.review_note,
+    title: row.title,
+    summary: row.summary,
+    description: d.description ?? null,
+    category: row.category,
+    highlights: d.highlights ?? [],
+    location: { ...(d.location ?? {}), city: row.city, locality: row.locality, society: row.society },
+    unit: d.unit ?? {},
+    rental: d.rental ?? {},
+    amenities: d.amenities ?? {},
+    videos: d.videos ?? [],
+    portalLinks: d.portalLinks ?? [],
+    contact: priv.contact ?? {},
+    flatNumber: priv.flatNumber ?? null,
+    notes: priv.notes ?? null,
+    photos: photos.map((p) => ({ id: p.id, url: photoUrl(p), alt: p.alt, room: p.room })),
+    missing: missingForSubmit(row, photos),
+    confirmDue: row.status === 'published' && daysSince(row.last_confirmed_at ?? row.published_at) >= CONFIRM_EVERY_DAYS,
+    lastConfirmedAt: row.last_confirmed_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    submittedAt: row.submitted_at,
+    publishedAt: row.published_at,
+  };
+}
+
+export function missingForSubmit(row: ListingRow, photos: PhotoRow[]): string[] {
+  const d = parse(row.data);
+  const priv = parse(row.private);
+  const need: [string, unknown][] = [
+    ['title', row.title],
+    ['summary', row.summary],
+    ['description', d.description],
+    ['location.city', row.city],
+    ['location.locality', row.locality],
+    ['unit.configuration', d.unit?.configuration],
+    ['unit.bedrooms', row.bedrooms],
+    ['unit.carpetAreaSqft', d.unit?.carpetAreaSqft],
+    ['unit.furnishing', row.furnishing],
+    ['rental.expectedRent', row.rent],
+    ['rental.securityDeposit', d.rental?.securityDeposit],
+    ['rental.availableFrom', d.rental?.availableFrom],
+    ['contact.name', priv.contact?.name],
+    ['contact.phone', priv.contact?.phone],
+  ];
+  const missing = need.filter(([, v]) => v === undefined || v === null || v === '').map(([k]) => k);
+  if (photos.length < MIN_PHOTOS_TO_SUBMIT) missing.push(`photos (need ${MIN_PHOTOS_TO_SUBMIT}, have ${photos.length})`);
+  return missing;
+}
+
+// ---------- reads ----------
+
+async function photosFor(env: Env, listingId: string) {
+  const { results } = await env.DB.prepare('SELECT * FROM photos WHERE listing_id = ? ORDER BY position, created_at').bind(listingId).all<PhotoRow>();
+  return results;
+}
+
+async function rowById(env: Env, id: string) {
+  return env.DB.prepare('SELECT * FROM listings WHERE id = ?').bind(id).first<ListingRow>();
+}
+
+/** The listing if the actor may edit it; 404 otherwise (no hint that someone else's listing exists). */
+async function editableRow(env: Env, actor: Actor, id: string) {
+  const row = await rowById(env, id);
+  if (!row) throw new HttpError(404, 'not_found', 'Listing not found');
+  assertCanEdit(actor, row.owner_id);
+  return row;
+}
+
+export async function getOwnerListing(env: Env, actor: Actor, id: string) {
+  const row = await editableRow(env, actor, id);
+  return ownerView(row, await photosFor(env, id));
+}
+
+/** Public lookup by slug or id; published listings only. */
+export async function getPublicListing(env: Env, slugOrId: string) {
+  const row = await env.DB.prepare("SELECT * FROM listings WHERE (slug = ?1 OR id = ?1) AND status = 'published'").bind(slugOrId).first<ListingRow>();
+  if (!row) throw new HttpError(404, 'not_found', 'Listing not found');
+  return publicView(row, await photosFor(env, row.id));
+}
+
+/** Own listing (any status) or a published one: used by get_listing so one tool serves both. */
+export async function getListingForActor(env: Env, actor: Actor | null, slugOrId: string) {
+  const row = await env.DB.prepare('SELECT * FROM listings WHERE slug = ?1 OR id = ?1').bind(slugOrId).first<ListingRow>();
+  if (!row) throw new HttpError(404, 'not_found', 'Listing not found');
+  const photos = await photosFor(env, row.id);
+  if (actor && canSeePrivate(actor, row.owner_id)) return { scope: 'owner' as const, listing: ownerView(row, photos) };
+  if (row.status !== 'published') throw new HttpError(404, 'not_found', 'Listing not found');
+  return { scope: 'public' as const, listing: publicView(row, photos) };
+}
+
+export async function myListings(env: Env, actor: Actor) {
+  const { results } = await env.DB.prepare(
+    "SELECT * FROM listings WHERE owner_id = ? AND status != 'archived' ORDER BY updated_at DESC LIMIT 100",
+  )
+    .bind(actor.id)
+    .all<ListingRow>();
+  const out = [];
+  for (const r of results) out.push(ownerView(r, await photosFor(env, r.id)));
+  return out;
+}
+
+export async function searchPublic(env: Env, f: SearchFilters) {
+  const where = ["l.status = 'published'"];
+  const args: unknown[] = [];
+  const add = (sql: string, v: unknown) => (where.push(sql), args.push(v));
+  if (f.city) add('l.city = ? COLLATE NOCASE', f.city);
+  if (f.category) add('l.category = ?', f.category);
+  if (f.bedrooms !== undefined) add('l.bedrooms = ?', f.bedrooms);
+  if (f.furnishing) add('l.furnishing = ?', f.furnishing);
+  if (f.min_rent !== undefined) add('l.rent >= ?', f.min_rent);
+  if (f.max_rent !== undefined) add('l.rent <= ?', f.max_rent);
+  if (f.q) {
+    const like = `%${f.q.replace(/[%_\\]/g, (c) => '\\' + c)}%`;
+    where.push("(l.title LIKE ? ESCAPE '\\' OR l.society LIKE ? ESCAPE '\\' OR l.locality LIKE ? ESCAPE '\\')");
+    args.push(like, like, like);
+  }
+  const pageSize = 20;
+  const sql = `SELECT l.slug, l.title, l.summary, l.city, l.locality, l.society, l.category, l.bedrooms, l.rent, l.furnishing, l.published_at,
+      l.id AS id, (SELECT id FROM photos p WHERE p.listing_id = l.id ORDER BY position, created_at LIMIT 1) AS cover
+    FROM listings l WHERE ${where.join(' AND ')} ORDER BY l.published_at DESC LIMIT ? OFFSET ?`;
+  const { results } = await env.DB.prepare(sql)
+    .bind(...args, pageSize + 1, (f.page - 1) * pageSize)
+    .all<any>();
+  const more = results.length > pageSize;
+  return {
+    page: f.page,
+    hasMore: more,
+    results: results.slice(0, pageSize).map((r) => ({
+      slug: r.slug,
+      title: r.title,
+      summary: r.summary,
+      city: r.city,
+      locality: r.locality,
+      society: r.society,
+      category: r.category,
+      bedrooms: r.bedrooms,
+      rent: r.rent,
+      furnishing: r.furnishing,
+      cover: r.cover ? `/media/${r.id}/${r.cover}` : null,
+    })),
+  };
+}
+
+// ---------- writes ----------
+
+function splitInput(input: Record<string, any>, base?: ListingRow) {
+  const d = base ? parse(base.data) : {};
+  const priv = base ? parse(base.private) : {};
+  const { title, summary, category, location, unit, rental, contact, flatNumber, notes, ...rest } = input;
+  const nextData = mergeData(d, rest); // description, highlights, amenities, videos, portalLinks
+  if (location) nextData.location = { ...(d.location ?? {}), ...location };
+  if (unit) nextData.unit = { ...(d.unit ?? {}), ...unit };
+  if (rental) nextData.rental = { ...(d.rental ?? {}), ...rental };
+  const nextPriv = { ...priv };
+  if (contact) nextPriv.contact = { ...(priv.contact ?? {}), ...contact };
+  if (flatNumber !== undefined) nextPriv.flatNumber = flatNumber;
+  if (notes !== undefined) nextPriv.notes = notes;
+  return { nextData, nextPriv };
+}
+
+function columnsFrom(row: Partial<ListingRow>, data: Record<string, any>) {
+  return {
+    city: data.location?.city ?? row.city ?? null,
+    locality: data.location?.locality ?? row.locality ?? null,
+    society: data.location?.society ?? row.society ?? null,
+    bedrooms: data.unit?.bedrooms ?? row.bedrooms ?? null,
+    rent: data.rental?.expectedRent ?? row.rent ?? null,
+    furnishing: data.unit?.furnishing ?? row.furnishing ?? null,
+  };
+}
+
+export async function createListing(env: Env, actor: Actor, raw: unknown) {
+  assertCanCreate(actor);
+  const parsed = CreateListing.safeParse(raw);
+  if (!parsed.success) throw new HttpError(400, 'invalid_input', 'Invalid listing', parsed.error.issues);
+  if (actor.role !== 'admin') {
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM listings WHERE owner_id = ? AND status != 'archived'").bind(actor.id).first<{ n: number }>();
+    if ((n?.n ?? 0) >= MAX_ACTIVE_LISTINGS_PER_OWNER) throw new HttpError(429, 'quota', `Limit of ${MAX_ACTIVE_LISTINGS_PER_OWNER} active listings per owner`);
+  }
+  const input = parsed.data as Record<string, any>;
+  const { nextData, nextPriv } = splitInput(input);
+  const id = uuid();
+  const t = now();
+  const slug = `${slugify(input.title)}-${id.slice(0, 6)}`;
+  const cols = columnsFrom({}, nextData);
+  await env.DB.prepare(
+    `INSERT INTO listings (id, owner_id, slug, status, category, city, locality, society, bedrooms, rent, furnishing, title, summary, data, private, created_at, updated_at)
+     VALUES (?,?,?,'draft',?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+  )
+    .bind(id, actor.id, slug, input.category ?? 'residential', cols.city, cols.locality, cols.society, cols.bedrooms, cols.rent, cols.furnishing, input.title, input.summary ?? null, JSON.stringify(nextData), JSON.stringify(nextPriv), t, t)
+    .run();
+  await audit(env, actor, 'create', id);
+  return getOwnerListing(env, actor, id);
+}
+
+/** Only these may change on an approved listing without a new review. Everything else goes back to the queue. */
+const IMMEDIATE_RENTAL_KEYS = new Set(['expectedRent', 'securityDeposit', 'availableFrom', 'negotiable']);
+
+function isMaterial(patch: Record<string, any>) {
+  for (const [k, v] of Object.entries(patch)) {
+    if (k === 'rental' && isPlainObject(v) && Object.keys(v).every((x) => IMMEDIATE_RENTAL_KEYS.has(x))) continue;
+    return true;
+  }
+  return false;
+}
+
+/** After approval, a content change drops the listing back to review (offline until an admin approves again). */
+function statusAfterEdit(row: ListingRow, material: boolean) {
+  const wasApproved = ['published', 'paused', 'rented'].includes(row.status);
+  return material && wasApproved ? 'submitted' : row.status;
+}
+
+export async function updateListing(env: Env, actor: Actor, id: string, raw: unknown) {
+  const row = await editableRow(env, actor, id);
+  if (row.status === 'archived') throw new HttpError(409, 'archived', 'Archived listings cannot be edited');
+  const parsed = ListingPatch.safeParse(raw);
+  if (!parsed.success) throw new HttpError(400, 'invalid_input', 'Invalid changes', parsed.error.issues);
+  const patch = parsed.data as Record<string, any>;
+  if (Object.keys(patch).length === 0) throw new HttpError(400, 'invalid_input', 'No changes given');
+  const { nextData, nextPriv } = splitInput(patch, row);
+  const cols = columnsFrom({}, nextData);
+  const status = statusAfterEdit(row, isMaterial(patch));
+  const t = now();
+  await env.DB.prepare(
+    `UPDATE listings SET title = ?, summary = ?, category = ?, city = ?, locality = ?, society = ?, bedrooms = ?, rent = ?, furnishing = ?,
+       data = ?, private = ?, status = ?, submitted_at = ?, updated_at = ? WHERE id = ?`,
+  )
+    .bind(
+      patch.title ?? row.title,
+      patch.summary !== undefined ? patch.summary : row.summary,
+      patch.category ?? row.category,
+      cols.city, cols.locality, cols.society, cols.bedrooms, cols.rent, cols.furnishing,
+      JSON.stringify(nextData), JSON.stringify(nextPriv),
+      status,
+      status === 'submitted' && row.status !== 'submitted' ? t : row.submitted_at,
+      t, id,
+    )
+    .run();
+  await audit(env, actor, status !== row.status ? 'edit_back_to_review' : 'edit', id, { fields: Object.keys(patch) });
+  return getOwnerListing(env, actor, id);
+}
+
+export async function submitListing(env: Env, actor: Actor, id: string) {
+  const row = await editableRow(env, actor, id);
+  if (!['draft', 'rejected'].includes(row.status)) throw new HttpError(409, 'bad_state', `A ${row.status} listing cannot be submitted`);
+  const missing = missingForSubmit(row, await photosFor(env, id));
+  if (missing.length) throw new HttpError(400, 'incomplete', 'Listing is incomplete', { missing });
+  const t = now();
+  await env.DB.prepare("UPDATE listings SET status = 'submitted', submitted_at = ?, review_note = NULL, updated_at = ? WHERE id = ?").bind(t, t, id).run();
+  await audit(env, actor, 'submit', id);
+  return getOwnerListing(env, actor, id);
+}
+
+/** Immediate, no review: pause, mark rented, or re-open a listing that was approved before. */
+export async function setAvailability(env: Env, actor: Actor, id: string, to: 'available' | 'paused' | 'rented') {
+  const row = await editableRow(env, actor, id);
+  if (!row.published_at || !['published', 'paused', 'rented'].includes(row.status)) {
+    throw new HttpError(409, 'bad_state', 'Only an approved listing can be paused, marked rented or re-opened');
+  }
+  const status = to === 'available' ? 'published' : to;
+  const t = now();
+  await env.DB.prepare('UPDATE listings SET status = ?, updated_at = ?, last_confirmed_at = CASE WHEN ? = 1 THEN ? ELSE last_confirmed_at END WHERE id = ?')
+    .bind(status, t, to === 'available' ? 1 : 0, t, id)
+    .run();
+  await audit(env, actor, `availability:${to}`, id);
+  return getOwnerListing(env, actor, id);
+}
+
+export async function confirmStillAvailable(env: Env, actor: Actor, id: string) {
+  const row = await editableRow(env, actor, id);
+  if (row.status !== 'published') throw new HttpError(409, 'bad_state', 'Only a live listing needs confirming');
+  await env.DB.prepare('UPDATE listings SET last_confirmed_at = ?, updated_at = ? WHERE id = ?').bind(now(), now(), id).run();
+  await audit(env, actor, 'confirm', id);
+  return getOwnerListing(env, actor, id);
+}
+
+export async function archiveListing(env: Env, actor: Actor, id: string) {
+  await editableRow(env, actor, id);
+  await env.DB.prepare("UPDATE listings SET status = 'archived', updated_at = ? WHERE id = ?").bind(now(), id).run();
+  await audit(env, actor, 'archive', id);
+  return { ok: true };
+}
+
+// ---------- review (web admin only) ----------
+
+export async function reviewQueue(env: Env, actor: Actor) {
+  assertHumanAdmin(actor);
+  const { results } = await env.DB.prepare(
+    "SELECT l.*, u.email AS owner_email FROM listings l JOIN users u ON u.id = l.owner_id WHERE l.status = 'submitted' ORDER BY l.submitted_at LIMIT 50",
+  ).all<ListingRow & { owner_email: string }>();
+  const out = [];
+  for (const r of results) out.push({ ownerEmail: r.owner_email, ...ownerView(r, await photosFor(env, r.id)) });
+  return out;
+}
+
+export async function approveListing(env: Env, actor: Actor, id: string) {
+  assertHumanAdmin(actor);
+  const row = await rowById(env, id);
+  if (!row) throw new HttpError(404, 'not_found', 'Listing not found');
+  if (row.status !== 'submitted') throw new HttpError(409, 'bad_state', `Only a submitted listing can be approved (this one is ${row.status})`);
+  const t = now();
+  await env.DB.prepare("UPDATE listings SET status = 'published', published_at = COALESCE(published_at, ?), last_confirmed_at = ?, review_note = NULL, updated_at = ? WHERE id = ?")
+    .bind(t, t, t, id)
+    .run();
+  await audit(env, actor, 'approve', id);
+  return ownerView((await rowById(env, id))!, await photosFor(env, id));
+}
+
+export async function rejectListing(env: Env, actor: Actor, id: string, note: string) {
+  assertHumanAdmin(actor);
+  if (!note.trim()) throw new HttpError(400, 'invalid_input', 'Say what needs fixing');
+  const row = await rowById(env, id);
+  if (!row) throw new HttpError(404, 'not_found', 'Listing not found');
+  if (row.status !== 'submitted') throw new HttpError(409, 'bad_state', `Only a submitted listing can be rejected (this one is ${row.status})`);
+  await env.DB.prepare("UPDATE listings SET status = 'rejected', review_note = ?, updated_at = ? WHERE id = ?").bind(note.slice(0, 1000), now(), id).run();
+  await audit(env, actor, 'reject', id, { note });
+  return ownerView((await rowById(env, id))!, await photosFor(env, id));
+}
+
+// ---------- rent suggestion ----------
+
+const quantile = (sorted: number[], q: number) => {
+  const pos = (sorted.length - 1) * q;
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  return Math.round(sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo));
+};
+
+/** Comparables from EML's own listings only (live and rented). No scraping; says so when evidence is thin. */
+export async function suggestRent(env: Env, q: { city: string; bedrooms: number; locality?: string; furnishing?: string }) {
+  const { results } = await env.DB.prepare(
+    "SELECT slug, title, locality, furnishing, rent, status FROM listings WHERE status IN ('published','rented') AND rent > 0 AND city = ? COLLATE NOCASE AND bedrooms = ? ORDER BY updated_at DESC LIMIT 100",
+  )
+    .bind(q.city, q.bedrooms)
+    .all<{ slug: string; title: string; locality: string | null; furnishing: string | null; rent: number; status: string }>();
+  let pool = results;
+  const norm = (s?: string | null) => (s ?? '').toLowerCase();
+  const sameLocality = q.locality ? pool.filter((r) => norm(r.locality) === norm(q.locality)) : [];
+  if (sameLocality.length >= 3) pool = sameLocality;
+  const sameFurnishing = q.furnishing ? pool.filter((r) => r.furnishing === q.furnishing) : [];
+  if (sameFurnishing.length >= 3) pool = sameFurnishing;
+  const rents = pool.map((r) => r.rent).sort((a, b) => a - b);
+  if (!rents.length) {
+    return { count: 0, confidence: 'none', note: 'No comparable EML listings yet. Check live listings on 99acres, MagicBricks, NoBroker and Housing.com for the same society and BHK, and cite them.', comparables: [] };
+  }
+  return {
+    count: rents.length,
+    low: quantile(rents, 0.25),
+    median: quantile(rents, 0.5),
+    high: quantile(rents, 0.75),
+    confidence: rents.length >= 5 ? 'medium' : 'low',
+    basis: `EML listings in ${q.city}, ${q.bedrooms} BHK${sameLocality.length >= 3 ? `, ${q.locality}` : ''}${sameFurnishing.length >= 3 ? `, ${q.furnishing}` : ''} (live and already rented). Not a market survey: confirm against portal listings before pricing.`,
+    comparables: pool.slice(0, 5).map((r) => ({ slug: r.slug, title: r.title, locality: r.locality, furnishing: r.furnishing, rent: r.rent, status: r.status })),
+  };
+}

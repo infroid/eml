@@ -1,0 +1,19 @@
+// Used only by vitest (worker/test). Local, in-memory bindings; no Cloudflare account involved.
+{
+  "name": "eml-test",
+  "main": "worker/src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "vars": {
+    "BASE_URL": "https://eml.test",
+    "ADMIN_EMAILS": "admin@example.com",
+    "ALLOWED_EMAILS": "friend@example.com",
+    "ENVIRONMENT": "test",
+    "SESSION_SECRET": "test-session-secret-test-session-secret",
+    "TICK_SECRET": "test-tick-secret",
+    "GOOGLE_CLIENT_ID": "test-client",
+    "GOOGLE_CLIENT_SECRET": "test-secret"
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "eml-test", "database_id": "test", "migrations_dir": "migrations" }],
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "oauth-test" }, { "binding": "MEDIA", "id": "media-test" }]
+}

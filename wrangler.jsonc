@@ -1,0 +1,26 @@
+// Cloudflare Pages project "eml" (advanced mode: dist/_worker.js is the Worker, dist/ the static site).
+// The ids below are placeholders: create the D1 database and the two KV namespaces, then paste the ids.
+// Nothing here is deployed until Aman says so. See docs/deploy.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "eml",
+  "pages_build_output_dir": "dist",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "vars": {
+    "BASE_URL": "https://easymylease.in",
+    "ADMIN_EMAILS": "raiaman15@gmail.com",
+    "ALLOWED_EMAILS": "",
+    "ENVIRONMENT": "production"
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "eml", "database_id": "REPLACE_WITH_D1_ID", "migrations_dir": "migrations" }
+  ],
+  "kv_namespaces": [
+    { "binding": "OAUTH_KV", "id": "REPLACE_WITH_OAUTH_KV_ID" },
+    { "binding": "MEDIA", "id": "REPLACE_WITH_MEDIA_KV_ID" }
+  ]
+  // Secrets (Pages dashboard > Settings > Variables and Secrets, never in git):
+  //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SESSION_SECRET (32+ random chars), TICK_SECRET,
+  //   CF_API_TOKEN (read-only Analytics) and CF_ACCOUNT_ID for the account-wide usage check (optional).
+}

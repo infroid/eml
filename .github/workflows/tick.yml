@@ -1,0 +1,36 @@
+name: Daily tick (usage check and 30-day reminders)
+
+# Cloudflare Pages has no scheduler, so GitHub calls the app once a day.
+# The call sends nothing to anyone. It fails (and GitHub e-mails you) when any shared free-tier
+# limit is at 70% or more, or when the usage numbers cannot be read.
+# Needs repo secret TICK_SECRET and repo variable APP_URL (e.g. https://easymylease.in). Skipped until both exist.
+
+on:
+  schedule:
+    - cron: '30 15 * * *' # 21:00 IST; Cloudflare daily limits reset at 05:30 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    env:
+      TICK_SECRET: ${{ secrets.TICK_SECRET }}
+      APP_URL: ${{ vars.APP_URL }}
+    steps:
+      - name: Call /api/tick
+        run: |
+          if [ -z "$TICK_SECRET" ] || [ -z "$APP_URL" ]; then echo "TICK_SECRET or APP_URL not set yet: skipping"; exit 0; fi
+          curl -fsS -X POST -H "Authorization: Bearer $TICK_SECRET" "$APP_URL/api/tick" -o tick.json
+          node -e '
+            const t = JSON.parse(require("fs").readFileSync("tick.json", "utf8"));
+            console.log("Listings awaiting a 30-day confirmation:", t.confirmDue.length);
+            for (const l of t.confirmDue) console.log(" -", l.slug, "since", l.since);
+            const u = t.usage;
+            if (!u.configured) { console.log("Usage check not configured:", u.note); process.exit(0); }
+            for (const l of u.lines) console.log(l.metric.padEnd(16), l.used === null ? "unavailable" : `${l.used} / ${l.limit} (${l.pct}%)`);
+            if (u.errors?.length) console.log("Errors:", u.errors.join("; "));
+            if (!u.ok) { console.error("::error::Free-tier usage is at or above 70% of a daily limit, or could not be read. See docs/deploy.md"); process.exit(1); }
+          '

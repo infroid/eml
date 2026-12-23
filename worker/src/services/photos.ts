@@ -1,0 +1,78 @@
+import { type Actor, type Env, HttpError } from '../env';
+import { assertCanEdit, canEdit } from '../permissions';
+import { now, uuid } from '../util';
+import { audit } from './audit';
+import { MAX_PHOTOS, MAX_PHOTO_BYTES, type ListingRow, type PhotoRow } from './listings';
+
+/** Real image bytes only: check the magic number, not the client's claim. */
+export function sniffImage(b: Uint8Array): string | null {
+  if (b.length > 12 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length > 12 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
+  if (b.length > 12 && String.fromCharCode(...b.slice(0, 4)) === 'RIFF' && String.fromCharCode(...b.slice(8, 12)) === 'WEBP') return 'image/webp';
+  return null;
+}
+
+/** Photos live in Workers KV for now (no card needed). Move to R2 later with a copy job; only this file changes. */
+export async function addPhoto(env: Env, actor: Actor, listingId: string, bytes: Uint8Array, meta: { room?: string | null; alt?: string | null }) {
+  const row = await env.DB.prepare('SELECT * FROM listings WHERE id = ?').bind(listingId).first<ListingRow>();
+  if (!row) throw new HttpError(404, 'not_found', 'Listing not found');
+  assertCanEdit(actor, row.owner_id);
+  if (row.status === 'archived') throw new HttpError(409, 'archived', 'Archived listings cannot be edited');
+  if (bytes.length === 0) throw new HttpError(400, 'invalid_input', 'Empty image');
+  if (bytes.length > MAX_PHOTO_BYTES) throw new HttpError(413, 'too_large', `Image over ${MAX_PHOTO_BYTES / 1024 / 1024} MB: shrink it first (the web app does this for you)`);
+  const type = sniffImage(bytes);
+  if (!type) throw new HttpError(400, 'invalid_input', 'Only JPEG, PNG or WebP images');
+  const n = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(position), -1) AS maxp FROM photos WHERE listing_id = ?').bind(listingId).first<{ n: number; maxp: number }>();
+  if ((n?.n ?? 0) >= MAX_PHOTOS) throw new HttpError(429, 'quota', `Limit of ${MAX_PHOTOS} photos per listing`);
+  const id = uuid();
+  await env.MEDIA.put(`media/${listingId}/${id}`, bytes);
+  const t = now();
+  const status = ['published', 'paused', 'rented'].includes(row.status) ? 'submitted' : row.status; // new content: review again
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO photos (id, listing_id, position, room, alt, content_type, bytes, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(
+      id, listingId, (n?.maxp ?? -1) + 1, meta.room?.slice(0, 40) ?? null, meta.alt?.slice(0, 200) ?? null, type, bytes.length, t,
+    ),
+    env.DB.prepare('UPDATE listings SET status = ?, submitted_at = CASE WHEN ? != status THEN ? ELSE submitted_at END, updated_at = ? WHERE id = ?').bind(status, status, t, t, listingId),
+  ]);
+  await audit(env, actor, 'add_photo', listingId, { photoId: id, bytes: bytes.length });
+  return { id, url: `/media/${listingId}/${id}`, room: meta.room ?? null, alt: meta.alt ?? null, listingStatus: status };
+}
+
+export async function deletePhoto(env: Env, actor: Actor, listingId: string, photoId: string) {
+  const row = await env.DB.prepare('SELECT * FROM listings WHERE id = ?').bind(listingId).first<ListingRow>();
+  if (!row) throw new HttpError(404, 'not_found', 'Listing not found');
+  assertCanEdit(actor, row.owner_id);
+  const p = await env.DB.prepare('SELECT id FROM photos WHERE id = ? AND listing_id = ?').bind(photoId, listingId).first();
+  if (!p) throw new HttpError(404, 'not_found', 'Photo not found');
+  await env.DB.prepare('DELETE FROM photos WHERE id = ?').bind(photoId).run();
+  await env.MEDIA.delete(`media/${listingId}/${photoId}`);
+  await audit(env, actor, 'delete_photo', listingId, { photoId });
+  return { ok: true };
+}
+
+/** Bytes for /media/<listing>/<photo>. Public only once the listing is live; owners and admins see their drafts. */
+export async function readPhoto(env: Env, actor: Actor | null, listingId: string, photoId: string) {
+  const r = await env.DB.prepare(
+    'SELECT p.content_type, l.status, l.owner_id FROM photos p JOIN listings l ON l.id = p.listing_id WHERE p.id = ? AND p.listing_id = ?',
+  )
+    .bind(photoId, listingId)
+    .first<Pick<PhotoRow, 'content_type'> & { status: string; owner_id: string }>();
+  if (!r) return null;
+  const isPublic = r.status === 'published';
+  if (!isPublic && !(actor && canEdit(actor, r.owner_id))) return null;
+  const body = await env.MEDIA.get(`media/${listingId}/${photoId}`, 'arrayBuffer');
+  if (!body) return null;
+  return { body, contentType: r.content_type, isPublic };
+}
+
+/** Room tag and alt text only; no new content, so no re-review. */
+export async function updatePhoto(env: Env, actor: Actor, listingId: string, photoId: string, meta: { room?: string | null; alt?: string | null }) {
+  const row = await env.DB.prepare('SELECT owner_id FROM listings WHERE id = ?').bind(listingId).first<{ owner_id: string }>();
+  if (!row) throw new HttpError(404, 'not_found', 'Listing not found');
+  assertCanEdit(actor, row.owner_id);
+  const r = await env.DB.prepare('UPDATE photos SET room = COALESCE(?, room), alt = COALESCE(?, alt) WHERE id = ? AND listing_id = ?')
+    .bind(meta.room?.slice(0, 40) ?? null, meta.alt?.slice(0, 200) ?? null, photoId, listingId)
+    .run();
+  if (!r.meta.changes) throw new HttpError(404, 'not_found', 'Photo not found');
+  return { ok: true };
+}

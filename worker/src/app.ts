@@ -1,0 +1,185 @@
+import { Hono } from 'hono';
+import { getCookie } from 'hono/cookie';
+import { clearSession, googleCallback, googleStart, requireActor, safeNext, sessionActor, setSession } from './auth';
+import { type Actor, type Env, HttpError } from './env';
+import { mountOAuthUi } from './oauth-ui';
+import { assertAdmin, assertHumanAdmin } from './permissions';
+import { SearchFilters } from './schemas';
+import * as L from './services/listings';
+import { addPhoto, deletePhoto, readPhoto, updatePhoto } from './services/photos';
+import { tick } from './services/tick';
+import { checkUsage } from './services/usage';
+import { safeEqual } from './util';
+import { listUsers, setCanList, upsertUser } from './services/users';
+import { browsePage, listingPage, notFoundPage } from './views';
+
+export const app = new Hono<{ Bindings: Env }>();
+
+// ---- errors, CSRF ----
+app.onError((e, c) => {
+  if (e instanceof HttpError) return c.json({ error: e.code, message: e.message, detail: e.detail }, e.status);
+  console.error(e);
+  return c.json({ error: 'internal', message: 'Something went wrong' }, 500);
+});
+
+app.use('*', async (c, next) => {
+  const m = c.req.method;
+  if (m !== 'GET' && m !== 'HEAD' && m !== 'OPTIONS' && (c.req.path.startsWith('/api/') || c.req.path.startsWith('/auth/'))) {
+    const origin = c.req.header('origin');
+    const same = origin ? origin === new URL(c.req.url).origin : c.req.header('x-eml') === '1';
+    const bearer = c.req.header('authorization') === `Bearer ${c.env.TICK_SECRET}`; // GitHub Action, not a browser
+    if (!same && !bearer) throw new HttpError(403, 'csrf', 'Cross-site request refused');
+  }
+  await next();
+});
+
+/** Edge cache for anonymous GETs: protects the shared 100k requests/day and 5M D1 reads/day. */
+async function edgeCached(c: any, ttl: number, build: () => Promise<Response>) {
+  const cache = (globalThis as any).caches?.default as Cache | undefined;
+  const useCache = cache && c.env.ENVIRONMENT === 'production' && !getCookie(c, 'eml_session');
+  const key = new Request(c.req.url, { method: 'GET' });
+  if (useCache) {
+    const hit = await cache.match(key);
+    if (hit) return hit;
+  }
+  const res = await build();
+  if (res.status === 200) {
+    res.headers.set('Cache-Control', `public, max-age=60, s-maxage=${ttl}`);
+    if (useCache) c.executionCtx.waitUntil(cache.put(key, res.clone()));
+  }
+  return res;
+}
+
+const actorOr401 = (c: any) => requireActor(c, c.env) as Promise<Actor>;
+
+// ---- auth ----
+app.get('/auth/google', (c) => googleStart(c, c.env, safeNext(c.req.query('next'))));
+app.get('/auth/google/callback', (c) => googleCallback(c, c.env));
+app.post('/auth/logout', (c) => (clearSession(c), c.json({ ok: true })));
+// Local development only: sign in as anyone without Google. Disabled everywhere else.
+app.get('/auth/dev', async (c) => {
+  if (c.env.ENVIRONMENT !== 'development') return c.notFound();
+  const email = c.req.query('email') ?? 'dev@example.com';
+  const actor = await upsertUser(c.env, email, 'Dev user');
+  await setSession(c, c.env, actor.id);
+  return c.redirect(safeNext(c.req.query('next')));
+});
+
+mountOAuthUi(app);
+
+app.get('/api/me', async (c) => {
+  const a = await sessionActor(c, c.env);
+  return c.json(a ? { signedIn: true, id: a.id, email: a.email, name: a.name, role: a.role, canList: a.canList } : { signedIn: false });
+});
+
+// ---- public ----
+app.get('/api/public/listings', (c) =>
+  edgeCached(c, 600, async () => {
+    const f = SearchFilters.safeParse(c.req.query());
+    if (!f.success) throw new HttpError(400, 'invalid_input', 'Invalid filters', f.error.issues);
+    return c.json(await L.searchPublic(c.env, f.data));
+  }),
+);
+app.get('/api/public/listings/:slug', (c) => edgeCached(c, 600, async () => c.json(await L.getPublicListing(c.env, c.req.param('slug')))));
+
+app.get('/browse', (c) =>
+  edgeCached(c, 600, async () => {
+    const q = c.req.query();
+    const f = SearchFilters.safeParse(q);
+    const filters = f.success ? f.data : SearchFilters.parse({});
+    const r = await L.searchPublic(c.env, filters);
+    return c.html(browsePage(r.results, q as Record<string, string>, r.hasMore, filters.page, c.env.BASE_URL));
+  }),
+);
+app.get('/l/:slug', (c) =>
+  edgeCached(c, 600, async () => {
+    try {
+      return c.html(listingPage(await L.getPublicListing(c.env, c.req.param('slug')), c.env.BASE_URL));
+    } catch (e) {
+      if (e instanceof HttpError && e.status === 404) return c.html(notFoundPage(), 404);
+      throw e;
+    }
+  }),
+);
+
+app.get('/media/:listingId/:photoId', async (c) => {
+  const actor = await sessionActor(c, c.env);
+  const m = await readPhoto(c.env, actor, c.req.param('listingId'), c.req.param('photoId'));
+  if (!m) return c.notFound();
+  return new Response(m.body, {
+    headers: {
+      'Content-Type': m.contentType,
+      'X-Content-Type-Options': 'nosniff',
+      // Photo ids never change, so public photos cache for a year (keeps KV reads low). Private ones are never shared-cached.
+      'Cache-Control': m.isPublic ? 'public, max-age=31536000, immutable' : 'private, max-age=60',
+    },
+  });
+});
+
+// ---- owner ----
+app.get('/api/listings', async (c) => c.json(await L.myListings(c.env, await actorOr401(c))));
+app.post('/api/listings', async (c) => c.json(await L.createListing(c.env, await actorOr401(c), await c.req.json().catch(() => null)), 201));
+app.get('/api/listings/:id', async (c) => c.json(await L.getOwnerListing(c.env, await actorOr401(c), c.req.param('id'))));
+app.patch('/api/listings/:id', async (c) => c.json(await L.updateListing(c.env, await actorOr401(c), c.req.param('id'), await c.req.json().catch(() => null))));
+app.delete('/api/listings/:id', async (c) => c.json(await L.archiveListing(c.env, await actorOr401(c), c.req.param('id'))));
+app.post('/api/listings/:id/submit', async (c) => c.json(await L.submitListing(c.env, await actorOr401(c), c.req.param('id'))));
+app.post('/api/listings/:id/confirm', async (c) => c.json(await L.confirmStillAvailable(c.env, await actorOr401(c), c.req.param('id'))));
+app.post('/api/listings/:id/availability', async (c) => {
+  const b = (await c.req.json().catch(() => ({}))) as { to?: string };
+  if (b.to !== 'available' && b.to !== 'paused' && b.to !== 'rented') throw new HttpError(400, 'invalid_input', 'to must be available, paused or rented');
+  return c.json(await L.setAvailability(c.env, await actorOr401(c), c.req.param('id'), b.to));
+});
+app.post('/api/listings/:id/photos', async (c) => {
+  const actor = await actorOr401(c);
+  const len = Number(c.req.header('content-length') ?? 0);
+  if (len > L.MAX_PHOTO_BYTES + 1024) throw new HttpError(413, 'too_large', 'Image is too large');
+  const bytes = new Uint8Array(await c.req.arrayBuffer());
+  return c.json(await addPhoto(c.env, actor, c.req.param('id'), bytes, { room: c.req.query('room'), alt: c.req.query('alt') }), 201);
+});
+app.delete('/api/listings/:id/photos/:photoId', async (c) => c.json(await deletePhoto(c.env, await actorOr401(c), c.req.param('id'), c.req.param('photoId'))));
+app.patch('/api/listings/:id/photos/:photoId', async (c) => {
+  const b = (await c.req.json().catch(() => ({}))) as { room?: string; alt?: string };
+  return c.json(await updatePhoto(c.env, await actorOr401(c), c.req.param('id'), c.req.param('photoId'), { room: b.room, alt: b.alt }));
+});
+app.get('/api/suggest-rent', async (c) => {
+  await actorOr401(c);
+  const bedrooms = Number(c.req.query('bedrooms'));
+  const city = c.req.query('city');
+  if (!city || !Number.isInteger(bedrooms)) throw new HttpError(400, 'invalid_input', 'city and bedrooms are required');
+  return c.json(await L.suggestRent(c.env, { city, bedrooms, locality: c.req.query('locality'), furnishing: c.req.query('furnishing') }));
+});
+
+// ---- admin (web only) ----
+app.get('/api/admin/queue', async (c) => c.json(await L.reviewQueue(c.env, await actorOr401(c))));
+app.post('/api/admin/listings/:id/approve', async (c) => c.json(await L.approveListing(c.env, await actorOr401(c), c.req.param('id'))));
+app.post('/api/admin/listings/:id/reject', async (c) => {
+  const b = (await c.req.json().catch(() => ({}))) as { note?: string };
+  return c.json(await L.rejectListing(c.env, await actorOr401(c), c.req.param('id'), String(b.note ?? '')));
+});
+app.get('/api/admin/users', async (c) => {
+  assertHumanAdmin(await actorOr401(c));
+  return c.json(await listUsers(c.env));
+});
+app.post('/api/admin/users/:id/can-list', async (c) => {
+  assertHumanAdmin(await actorOr401(c));
+  const b = (await c.req.json().catch(() => ({}))) as { value?: boolean };
+  if (!(await setCanList(c.env, c.req.param('id'), b.value !== false))) throw new HttpError(404, 'not_found', 'User not found');
+  return c.json({ ok: true });
+});
+app.get('/api/admin/usage', async (c) => {
+  assertAdmin(await actorOr401(c));
+  return c.json(await checkUsage(c.env));
+});
+
+// ---- daily tick (GitHub Action) ----
+app.post('/api/tick', async (c) => {
+  const given = c.req.header('authorization') ?? '';
+  const want = `Bearer ${c.env.TICK_SECRET}`;
+  if (!c.env.TICK_SECRET || !safeEqual(given, want)) {
+    throw new HttpError(401, 'unauthorized', 'Bad tick secret');
+  }
+  return c.json(await tick(c.env));
+});
+
+// Anything else is the static site (Pages ASSETS), so easymylease.in keeps working as before.
+app.notFound((c) => (c.env.ASSETS ? c.env.ASSETS.fetch(c.req.raw) : c.json({ error: 'not_found' }, 404)));

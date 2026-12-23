@@ -1,5 +1,6 @@
 # Decisions
 
+- 2026-12-23 (Aman, via build thread): Built the web app + MCP server (PR on `claude/project-thread-ts6fjy`). Assumed answers to the open questions: tenants contact owners by phone or portal links (no WhatsApp); Google sign-in, phone/passkey identity deferred, Aman reviews each listing by hand; only Aman's network may list at first (`can_list` flag, `ALLOWED_EMAILS`); the rent-out tracker waits for phase 2. D1 is the live store for the app; `properties/*/property.json` stays the source for the static site and the skills, imported one way by `scripts/import-properties.mjs`. No nightly D1-to-JSON export yet. Edits to an approved listing, other than rent, deposit and availability, send it back to review (offline until approved again): simpler than keeping two versions; revisit if owners complain. Details: [deploy](deploy.md), [mcp](mcp.md).
 One line per decision, newest first. Detail lives in `docs/findings/`.
 
 - 2026-12-22 (Aman): Photos in Workers KV now (no card), move to R2 once a card is added. KV Free limits checked: 1 GB, 1,000 writes/day, 100k reads/day. See findings, "Photo storage".
