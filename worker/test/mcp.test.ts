@@ -67,6 +67,9 @@ describe('MCP server', () => {
   it('requires a token and advertises OAuth discovery', async () => {
     const r = await rpc(null, 'tools/list');
     expect(r.status).toBe(401);
+    // Claude requests the scopes named here, so both must be named or it never gets the editing tools.
+    const challenge = await fetchApp(new Request(`${BASE}/mcp`, { method: 'POST' }));
+    expect(challenge.headers.get('WWW-Authenticate')).toContain('scope="mcp:read mcp:write"');
     const meta = await fetchApp(new Request(`${BASE}/.well-known/oauth-protected-resource/mcp`));
     expect(meta.status).toBe(200);
     expect((await meta.json<any>()).resource).toBe(`${BASE}/mcp`);

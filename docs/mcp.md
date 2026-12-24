@@ -13,6 +13,8 @@ URL: `https://easymylease.in/mcp` (streamable HTTP, stateless). Sign-in is OAuth
 - `mcp:read`: search, get, my listings, check, suggest rent (and `usage_report` for admins).
 - `mcp:write`: also draft, update, add/delete photos, submit for review, set availability, confirm, archive.
 
+The server asks for both, and the approval page lets you untick `mcp:write`. Claude requests exactly what the server names ([Claude docs](https://claude.com/docs/connectors/building/authentication)), so naming only read would hide every editing tool.
+
 ## Tools
 | Tool | Scope | What it does |
 |---|---|---|
