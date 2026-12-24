@@ -52,6 +52,21 @@ describe('health and discovery', () => {
   });
 });
 
+describe('review path for imported listings', () => {
+  it('a never-approved rented listing can be submitted for review; nothing goes public until approval', async () => {
+    const f = await user('friend@example.com');
+    const admin = await user('admin@example.com');
+    const id = await completeListing(f.cookie);
+    await E.DB.prepare("UPDATE listings SET status = 'rented', published_at = NULL WHERE id = ?").bind(id).run();
+    expect((await api(f.cookie, 'POST', `/api/listings/${id}/availability`, { to: 'available' })).status).toBe(409); // no skipping review
+    expect((await api(null, 'GET', '/api/public/listings')).json.results).toHaveLength(0);
+    expect((await api(f.cookie, 'POST', `/api/listings/${id}/submit`)).json.status).toBe('submitted');
+    expect((await api(null, 'GET', '/api/public/listings')).json.results).toHaveLength(0);
+    expect((await approve(admin.cookie, id)).status).toBe(200);
+    expect((await api(null, 'GET', '/api/public/listings')).json.results).toHaveLength(1);
+  });
+});
+
 describe('housekeeping', () => {
   it('tick pauses a live listing nobody confirmed for 37 days; the owner re-opens it in one tap', async () => {
     const f = await user('friend@example.com');

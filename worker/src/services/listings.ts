@@ -351,7 +351,9 @@ export async function updateListing(env: Env, actor: Actor, id: string, raw: unk
 
 export async function submitListing(env: Env, actor: Actor, id: string) {
   const row = await editableRow(env, actor, id);
-  if (!['draft', 'rejected'].includes(row.status)) throw new HttpError(409, 'bad_state', `A ${row.status} listing cannot be submitted`);
+  // Drafts and rejected listings, plus paused/rented ones that were never approved (e.g. imported): they enter review without going public first.
+  const reviewable = ['draft', 'rejected'].includes(row.status) || (['paused', 'rented'].includes(row.status) && !row.published_at);
+  if (!reviewable) throw new HttpError(409, 'bad_state', `A ${row.status} listing cannot be submitted`);
   const missing = missingForSubmit(row, await photosFor(env, id));
   if (missing.length) throw new HttpError(400, 'incomplete', 'Listing is incomplete', { missing });
   const t = now();
