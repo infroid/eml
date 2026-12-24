@@ -17,7 +17,7 @@ export async function api(cookie: string | null, method: string, path: string, b
   let payload: BodyInit | undefined;
   if (body instanceof Uint8Array) payload = body as unknown as BodyInit;
   else if (body !== undefined) (h['Content-Type'] = 'application/json'), (payload = JSON.stringify(body));
-  const res = await (exports as any).default.fetch(new Request(BASE + path, { method, headers: h, body: payload }));
+  const res = await (exports as any).default.fetch(new Request(BASE + path, { method, headers: h, body: payload, redirect: 'manual' }));
   const text = await res.text();
   let json: any = null;
   try { json = JSON.parse(text); } catch { /* html or empty */ }

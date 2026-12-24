@@ -26,10 +26,10 @@ export function Dashboard({ me }: { me: Me }) {
               <span class="muted">{[l.location?.society, l.location?.locality, l.location?.city].filter(Boolean).join(', ')} · {l.rental?.expectedRent ? `₹${l.rental.expectedRent.toLocaleString('en-IN')}/month` : 'rent not set'} · {l.photos.length} photos</span></div>
             <div class="row">
               <a class="btn small" href={`#/edit/${l.id}`}>Edit</a>
-              {l.status === 'published' && <a class="btn small" href={`/l/${l.slug}`}>View</a>}
+              <a class="btn small" href={l.status === 'published' ? `/l/${l.slug}` : `/l/${l.slug}/preview`}>{l.status === 'published' ? 'View' : 'Preview'}</a>
               {l.status === 'published' && <button class="btn small" onClick={() => act(l.id, 'availability', { to: 'paused' })}>Pause</button>}
               {l.status === 'published' && <button class="btn small" onClick={() => act(l.id, 'availability', { to: 'rented' })}>Mark rented</button>}
-              {(l.status === 'paused' || l.status === 'rented') && <button class="btn small" onClick={() => act(l.id, 'availability', { to: 'available' })}>Re-open</button>}
+              {(l.status === 'paused' || l.status === 'rented') && l.publishedAt && <button class="btn small" onClick={() => act(l.id, 'availability', { to: 'available' })}>Re-open</button>}
             </div>
           </div>
           {l.status === 'rejected' && <div class="notice bad">Reviewer note: {l.reviewNote}</div>}

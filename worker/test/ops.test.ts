@@ -75,6 +75,35 @@ describe('review path for imported listings', () => {
   });
 });
 
+describe('owner preview and full listing page', () => {
+  it('shows a rented listing in full to its owner and the admin only', async () => {
+    const f = await user('friend@example.com');
+    const other = await user('other@example.com');
+    const admin = await user('admin@example.com');
+    const id = await completeListing(f.cookie);
+    const extra = { rental: { lockInMonths: 0 }, unit: { superBuiltUpAreaSqft: 1287, furnishingItems: ['Sofa <b>bed</b>'] }, project: { developer: 'Test Builders', reraNumber: 'P123' }, nearby: [{ name: 'Metro', distanceKm: 2, travelMinutes: 6 }], sitePage: '/test-home/' };
+    await E.DB.prepare("UPDATE listings SET slug = 'my-flat', status = 'rented', data = json_patch(data, ?) WHERE id = ?").bind(JSON.stringify(extra), id).run();
+
+    expect((await api(null, 'GET', '/l/my-flat')).status).toBe(404); // not public
+    expect((await api(null, 'GET', '/l/my-flat/preview')).status).toBe(302); // sign in first
+    expect((await api(other.cookie, 'GET', '/l/my-flat/preview')).status).toBe(404);
+    expect((await api(admin.cookie, 'GET', '/l/my-flat/preview')).status).toBe(200);
+    const mine = await api(f.cookie, 'GET', '/l/my-flat/preview');
+    expect(mine.headers.get('cache-control')).toBe('private, no-store');
+    for (const t of ['<dt>Lock-in</dt><dd>None</dd>', 'marked rented', '1,287 sq ft', 'Test Builders', 'P123', 'Metro', '2 km, 6 min', 'href="/test-home/"', 'Sofa &#60;b&#62;bed']) expect(mine.text).toContain(t);
+    for (const t of ['+919800000001', 'B-502', 'Key with security']) expect(mine.text).not.toContain(t); // looks exactly as tenants would see it
+  });
+
+  it('keeps imported details when the owner edits, and ignores an off-site guide link', async () => {
+    const f = await user('friend@example.com');
+    const id = await completeListing(f.cookie);
+    await E.DB.prepare('UPDATE listings SET data = json_patch(data, ?) WHERE id = ?').bind(JSON.stringify({ project: { developer: 'Test Builders' }, sitePage: '//evil.example/' }), id).run();
+    const r = await api(f.cookie, 'PATCH', `/api/listings/${id}`, { highlights: ['New'] });
+    expect(r.json.project.developer).toBe('Test Builders');
+    expect((await api(f.cookie, 'GET', `/l/${r.json.slug}/preview`)).text).not.toContain('evil.example');
+  });
+});
+
 describe('housekeeping', () => {
   it('tick pauses a live listing nobody confirmed for 37 days; the owner re-opens it in one tap', async () => {
     const f = await user('friend@example.com');

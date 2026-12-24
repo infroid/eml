@@ -38,11 +38,11 @@ export function Admin() {
       {queue?.map((l) => (
         <div class="card stack" key={l.id}>
           <div class="spread"><div><h3>{l.title}</h3><span class="muted">{l.ownerEmail} · ₹{l.rental?.expectedRent?.toLocaleString('en-IN')} · {l.photos.length} photos</span></div>
-            <div class="row"><button class="btn primary small" onClick={() => approve(l)}>Approve and publish</button><button class="btn danger small" onClick={() => reject(l.id)}>Send back</button></div></div>
+            <div class="row"><a class="btn small" href={`/l/${l.slug}/preview`} target="_blank" rel="noopener">See the full page</a><button class="btn primary small" onClick={() => approve(l)}>Approve and publish</button><button class="btn danger small" onClick={() => reject(l.id)}>Send back</button></div></div>
           <p>{l.summary}</p>
           <div class="photos">{l.photos.map((p: any) => <div class="photo" key={p.id}><img src={p.url} alt={p.alt ?? ''} loading="lazy" /><span>{p.room}</span></div>)}</div>
           <div class={l.contact?.publishPhone ? 'notice' : 'muted'}>{l.contact?.publishPhone ? `Owner chose to publish the phone number ${l.contact.phone} on the public page. Approving agrees to that.` : 'Phone number stays private.'}</div>
-          <details open><summary>Everything that becomes public</summary>
+          <details open><summary>What becomes public (the full page shows everything)</summary>
             <dl>
               <dt>Where</dt><dd>{[l.location?.society, l.location?.locality, l.location?.city, l.location?.pincode].filter(Boolean).join(', ') || '—'}</dd>
               <dt>Home</dt><dd>{[l.unit?.configuration, l.unit?.bedrooms != null && `${l.unit.bedrooms} bed`, l.unit?.bathrooms != null && `${l.unit.bathrooms} bath`, l.unit?.carpetAreaSqft && `${l.unit.carpetAreaSqft} sq ft`, l.unit?.furnishing].filter(Boolean).join(' · ') || '—'}</dd>

@@ -57,6 +57,9 @@ function fromListing(l: F, saved = false): F {
   };
 }
 
+/** Same rule as submitListing: drafts, rejected ones, and paused or rented imports that were never approved. */
+const canSubmit = (l: F) => ['draft', 'rejected'].includes(l.status) || (['paused', 'rented'].includes(l.status) && !l.publishedAt);
+
 export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
   const [id, setId] = useState(initialId);
   const [step, setStep] = useState(0);
@@ -205,8 +208,9 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
           <h3>{listing.title}</h3>
           <p class="muted">{[listing.location?.society, listing.location?.locality, listing.location?.city].filter(Boolean).join(', ')} · ₹{listing.rental?.expectedRent?.toLocaleString('en-IN')}/month · {listing.photos.length} photos</p>
           {listing.missing.length ? <div class="notice bad">Still missing: {listing.missing.join(', ')}</div> : <div class="notice ok">Everything needed is filled in.</div>}
+          {listing.status === 'rented' && canSubmit(listing) && <p class="muted">This home is marked rented. Submit it only when you want to rent it out again.</p>}
           <p>After you submit, it is checked by hand. Nothing is posted to portals and nobody is contacted for you.</p>
-          <div class="row"><button class="btn primary" disabled={busy || listing.missing.length > 0 || !['draft', 'rejected'].includes(listing.status)} onClick={submit}>Submit for review</button>
+          <div class="row"><button class="btn primary" disabled={busy || listing.missing.length > 0 || !canSubmit(listing)} onClick={submit}>Submit for review</button>
             <a class="btn" href="#/">Back to my listings</a></div>
         </div>
       )}
