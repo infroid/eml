@@ -1,6 +1,7 @@
 // Builds the static EaseMyLease website into dist/.
 //   dist/index.html                     home (tenants): pick city + type
 //   dist/owners/index.html              owners page (WhatsApp group + benefits)
+//   dist/privacy/index.html             privacy policy (required by Google sign-in)
 //   dist/<city>/index.html              city page: category tiles + all listings
 //   dist/<city>/<category>/index.html   filter page: search, filters, sort (client-side)
 //   dist/<slug>/index.html              one page per property (+ media/)
@@ -137,7 +138,7 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
     <div><a class="brand" href="${up}" aria-label="${esc(SITE.name)} home">${LOGO}</a><p>${esc(SITE.tagline)}</p></div>
     <ul class="foot-links">${CITIES.map((c) => `<li><b>${esc(c.name)}</b>${c.categories.map((k) => `<a href="${up}${c.slug}/${k}/">${esc(CAT[k].name)}</a>`).join('')}</li>`).join('')}<li><b>Club</b><a href="${up}owners/">For owners</a><a href="/app/">List a property</a><a href="${esc(askLink())}" rel="noopener">WhatsApp us</a></li></ul>
   </div>
-  <p class="fine">Listed by owners. Project facts come from public RERA and listing sources. Rents and availability can change; confirm before visiting.</p>
+  <p class="fine">Listed by owners. Project facts come from public RERA and listing sources. Rents and availability can change; confirm before visiting. <a href="${up}privacy/">Privacy policy</a></p>
 </footer>
 <script>${JS}</script>
 </body>
@@ -159,7 +160,7 @@ const ownersLink = () => COMM.ownersUrl ?? COMM.communityUrl ?? waTo('Hi, I own 
 const askLink = (city, cat) =>
   waTo(city && cat ? `Hi, I'm looking for ${cat.name.toLowerCase()} to rent in ${city.name}. Anything available?` : "Hi, I'm looking for a place to rent. Can you help?");
 let CITIES = []; // filled in the build step: config cities plus any city a property uses
-const RESERVED = new Set(['owners', 'icons', 'listings.json', 'sitemap.xml']);
+const RESERVED = new Set(['owners', 'privacy', 'icons', 'listings.json', 'sitemap.xml']);
 
 // ---------- property page ----------
 function coverImage(p) {
@@ -742,6 +743,35 @@ ${joinBand({ title: "Owners' groups", text: 'Join the EaseMyLease owners communi
   });
 }
 
+// ---------- privacy policy: /privacy/ ----------
+// Google sign-in needs this page, linked from the home page. Keep it true to worker/src (auth.ts, services/, migrations/).
+function privacyPage() {
+  const mail = `<a href="mailto:${esc(SITE.contactEmail)}">${esc(SITE.contactEmail)}</a>`;
+  const sections = [
+    ['Browsing', ['You can browse listings without an account.', 'We do not run ads or advertising trackers.', 'Pages load fonts from Google Fonts and videos from YouTube, so Google receives your IP address when they load.']],
+    ['Signing in with Google', ['We receive your name, e-mail address and basic Google profile. We store only your name and e-mail address, with your account role and sign-in times.', 'We use them only to sign you in, show who owns a listing and run your account.', 'We do not get your Google password, Gmail, contacts or files.', 'We do not sell Google data, use it for ads or share it, except with the hosting provider below or if the law requires it.']],
+    ['Listing a property', ['We store the details and photos you add. Approved listings are public.', 'Your phone number is public only if you choose to publish it. Flat number and private notes are not shown publicly.', 'We keep a log of actions on listings, such as edits and approvals.']],
+    ['Connecting an AI app', ['If you connect an app such as Claude, it can read or draft your listings within the access you approve. That app then handles the data under its own policy.']],
+    ['Cookies', ['We use one cookie to keep you signed in, for up to 30 days, and a short-lived one while you sign in.']],
+    ['Where data is kept', ['The site and its database run on Cloudflare, which processes data for us and may do so outside India.']],
+    ['Your choices', [`To see, correct or delete your data, write to ${mail}. We keep account data until you ask us to delete it, unless the law requires us to keep it longer.`, 'You can also remove EaseMyLease from your Google Account under third-party connections.']],
+    ['Contact', [`EaseMyLease, India. Questions or complaints: ${mail}. If this policy changes, we will update this page and its date.`]],
+  ];
+  return page({
+    title: `Privacy policy | ${SITE.name}`,
+    description: `What ${SITE.name} collects, why, and how to have it deleted.`,
+    accent: SITE.defaultAccent,
+    accentDark: SITE.defaultAccentDark,
+    canonical: new URL('privacy/', SITE.baseUrl).href,
+    depth: 1,
+    siteNav: true,
+    body: `
+<article class="wrap legal"><h1>Privacy policy</h1><p>Updated 24 December 2026</p>
+${sections.map(([h, items]) => `<h2>${h}</h2><ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul>`).join('\n')}
+</article>`,
+  });
+}
+
 // ---------- build ----------
 rmSync(DIST, { recursive: true, force: true });
 mkdirSync(DIST, { recursive: true });
@@ -783,6 +813,7 @@ const write = (rel, html) => {
 };
 writeFileSync(join(DIST, 'index.html'), homePage(index));
 write('owners', ownersPage(index));
+write('privacy', privacyPage());
 for (const city of CITIES) {
   write(city.slug, cityPage(city, index));
   for (const k of city.categories) write(`${city.slug}/${k}`, filterPage(city, CAT[k], index));
@@ -805,4 +836,4 @@ writeFileSync(
     .map((p) => `<url><loc>${new URL(`${p.slug}/`, SITE.baseUrl).href}</loc><lastmod>${p.property.lastUpdated}</lastmod></url>`)
     .join('\n')}\n</urlset>\n`,
 );
-console.log(`built home, owners, ${CITIES.length} cities, ${urls.length - 2 - CITIES.length} category pages (${all.length} properties) -> dist/`);
+console.log(`built home, owners, privacy, ${CITIES.length} cities, ${urls.length - 3 - CITIES.length} category pages (${all.length} properties) -> dist/`);

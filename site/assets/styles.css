@@ -488,3 +488,10 @@ section.promise { margin-top: 40px; }
 .promise span { color: var(--muted); font-size: 14px; }
 @media (max-width: 760px) { .promise ul { grid-template-columns: 1fr; } }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .promise .ic { color: var(--accent-dark); } }
+
+/* privacy policy */
+.legal { max-width: 720px; padding-block: 40px 64px; }
+.legal h2 { font-size: 20px; margin: 28px 0 8px; }
+.legal ul { margin: 0; padding-left: 20px; list-style: disc; }
+.legal li { margin: 6px 0; line-height: 1.6; }
+.fine a { text-decoration: underline; }
