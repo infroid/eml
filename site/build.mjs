@@ -80,7 +80,17 @@ ${rows}
 // depth = folder levels below the site root (0 = /, 1 = /owners/, 2 = /pune/residential/).
 // All links are relative so the site also works from a sub-path (GitHub Pages mirror).
 const upTo = (depth) => (depth ? '../'.repeat(depth) : './');
-const LOGO = (accent) => `<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="${accent}"/><path d="M8 23.5V14l8-6 8 6v9.5h-5.5v-5h-5v5z" fill="#fff"/><circle cx="16" cy="14.6" r="1.6" fill="${accent}"/></svg>`;
+// Artwork comes straight from brand/ (see brand/README.md). Colour is set by .brand in styles.css.
+const inlineSvg = (file, cls) =>
+  readFileSync(join(ROOT, 'brand', file), 'utf8')
+    .replace(/<title>.*?<\/title>\s*/s, '')
+    .replace(/<svg [^>]*?(viewBox="[^"]+")[^>]*>/, `<svg class="${cls}" $1 aria-hidden="true">`)
+    .replaceAll('fill="#10362C"', 'fill="currentColor"')
+    .replace(/>\s+</g, '><')
+    .trim();
+const LOGO = inlineSvg('EaseMyLease.svg', 'logo');
+const SYMBOL = inlineSvg('symbol.svg', 'symbol');
+const ICONS = ['favicon.svg', 'favicon.ico', 'web/apple-touch-icon.png', 'web/icon-192.png', 'web/icon-512.png', 'web/site.webmanifest'];
 
 function page({ title, description, body, accent, accentDark, canonical, ogImage, jsonLd, depth, nav, navCta, navCtaLabel = 'Book a visit', siteNav = false, current = '' }) {
   const up = upTo(depth);
@@ -108,9 +118,12 @@ function page({ title, description, body, accent, accentDark, canonical, ogImage
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(canonical)}">
-${ogImage ? `<meta property="og:image" content="${esc(ogImage)}">` : ''}
+<meta property="og:image" content="${esc(ogImage || new URL('icons/icon-512.png', SITE.baseUrl).href)}">
 <meta name="theme-color" content="${esc(accent)}">
-<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(LOGO(accent).replace('<svg class="logo"', "<svg xmlns='http://www.w3.org/2000/svg'"))}">
+<link rel="icon" href="${up}icons/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="${up}icons/favicon.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="${up}icons/apple-touch-icon.png" sizes="180x180">
+<link rel="manifest" href="${up}icons/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -120,13 +133,13 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
-  <a class="brand" href="${up}">${LOGO(accent)}<span>${esc(SITE.name)}</span></a>
+  <a class="brand" href="${up}" aria-label="${esc(SITE.name)} home">${LOGO}${SYMBOL}</a>
   ${siteLinks}
 </header>
 <main id="main">${body}</main>
 <footer class="footer">
   <div class="foot-grid">
-    <div><a class="brand" href="${up}">${LOGO(accent)}<span>${esc(SITE.name)}</span></a><p>${esc(SITE.tagline)}</p></div>
+    <div><a class="brand" href="${up}" aria-label="${esc(SITE.name)} home">${LOGO}</a><p>${esc(SITE.tagline)}</p></div>
     <ul class="foot-links">${CITIES.map((c) => `<li><b>${esc(c.name)}</b>${c.categories.map((k) => `<a href="${up}${c.slug}/${k}/">${esc(CAT[k].name)}</a>`).join('')}</li>`).join('')}<li><b>Club</b><a href="${up}owners/">For owners</a><a href="${esc(askLink())}" rel="noopener">WhatsApp us</a></li></ul>
   </div>
   <p class="fine">Listed by owners. Project facts come from public RERA and listing sources. Rents and availability can change; confirm before visiting.</p>
@@ -151,7 +164,7 @@ const ownersLink = () => COMM.ownersUrl ?? COMM.communityUrl ?? waTo('Hi, I own 
 const askLink = (city, cat) =>
   waTo(city && cat ? `Hi, I'm looking for ${cat.name.toLowerCase()} to rent in ${city.name}. Anything available?` : "Hi, I'm looking for a place to rent. Can you help?");
 let CITIES = []; // filled in the build step: config cities plus any city a property uses
-const RESERVED = new Set(['owners', 'listings.json', 'sitemap.xml']);
+const RESERVED = new Set(['owners', 'icons', 'listings.json', 'sitemap.xml']);
 
 // ---------- property page ----------
 function coverImage(p) {
@@ -783,6 +796,8 @@ writeFileSync(
   join(DIST, 'listings.json'),
   JSON.stringify({ generated: new Date().toISOString(), baseUrl: SITE.baseUrl, cities: CITIES, categories: SITE.categories, listings: index }, null, 2),
 );
+mkdirSync(join(DIST, 'icons'), { recursive: true });
+for (const f of ICONS) cpSync(join(ROOT, 'brand', f), join(DIST, 'icons', f.split('/').pop()));
 writeFileSync(join(DIST, '.nojekyll'), '');
 writeFileSync(
   join(DIST, 'sitemap.xml'),
