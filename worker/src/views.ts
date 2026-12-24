@@ -46,7 +46,7 @@ export function listingPage(l: Public, baseUrl: string, previewStatus?: string) 
   const u = l.unit as Record<string, any>;
   const project = (l.project ?? {}) as Record<string, any>;
   const sqft = (n: number | null | undefined) => (n ? `${Math.round(n).toLocaleString('en-IN')} sq ft` : null);
-  const months = (n: number | null | undefined) => (n ? `${n} month${n === 1 ? '' : 's'}` : null);
+  const months = (n: number | null | undefined) => (n == null ? null : n === 0 ? 'None' : `${n} month${n === 1 ? '' : 's'}`);
   const key = table([
     ['Home', u.configuration],
     ['Carpet area', sqft(u.carpetAreaSqft)],
