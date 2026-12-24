@@ -1,0 +1,46 @@
+# Deploy
+
+Status 24 Dec 2026: storage exists and the schema is in place. Nothing is live until PR #22 is merged (Aman's call).
+The merge is safe before any secret exists: the site works, sign-in shows "not switched on yet".
+
+## What is already done (Cloudflare account shared with infroid-foundation)
+
+| Purpose | Production | PR previews |
+|---|---|---|
+| D1 database | `eml` (`ca18c827-3829-4549-b8bf-e0088f8b71be`) | `eml-preview` (`e4642702-824f-4884-9f38-4fc24293b553`) |
+| KV, OAuth state | `eml-oauth` (`853f997fc57c4d5da3e94c3c67a9c918`) | `eml-oauth-preview` (`52dcb7ff873742eb88ad3360336d3d75`) |
+| KV, photos | `eml-media` (`531dfe11d3df4d5c9b1d20c53ff6698e`) | `eml-media-preview` (`d774f912377446d6ac6eb9a40660f227`) |
+
+- IDs are in `wrangler.jsonc` (not secrets). Same `-preview` pattern as `raunak-club`.
+- Schema (`migrations/0001_init.sql`) applied to both databases on 24 Dec. Later migrations apply **by themselves**: the Worker runs any new file in `migrations/` once, atomically, on its first request after a deploy (`worker/src/services/migrate.ts`). No wrangler login or API token needed. Same `d1_migrations` table as wrangler, so both agree.
+- PR previews use the `-preview` storage and have no secrets: public pages work, sign-in does not. A PR can never touch live data.
+- `npm run build` builds everything when Cloudflare Pages runs it (`CF_PAGES=1`): static site, owner app (`/app/`), Worker. GitHub Pages (`portfolio.yml`) still gets the static site only. If the Pages project uses another build command, set it to `npm run build`, output `dist`.
+
+## Only Aman can do these
+
+1. **Google sign-in client** (5 min). [Google Cloud credentials](https://console.cloud.google.com/apis/credentials) > Create credentials > OAuth client ID > Web application.
+   - Authorized redirect URI, exactly: `https://easymylease.in/auth/google/callback`
+   - If asked for a consent screen: External, app name EaseMyLease, your e-mail. Publish it (or add yourself as a test user).
+   - Keep the Client ID and Client secret for step 2.
+2. **Secrets in Cloudflare Pages.** Dashboard > Workers & Pages > easymylease > Settings > Variables and Secrets > Production > Add (type Secret):
+   - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` from step 1
+   - `SESSION_SECRET`: output of `openssl rand -hex 32`
+   - `TICK_SECRET`: output of `openssl rand -hex 24` (keep it, step 3 needs the same value)
+   - Optional, for the usage alert: `CF_ACCOUNT_ID` and `CF_API_TOKEN` (create a token with only Account Analytics: Read).
+3. **GitHub, for the daily check.** [Repo settings > Secrets and variables > Actions](https://github.com/infroid/eml/settings/secrets/actions): secret `TICK_SECRET` (same value as step 2), variable `APP_URL` = `https://easymylease.in`.
+4. **Domain (probably nothing to do).** On 24 Dec easymylease.in answered from Cloudflare (`server: cloudflare`, Pages-style headers, no GitHub headers), so it is most likely already on the Pages project. Check Pages > easymylease > Custom domains lists `easymylease.in`; if not, add it there.
+5. **Merge PR #22.** Then open `https://easymylease.in/api/health`: `ready: true` means sign-in is set up. Sign in at `/app/` with raiaman15@gmail.com (admin).
+6. **Connect Claude:** Settings > Connectors > Add custom connector > `https://easymylease.in/mcp`. See `docs/mcp.md`.
+
+## Invite owners
+
+Admin > Users, or set `ALLOWED_EMAILS` (comma separated) in `wrangler.jsonc`. Owners can draft and submit; only Aman approves, on the web.
+
+## Rollback and backups
+
+- Bad deploy: Pages > Deployments > pick the last good one > Rollback. The database is untouched.
+- Data: D1 Time Travel keeps 7 days of point-in-time restore on the Free plan (30 on Paid) (`wrangler d1 time-travel restore eml --timestamp=...`).
+
+## Limits that protect the shared free plan
+
+Static pages and assets bypass the Worker (`dist/_routes.json`). Public lists are edge-cached 10 min and listing pages 1 min (so a withdrawn phone number disappears within a minute). Photo uploads: 100 per owner and 600 in total per day (KV allows 1,000 writes a day, shared with foundation). The daily tick (GitHub Action) pauses live listings nobody has confirmed for 37 days and fails, so GitHub e-mails Aman, when any shared limit reaches 70%.

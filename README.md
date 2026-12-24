@@ -2,7 +2,7 @@
 
 A nationwide residential and commercial property marketplace with optional, separately paid local coordination.
 
-**Status: planning/specification only.** No runnable apps, deployed backend, migrations, production credentials or payment integration are present. The specification reflects owner decisions through **7 October 2026**.
+**Status: the `openspec/` Flutter + Supabase plan below is superseded (22 Dec 2026, see [docs/decisions.md](docs/decisions.md)). EaseMyLease is now a Cloudflare web app + MCP server: [docs/deploy.md](docs/deploy.md), [docs/mcp.md](docs/mcp.md).** The text below is the old specification: No runnable apps, deployed backend, migrations, production credentials or payment integration are present. The specification reflects owner decisions through **7 October 2026**.
 
 ## Product boundary
 

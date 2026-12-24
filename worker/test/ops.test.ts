@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import { applyMigrations, splitSql } from '../src/services/migrate';
+import { MAX_UPLOADS_PER_OWNER_PER_DAY } from '../src/services/photos';
+import { E, JPEG, api, approve, completeListing, user } from './helpers';
+
+declare const __MIGRATIONS__: { name: string; sql: string }[];
+
+describe('self-migrating schema', () => {
+  it('splits statements and ignores comments', () => {
+    expect(splitSql('-- hi\nCREATE TABLE a (x INTEGER); -- tail\nCREATE INDEX i ON a (x);\n')).toEqual(['CREATE TABLE a (x INTEGER)', 'CREATE INDEX i ON a (x)']);
+  });
+
+  it('every embedded migration splits into statements D1 accepts, and is already recorded', async () => {
+    for (const m of __MIGRATIONS__) expect(splitSql(m.sql).length).toBeGreaterThan(0);
+    expect(await applyMigrations(E.DB, __MIGRATIONS__)).toEqual([]); // nothing left to apply
+  });
+
+  it('applies a new migration once, atomically, even when two instances race', async () => {
+    const m = { name: '9999_test.sql', sql: 'CREATE TABLE t_mig (x INTEGER);\nINSERT INTO t_mig VALUES (1);' };
+    const [a, b] = await Promise.all([applyMigrations(E.DB, [m]), applyMigrations(E.DB, [m])]);
+    expect(a.length + b.length).toBe(1);
+    expect((await E.DB.prepare('SELECT COUNT(*) AS n FROM t_mig').first<{ n: number }>())?.n).toBe(1);
+    expect(await applyMigrations(E.DB, [m])).toEqual([]);
+    // a broken migration changes nothing and is not recorded
+    await expect(applyMigrations(E.DB, [{ name: '9998_bad.sql', sql: 'CREATE TABLE t_ok (x INTEGER);\nSELECT * FROM nope;' }])).rejects.toThrow();
+    expect(await E.DB.prepare("SELECT name FROM sqlite_master WHERE name = 't_ok'").first()).toBeNull();
+    await E.DB.batch([E.DB.prepare('DROP TABLE t_mig'), E.DB.prepare("DELETE FROM d1_migrations WHERE name IN ('9999_test.sql', '9998_bad.sql')")]);
+  });
+});
+
+describe('health and discovery', () => {
+  it('health reports yes/no per setting and never a value', async () => {
+    const r = await api(null, 'GET', '/api/health');
+    expect(r.status).toBe(200);
+    expect(r.json).toMatchObject({ ok: true, ready: true, database: { ok: true }, config: { googleSignIn: true, sessionSecret: true, tickSecret: true, usageCheck: false } });
+    expect(r.text).not.toContain('test-session-secret');
+    expect(r.text).not.toContain('test-secret');
+  });
+
+  it('public pages carry the logo, its accessible name and the icon links', async () => {
+    const { text } = await api(null, 'GET', '/browse');
+    expect(text).toMatch(/<a class="brand" href="\/" aria-label="EaseMyLease home"><svg class="logo" viewBox="0 0 1029 147" aria-hidden="true">/);
+    expect(text).toContain('<svg class="symbol"');
+    expect(text).not.toContain('fill="#10362C"'); // colour comes from CSS, so dark mode works
+    for (const f of ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'site.webmanifest']) expect(text).toContain(`href="/icons/${f}"`);
+  });
+
+  it('sitemap lists only live listings', async () => {
+    const f = await user('friend@example.com');
+    const admin = await user('admin@example.com');
+    const id = await completeListing(f.cookie);
+    await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
+    const slug = (await api(f.cookie, 'GET', `/api/listings/${id}`)).json.slug;
+    expect((await api(null, 'GET', '/sitemap-listings.xml')).text).not.toContain(slug);
+    await approve(admin.cookie, id);
+    const r = await api(null, 'GET', '/sitemap-listings.xml');
+    expect(r.headers.get('content-type')).toContain('xml');
+    expect(r.text).toContain(`/l/${slug}`);
+    expect(r.text).toContain('/browse');
+  });
+});
+
+describe('review path for imported listings', () => {
+  it('a never-approved rented listing can be submitted for review; nothing goes public until approval', async () => {
+    const f = await user('friend@example.com');
+    const admin = await user('admin@example.com');
+    const id = await completeListing(f.cookie);
+    await E.DB.prepare("UPDATE listings SET status = 'rented', published_at = NULL WHERE id = ?").bind(id).run();
+    expect((await api(f.cookie, 'POST', `/api/listings/${id}/availability`, { to: 'available' })).status).toBe(409); // no skipping review
+    expect((await api(null, 'GET', '/api/public/listings')).json.results).toHaveLength(0);
+    expect((await api(f.cookie, 'POST', `/api/listings/${id}/submit`)).json.status).toBe('submitted');
+    expect((await api(null, 'GET', '/api/public/listings')).json.results).toHaveLength(0);
+    expect((await approve(admin.cookie, id)).status).toBe(200);
+    expect((await api(null, 'GET', '/api/public/listings')).json.results).toHaveLength(1);
+  });
+});
+
+describe('housekeeping', () => {
+  it('tick pauses a live listing nobody confirmed for 37 days; the owner re-opens it in one tap', async () => {
+    const f = await user('friend@example.com');
+    const admin = await user('admin@example.com');
+    const fresh = await completeListing(f.cookie);
+    const stale = await completeListing(f.cookie, { title: 'Another flat for rent here' });
+    for (const id of [fresh, stale]) {
+      await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
+      await approve(admin.cookie, id);
+    }
+    await E.DB.prepare('UPDATE listings SET last_confirmed_at = ? WHERE id = ?').bind(new Date(Date.now() - 38 * 86400000).toISOString(), stale).run();
+    const t = await api(null, 'POST', '/api/tick', undefined, { Authorization: 'Bearer test-tick-secret' });
+    expect(t.json.paused).toHaveLength(1);
+    expect((await api(f.cookie, 'GET', `/api/listings/${stale}`)).json.status).toBe('paused');
+    expect((await api(f.cookie, 'GET', `/api/listings/${fresh}`)).json.status).toBe('published');
+    expect((await api(null, 'GET', '/api/public/listings')).json.results).toHaveLength(1);
+    expect((await api(f.cookie, 'POST', `/api/listings/${stale}/availability`, { to: 'available' })).json.status).toBe('published');
+    expect((await api(null, 'GET', '/api/public/listings')).json.results).toHaveLength(2);
+    // running the tick again changes nothing
+    expect((await api(null, 'POST', '/api/tick', undefined, { Authorization: 'Bearer test-tick-secret' })).json.paused).toEqual([]);
+  });
+
+  it('two uploads racing for the last slot cannot both take it; an unknown photo id leaves a live listing live', async () => {
+    const f = await user('friend@example.com');
+    const admin = await user('admin@example.com');
+    const id = await completeListing(f.cookie);
+    await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
+    await approve(admin.cookie, id);
+    // approval and its audit row land together
+    expect((await E.DB.prepare("SELECT COUNT(*) AS n FROM audit WHERE action = 'approve' AND listing_id = ?").bind(id).first<{ n: number }>())?.n).toBe(1);
+    // a retag of a photo that does not exist is a 404 and does not unpublish
+    expect((await api(f.cookie, 'PATCH', `/api/listings/${id}/photos/not-a-photo`, { room: 'kitchen' })).status).toBe(404);
+    expect((await api(f.cookie, 'GET', `/api/listings/${id}`)).json.status).toBe('published');
+    // only one slot left for this owner
+    const left = 1;
+    const used = (await E.DB.prepare("SELECT COUNT(*) AS n FROM audit WHERE action = 'add_photo' AND actor_id = ?").bind(f.actor.id).first<{ n: number }>())!.n;
+    await E.DB.batch(
+      Array.from({ length: MAX_UPLOADS_PER_OWNER_PER_DAY - used - left }, () =>
+        E.DB.prepare("INSERT INTO audit (at, actor_id, via, action, listing_id) VALUES (?,?,'web','add_photo',?)").bind(new Date().toISOString(), f.actor.id, id),
+      ),
+    );
+    const [x, y] = await Promise.all([api(f.cookie, 'POST', `/api/listings/${id}/photos`, JPEG), api(f.cookie, 'POST', `/api/listings/${id}/photos`, JPEG)]);
+    expect([x.status, y.status].sort()).toEqual([201, 429]);
+  });
+
+  it('caps photo uploads per owner per day (KV write budget)', async () => {
+    const f = await user('friend@example.com');
+    const c = await api(f.cookie, 'POST', '/api/listings', { title: 'Upload cap flat here' });
+    const when = new Date().toISOString();
+    await E.DB.batch(
+      Array.from({ length: MAX_UPLOADS_PER_OWNER_PER_DAY }, () =>
+        E.DB.prepare("INSERT INTO audit (at, actor_id, via, action, listing_id) VALUES (?,?,'web','add_photo',?)").bind(when, f.actor.id, c.json.id),
+      ),
+    );
+    const r = await api(f.cookie, 'POST', `/api/listings/${c.json.id}/photos`, JPEG);
+    expect(r.status).toBe(429);
+    expect(r.json.error).toBe('quota');
+  });
+});

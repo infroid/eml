@@ -1,0 +1,26 @@
+name: Web app and MCP server
+
+on:
+  pull_request:
+    paths: ['worker/**', 'web/**', 'migrations/**', 'wrangler*.jsonc', 'vite.config.ts', 'vitest.config.ts', 'tsconfig.json', 'scripts/build-worker.mjs', 'scripts/import-properties.mjs', 'package*.json', '.github/workflows/app.yml']
+  push:
+    branches: [master]
+    paths: ['worker/**', 'web/**', 'migrations/**', 'wrangler*.jsonc', 'vite.config.ts', 'vitest.config.ts', 'tsconfig.json', 'scripts/build-worker.mjs', 'scripts/import-properties.mjs', 'package*.json', '.github/workflows/app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build:pages # static site + SPA + Worker bundle; nothing is deployed from here

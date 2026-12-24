@@ -1,0 +1,46 @@
+// Cloudflare Pages project "easymylease" (advanced mode: dist/_worker.js is the Worker, dist/ the static site).
+// Same naming pattern as the infroid-foundation resources in the same Cloudflare account:
+//   production: D1 "eml", KV "eml-oauth" + "eml-media"; preview (PR branches): the "-preview" twins, so a PR can never touch live data.
+// The schema is created and kept up to date by the Worker itself (worker/src/services/migrate.ts).
+// Secrets are not in git. See docs/deploy.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "easymylease",
+  "pages_build_output_dir": "dist",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "vars": {
+    "BASE_URL": "https://easymylease.in",
+    "ADMIN_EMAILS": "raiaman15@gmail.com",
+    "ALLOWED_EMAILS": "",
+    "ENVIRONMENT": "production"
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "eml", "database_id": "ca18c827-3829-4549-b8bf-e0088f8b71be", "migrations_dir": "migrations" }
+  ],
+  "kv_namespaces": [
+    { "binding": "OAUTH_KV", "id": "853f997fc57c4d5da3e94c3c67a9c918" },
+    { "binding": "MEDIA", "id": "531dfe11d3df4d5c9b1d20c53ff6698e" }
+  ],
+  "env": {
+    "preview": {
+      "vars": {
+        "BASE_URL": "https://preview.invalid",
+        "ADMIN_EMAILS": "raiaman15@gmail.com",
+        "ALLOWED_EMAILS": "",
+        "ENVIRONMENT": "preview"
+      },
+      "d1_databases": [
+        { "binding": "DB", "database_name": "eml-preview", "database_id": "e4642702-824f-4884-9f38-4fc24293b553", "migrations_dir": "migrations" }
+      ],
+      "kv_namespaces": [
+        { "binding": "OAUTH_KV", "id": "52dcb7ff873742eb88ad3360336d3d75" },
+        { "binding": "MEDIA", "id": "d774f912377446d6ac6eb9a40660f227" }
+      ]
+    }
+  }
+  // Secrets (Pages dashboard > Settings > Variables and Secrets, Production only):
+  //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SESSION_SECRET (32+ random chars), TICK_SECRET,
+  //   CF_API_TOKEN (read-only Analytics) and CF_ACCOUNT_ID for the account-wide usage check (optional).
+  // Preview has no secrets on purpose: public pages work, sign-in does not.
+}

@@ -10,6 +10,7 @@
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, propertySlugs, loadProperty, readJson } from '../scripts/lib.mjs';
+import { inlineSvg } from '../scripts/brand.mjs';
 import { icon } from './assets/icons.mjs';
 
 const SITE = readJson(join(ROOT, 'site', 'site.config.json'));
@@ -81,13 +82,6 @@ ${rows}
 // All links are relative so the site also works from a sub-path (GitHub Pages mirror).
 const upTo = (depth) => (depth ? '../'.repeat(depth) : './');
 // Artwork comes straight from brand/ (see brand/README.md). Colour is set by .brand in styles.css.
-const inlineSvg = (file, cls) =>
-  readFileSync(join(ROOT, 'brand', file), 'utf8')
-    .replace(/<title>.*?<\/title>\s*/s, '')
-    .replace(/<svg [^>]*?(viewBox="[^"]+")[^>]*>/, `<svg class="${cls}" $1 aria-hidden="true">`)
-    .replaceAll('fill="#10362C"', 'fill="currentColor"')
-    .replace(/>\s+</g, '><')
-    .trim();
 const LOGO = inlineSvg('EaseMyLease.svg', 'logo');
 const SYMBOL = inlineSvg('symbol.svg', 'symbol');
 const ICONS = ['favicon.svg', 'favicon.ico', 'web/apple-touch-icon.png', 'web/icon-192.png', 'web/icon-512.png', 'web/site.webmanifest'];
@@ -97,6 +91,7 @@ function page({ title, description, body, accent, accentDark, canonical, ogImage
   const siteLinks = siteNav
     ? `<nav class="site" aria-label="Site">
     <a href="${up}#find"${current === 'find' ? ' aria-current="page"' : ''}>Find a home</a>
+    <a href="/browse">Live listings</a>
     <a class="owners-link" href="${up}owners/"${current === 'owners' ? ' aria-current="page"' : ''}>For owners</a>
     ${current === 'owners'
       ? `<a class="nav-cta" href="${esc(ownersLink())}" rel="noopener">${icon('whatsapp')}<span class="long">Join owners' group</span><span class="short">Join</span></a>`
@@ -140,7 +135,7 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(
 <footer class="footer">
   <div class="foot-grid">
     <div><a class="brand" href="${up}" aria-label="${esc(SITE.name)} home">${LOGO}</a><p>${esc(SITE.tagline)}</p></div>
-    <ul class="foot-links">${CITIES.map((c) => `<li><b>${esc(c.name)}</b>${c.categories.map((k) => `<a href="${up}${c.slug}/${k}/">${esc(CAT[k].name)}</a>`).join('')}</li>`).join('')}<li><b>Club</b><a href="${up}owners/">For owners</a><a href="${esc(askLink())}" rel="noopener">WhatsApp us</a></li></ul>
+    <ul class="foot-links">${CITIES.map((c) => `<li><b>${esc(c.name)}</b>${c.categories.map((k) => `<a href="${up}${c.slug}/${k}/">${esc(CAT[k].name)}</a>`).join('')}</li>`).join('')}<li><b>Club</b><a href="${up}owners/">For owners</a><a href="/app/">List a property</a><a href="${esc(askLink())}" rel="noopener">WhatsApp us</a></li></ul>
   </div>
   <p class="fine">Listed by owners. Project facts come from public RERA and listing sources. Rents and availability can change; confirm before visiting.</p>
 </footer>
@@ -799,6 +794,11 @@ writeFileSync(
 mkdirSync(join(DIST, 'icons'), { recursive: true });
 for (const f of ICONS) cpSync(join(ROOT, 'brand', f), join(DIST, 'icons', f.split('/').pop()));
 writeFileSync(join(DIST, '.nojekyll'), '');
+// Dynamic listings (owner app) have their own sitemap, served by the Worker.
+writeFileSync(
+  join(DIST, 'robots.txt'),
+  `User-agent: *\nAllow: /\nDisallow: /app/\nDisallow: /api/\nDisallow: /auth/\n\nSitemap: ${new URL('sitemap.xml', SITE.baseUrl).href}\nSitemap: ${new URL('sitemap-listings.xml', SITE.baseUrl).href}\n`,
+);
 writeFileSync(
   join(DIST, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${new URL(u, SITE.baseUrl).href}</loc></url>`).join('\n')}\n${all
