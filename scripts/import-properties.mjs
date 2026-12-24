@@ -43,13 +43,13 @@ for (const slug of readdirSync(join(ROOT, 'properties'))) {
   const id = `import-${slug}`;
   const status = STATUS[p.status] ?? 'draft';
   // Never pre-approved: published_at stays empty, so re-opening an imported listing needs the normal review.
-const published = null;
+  const published = null;
 
   let portalLinks = [];
   const lf = join(dir, 'listings', 'listings.json');
   if (existsSync(lf)) {
     portalLinks = (JSON.parse(readFileSync(lf, 'utf8')).platforms ?? [])
-      .filter((x) => x.url && /^https:\/\//.test(x.url))
+      .filter((x) => x.status === 'live' && x.url && /^https:\/\//.test(x.url))
       .map((x) => ({ platform: PLATFORM[String(x.platform).toLowerCase()] ?? 'other', url: x.url }));
   }
   const data = {
@@ -61,6 +61,10 @@ const published = null;
     amenities: p.amenities ?? {},
     videos: (p.media?.videos ?? []).map((v) => ({ youtubeId: v.youtubeId, title: v.title })),
     portalLinks,
+    // Shown on the listing page; not in the app's form, so app edits leave them alone.
+    project: { name: p.project?.name ?? null, developer: p.project?.developer ?? null, reraNumber: p.project?.reraNumber ?? null, possession: p.project?.possession ?? null, towers: p.project?.towers ?? null, totalUnits: p.project?.totalUnits ?? null },
+    nearby: (p.location?.nearby ?? []).map(({ name, category, distanceKm, travelMinutes }) => ({ name, category, distanceKm, travelMinutes })),
+    sitePage: `/${slug}/`, // the full static page (society guide, charges, contacts) stays the one home for those
   };
   const priv = {
     contact: { name: p.contact?.name ?? null, phone: p.contact?.phone ?? null, publishPhone: !!p.contact?.publishPhone },

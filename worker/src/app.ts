@@ -142,6 +142,21 @@ app.get('/l/:slug', (c) =>
   }),
 );
 
+// The owner's private look at a listing that is not live (draft, in review, paused, rented). Never cached or indexed.
+app.get('/l/:slug/preview', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  c.header('X-Robots-Tag', 'noindex');
+  const actor = await sessionActor(c, c.env);
+  if (!actor) return c.redirect(`/auth/google?next=${encodeURIComponent(new URL(c.req.url).pathname)}`);
+  try {
+    const { listing, status } = await L.getPreview(c.env, actor, c.req.param('slug'));
+    return c.html(listingPage(listing, c.env.BASE_URL, status));
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 404) return c.html(notFoundPage(), 404);
+    throw e;
+  }
+});
+
 app.get('/media/:listingId/:photoId', async (c) => {
   const actor = await sessionActor(c, c.env);
   const m = await readPhoto(c.env, actor, c.req.param('listingId'), c.req.param('photoId'));

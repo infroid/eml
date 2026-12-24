@@ -1,7 +1,7 @@
 # Deploy
 
-Status 24 Dec 2026: storage exists and the schema is in place. Nothing is live until PR #22 is merged (Aman's call).
-The merge is safe before any secret exists: the site works, sign-in shows "not switched on yet".
+Status 24 Dec 2026: live on easymylease.in, Google sign-in included. Still to do: the daily check (`TICK_SECRET`, steps 2 and 3) and connecting Claude (step 5).
+Without the secrets the site still works and sign-in shows "not switched on yet".
 
 ## What is already done (Cloudflare account shared with infroid-foundation)
 
@@ -20,18 +20,16 @@ The merge is safe before any secret exists: the site works, sign-in shows "not s
 
 1. **Google sign-in client** (5 min). [Google Cloud credentials](https://console.cloud.google.com/apis/credentials) > Create credentials > OAuth client ID > Web application.
    - Authorized redirect URI, exactly: `https://easymylease.in/auth/google/callback`
-   - Consent screen (Google Cloud project `easemylease`): Branding saved 24 Dec with home page `https://easymylease.in` and authorised domain `easymylease.in`; audience External, status Testing.
-   - While in Testing, only test users added under Audience can sign in. Publish app was greyed out on 24 Dec; Google asks external production apps for a [privacy policy](https://support.google.com/cloud/answer/15549049?hl=en). Once `/privacy/` is live, add `https://easymylease.in/privacy/` on Branding, then publish.
+   - Done 24 Dec: Google Cloud project `easemylease`, app published ("In production"), policy link `https://easymylease.in/privacy/` saved.
    - Keep the Client ID and Client secret for step 2.
-2. **Secrets in Cloudflare Pages.** Dashboard > Workers & Pages > easymylease > Settings > Variables and Secrets > Production > Add (type Secret):
+2. **Secrets in Cloudflare Pages.** Dashboard > Workers & Pages > easymylease > Settings > Variables and Secrets > Production > Add (type Secret). A new secret works only after a redeploy (Deployments > Retry deployment). On 24 Dec everything except `TICK_SECRET` and the optional pair was set:
    - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` from step 1
    - `SESSION_SECRET`: output of `openssl rand -hex 32`
    - `TICK_SECRET`: output of `openssl rand -hex 24` (keep it, step 3 needs the same value)
    - Optional, for the usage alert: `CF_ACCOUNT_ID` and `CF_API_TOKEN` (create a token with only Account Analytics: Read).
 3. **GitHub, for the daily check.** [Repo settings > Secrets and variables > Actions](https://github.com/infroid/eml/settings/secrets/actions): secret `TICK_SECRET` (same value as step 2), variable `APP_URL` = `https://easymylease.in`.
-4. **Domain (probably nothing to do).** On 24 Dec easymylease.in answered from Cloudflare (`server: cloudflare`, Pages-style headers, no GitHub headers), so it is most likely already on the Pages project. Check Pages > easymylease > Custom domains lists `easymylease.in`; if not, add it there.
-5. **Merge PR #22.** Then open `https://easymylease.in/api/health`: `ready: true` means sign-in is set up. Sign in at `/app/` with raiaman15@gmail.com (admin).
-6. **Connect Claude:** Settings > Connectors > Add custom connector > `https://easymylease.in/mcp`. See `docs/mcp.md`.
+4. **Check:** `https://easymylease.in/api/health` says `ready: true` when sign-in is set up.
+5. **Connect Claude:** Settings > Connectors > Add custom connector > `https://easymylease.in/mcp`. See `docs/mcp.md`.
 
 ## Invite owners
 

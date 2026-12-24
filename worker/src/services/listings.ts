@@ -84,6 +84,9 @@ export function publicView(row: ListingRow, photos: PhotoRow[]) {
     amenities: d.amenities ?? {},
     videos: d.videos ?? [],
     portalLinks: d.portalLinks ?? [],
+    project: d.project ?? null,
+    nearby: d.nearby ?? [],
+    sitePage: d.sitePage ?? null,
     photos: photos.map((p) => ({ url: photoUrl(p), alt: p.alt, room: p.room })),
     // The phone number appears only when the owner opted in AND an admin approved the listing (it is published).
     contact: { name: c.name ?? null, phone: c.publishPhone ? (c.phone ?? null) : null },
@@ -110,6 +113,9 @@ export function ownerView(row: ListingRow, photos: PhotoRow[]) {
     amenities: d.amenities ?? {},
     videos: d.videos ?? [],
     portalLinks: d.portalLinks ?? [],
+    project: d.project ?? null,
+    nearby: d.nearby ?? [],
+    sitePage: d.sitePage ?? null,
     contact: priv.contact ?? {},
     flatNumber: priv.flatNumber ?? null,
     notes: priv.notes ?? null,
@@ -179,6 +185,13 @@ export async function getPublicListing(env: Env, slugOrId: string) {
   const row = await env.DB.prepare("SELECT * FROM listings WHERE (slug = ?1 OR id = ?1) AND status = 'published'").bind(slugOrId).first<ListingRow>();
   if (!row) throw new HttpError(404, 'not_found', 'Listing not found');
   return publicView(row, await photosFor(env, row.id));
+}
+
+/** The public page as it would look, for the owner (or admin) while the listing is not live. Anyone else gets a 404. */
+export async function getPreview(env: Env, actor: Actor, slugOrId: string) {
+  const row = await env.DB.prepare('SELECT * FROM listings WHERE slug = ?1 OR id = ?1').bind(slugOrId).first<ListingRow>();
+  if (!row || !canSeePrivate(actor, row.owner_id)) throw new HttpError(404, 'not_found', 'Listing not found');
+  return { listing: publicView(row, await photosFor(env, row.id)), status: row.status };
 }
 
 /** Own listing (any status) or a published one: used by get_listing so one tool serves both. */
