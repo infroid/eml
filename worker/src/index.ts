@@ -3,6 +3,7 @@ import { app } from './app';
 import type { Env } from './env';
 import { loadActor } from './services/users';
 import { handleMcp } from './mcp';
+import { ensureSchema } from './services/migrate';
 import { insufficientScope } from '@cloudflare/workers-oauth-provider';
 
 const SCOPES = ['mcp:read', 'mcp:write'];
@@ -42,5 +43,15 @@ function provider(env: Env) {
 }
 
 export default {
-  fetch: (request: Request, env: Env, ctx: ExecutionContext) => provider(env).fetch(request, env, ctx),
+  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+    // PR previews live on a different address per branch: use the one the request came in on.
+    if (env.ENVIRONMENT === 'preview') env = { ...env, BASE_URL: new URL(request.url).origin };
+    try {
+      await ensureSchema(env);
+    } catch (e) {
+      console.error('schema check failed', e);
+      return Response.json({ error: 'database_unavailable', message: 'The database is not reachable right now. Try again shortly.' }, { status: 503 });
+    }
+    return provider(env).fetch(request, env, ctx);
+  },
 };

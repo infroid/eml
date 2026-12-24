@@ -19,6 +19,21 @@ function touch(env: Env, row: ListingRow) {
   return env.DB.prepare('UPDATE listings SET status = ?, submitted_at = CASE WHEN ? != status THEN ? ELSE submitted_at END, updated_at = ? WHERE id = ?').bind(status, status, t, t, row.id);
 }
 
+/** KV allows 1,000 writes a day on the free plan, shared with the other apps in the account: cap uploads per owner and overall. */
+export const MAX_UPLOADS_PER_OWNER_PER_DAY = 100;
+export const MAX_UPLOADS_PER_DAY = 600;
+
+async function assertUploadBudget(env: Env, actor: Actor) {
+  const since = new Date(Date.now() - 86_400_000).toISOString();
+  const r = await env.DB.prepare(
+    "SELECT COUNT(*) AS total, COALESCE(SUM(actor_id = ?), 0) AS mine FROM audit WHERE action = 'add_photo' AND at > ?",
+  )
+    .bind(actor.id, since)
+    .first<{ total: number; mine: number }>();
+  if ((r?.total ?? 0) >= MAX_UPLOADS_PER_DAY) throw new HttpError(429, 'quota', 'Photo uploads are paused for today (free-plan storage limit). Try again tomorrow.');
+  if (actor.role !== 'admin' && (r?.mine ?? 0) >= MAX_UPLOADS_PER_OWNER_PER_DAY) throw new HttpError(429, 'quota', `Limit of ${MAX_UPLOADS_PER_OWNER_PER_DAY} photo uploads a day`);
+}
+
 /** Photos live in Workers KV for now (no card needed). Move to R2 later with a copy job; only this file changes. */
 export async function addPhoto(env: Env, actor: Actor, listingId: string, bytes: Uint8Array, meta: { room?: string | null; alt?: string | null }) {
   const row = await env.DB.prepare('SELECT * FROM listings WHERE id = ?').bind(listingId).first<ListingRow>();
@@ -31,6 +46,7 @@ export async function addPhoto(env: Env, actor: Actor, listingId: string, bytes:
   if (!type) throw new HttpError(400, 'invalid_input', 'Only JPEG, PNG or WebP images');
   const n = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(position), -1) AS maxp FROM photos WHERE listing_id = ?').bind(listingId).first<{ n: number; maxp: number }>();
   if ((n?.n ?? 0) >= MAX_PHOTOS) throw new HttpError(429, 'quota', `Limit of ${MAX_PHOTOS} photos per listing`);
+  await assertUploadBudget(env, actor);
   const id = uuid();
   await env.MEDIA.put(`media/${listingId}/${id}`, bytes);
   const t = now();

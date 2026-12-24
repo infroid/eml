@@ -3,14 +3,21 @@
 // _routes.json is what protects the free 100k requests/day: static pages and assets bypass the Worker entirely;
 // only the dynamic paths below invoke it.
 import { build } from 'esbuild';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from './lib.mjs';
 
 const dist = join(ROOT, 'dist');
 mkdirSync(dist, { recursive: true });
 
+// Migrations are embedded so the Worker can bring its own schema up to date (worker/src/services/migrate.ts).
+const migrations = readdirSync(join(ROOT, 'migrations'))
+  .filter((f) => f.endsWith('.sql'))
+  .sort()
+  .map((name) => ({ name, sql: readFileSync(join(ROOT, 'migrations', name), 'utf8') }));
+
 const result = await build({
+  define: { __MIGRATIONS__: JSON.stringify(migrations) },
   entryPoints: [join(ROOT, 'worker/src/index.ts')],
   outfile: join(dist, '_worker.js'),
   bundle: true,
@@ -31,7 +38,7 @@ writeFileSync(
   JSON.stringify(
     {
       version: 1,
-      include: ['/api/*', '/auth/*', '/media/*', '/mcp', '/authorize', '/oauth/*', '/.well-known/*', '/browse', '/l/*'],
+      include: ['/api/*', '/auth/*', '/media/*', '/mcp', '/authorize', '/oauth/*', '/.well-known/*', '/browse', '/l/*', '/sitemap-listings.xml'],
       exclude: [],
     },
     null,

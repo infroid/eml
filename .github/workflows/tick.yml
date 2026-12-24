@@ -3,6 +3,7 @@ name: Daily tick (usage check and 30-day reminders)
 # Cloudflare Pages has no scheduler, so GitHub calls the app once a day.
 # The call sends nothing to anyone. It fails (and GitHub e-mails you) when any shared free-tier
 # limit is at 70% or more, or when the usage numbers cannot be read.
+# It also pauses live listings nobody has confirmed for 37 days (the owner re-opens them with one tap).
 # Needs repo secret TICK_SECRET and repo variable APP_URL (e.g. https://easymylease.in). Skipped until both exist.
 
 on:
@@ -26,6 +27,8 @@ jobs:
           curl -fsS -X POST -H "Authorization: Bearer $TICK_SECRET" "$APP_URL/api/tick" -o tick.json
           node -e '
             const t = JSON.parse(require("fs").readFileSync("tick.json", "utf8"));
+            console.log("Paused today (no confirmation for 37 days):", t.paused.length);
+            for (const slug of t.paused) console.log(" -", slug);
             console.log("Listings awaiting a 30-day confirmation:", t.confirmDue.length);
             for (const l of t.confirmDue) console.log(" -", l.slug, "since", l.since);
             const u = t.usage;

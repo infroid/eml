@@ -9,6 +9,8 @@ export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 export const MAX_ACTIVE_LISTINGS_PER_OWNER = 10;
 export const MIN_PHOTOS_TO_SUBMIT = 3;
 export const CONFIRM_EVERY_DAYS = 30;
+/** A live listing nobody has confirmed for this long goes offline by itself (the owner re-opens it with one tap). */
+export const PAUSE_AFTER_DAYS = CONFIRM_EVERY_DAYS + 7;
 
 export interface ListingRow {
   id: string;
@@ -383,6 +385,25 @@ export async function confirmStillAvailable(env: Env, actor: Actor, id: string) 
   await env.DB.prepare('UPDATE listings SET last_confirmed_at = ?, updated_at = ? WHERE id = ?').bind(now(), now(), id).run();
   await audit(env, actor, 'confirm', id);
   return getOwnerListing(env, actor, id);
+}
+
+/** Daily housekeeping: stale live listings are paused so tenants never see a flat that is probably gone. Messages nobody. */
+export async function pauseStale(env: Env) {
+  const cutoff = new Date(Date.now() - PAUSE_AFTER_DAYS * 86_400_000).toISOString();
+  const { results } = await env.DB.prepare(
+    "SELECT id, slug FROM listings WHERE status = 'published' AND COALESCE(last_confirmed_at, published_at) < ? LIMIT 200",
+  )
+    .bind(cutoff)
+    .all<{ id: string; slug: string }>();
+  const paused: string[] = [];
+  for (const r of results) {
+    const res = await env.DB.prepare("UPDATE listings SET status = 'paused', updated_at = ? WHERE id = ? AND status = 'published'").bind(now(), r.id).run();
+    if (res.meta.changes) {
+      paused.push(r.slug);
+      await audit(env, null, 'auto_pause', r.id, { afterDays: PAUSE_AFTER_DAYS });
+    }
+  }
+  return paused;
 }
 
 export async function archiveListing(env: Env, actor: Actor, id: string) {

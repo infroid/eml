@@ -1,42 +1,46 @@
-# Deploying the web app and MCP server
+# Deploy
 
-Nothing here has been run against a real Cloudflare account. Every step below is yours to do, in this order.
+Status 24 Dec 2026: storage exists and the schema is in place. Nothing is live until PR #22 is merged (Aman's call).
+The merge is safe before any secret exists: the site works, sign-in shows "not switched on yet".
 
-**Do not merge the PR before steps 1 to 6.** Pages reads `wrangler.jsonc` on every deploy, and it still holds placeholder ids until step 1.
+## What is already done (Cloudflare account shared with infroid-foundation)
 
-## What gets deployed
-One Cloudflare Pages project (`eml`, already Git-connected) in advanced mode:
-- `dist/` = the existing static site, plus the owner/admin app under `/app/`.
-- `dist/_worker.js` = the Worker (Hono): `/api`, `/auth`, `/media`, `/mcp`, `/authorize`, `/oauth/*`, `/browse`, `/l/*`.
-- `dist/_routes.json` makes only those paths invoke the Worker. Static pages and assets never count against the 100k requests/day.
-
-## Steps
-1. **Create the bindings** (Cloudflare dashboard, or `npx wrangler d1 create eml` and `npx wrangler kv namespace create OAUTH_KV` / `MEDIA`). Paste the three ids into `wrangler.jsonc`. Use the same account as foundation (decided 22 Dec: shared free limits).
-2. **Create the schema**: `npx wrangler d1 migrations apply eml --remote`. Migrations are applied by hand, like foundation.
-3. **Google sign-in**: in Google Cloud Console create an OAuth client (type Web). Authorised redirect URI: `https://easymylease.in/auth/google/callback`. Scopes: `openid email profile`.
-4. **Secrets** (Pages > Settings > Variables and Secrets, production): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET` (32+ random chars), `TICK_SECRET` (random). Optional for the usage check: `CF_API_TOKEN` (Account Analytics: Read only) and `CF_ACCOUNT_ID`.
-5. **Vars** in `wrangler.jsonc`: `BASE_URL` (no trailing slash), `ADMIN_EMAILS` (you), `ALLOWED_EMAILS` (people in your network who may list; empty means only admins until you tick "May list" in the Review page).
-6. **Pages build settings**: build command `npm run build:pages`, output directory `dist`. (Today it is `npm run build`.)
-7. **Import Kohinoor** (optional): `npm run import:properties`, then
-   `npx wrangler d1 execute eml --remote --file seed/import.sql` and
-   `npx wrangler kv bulk put seed/media-kv.json --namespace-id <MEDIA id> --remote`.
-   It imports as **rented** (not public). Re-running leaves existing listings and photos alone; add `--replace` only if you want the repo version to overwrite app edits. `seed/` is git-ignored: it contains the private notes.
-8. **Daily check**: GitHub repo secret `TICK_SECRET` (same value) and variable `APP_URL`. The workflow `tick.yml` then runs daily and fails, so GitHub e-mails you, when any shared free-tier limit reaches 70%.
-9. **Cut over**: merge to `master`; Pages builds and deploys.
-
-## First sign-in checks
-- `/api/me` shows `signedIn:false`; sign in at `/app/`; your e-mail should show role `admin`.
-- Add a property, add 3+ photos, submit; Review > Approve; it appears on `/browse` and `/l/<slug>`.
-- Connect an AI assistant: see [mcp.md](mcp.md).
-
-## Limits to watch (shared with foundation until the accounts are split)
-| Limit (Workers Free, per day) | Number | Where it bites here |
+| Purpose | Production | PR previews |
 |---|---|---|
-| Worker requests | 100,000 | dynamic paths only (see `_routes.json`); public pages edge-cached 10 min |
-| D1 rows read / written | 5M / 100k | search reads about 20 rows; each save writes a few |
-| KV reads / writes | 100k / 1,000 | photo uploads (1 write each) and first view of each photo (reads are cached for a year) |
-| KV storage | 1 GB per account | about 300 listings at 3 MB (assumed); foundation's media already uses some |
-Numbers from `docs/findings/dynamic-product-and-hosting.md` (checked 22 Dec 2026). When the daily check goes red: add the Cloudflare card (Workers Paid $5/month) or split the account.
+| D1 database | `eml` (`ca18c827-3829-4549-b8bf-e0088f8b71be`) | `eml-preview` (`e4642702-824f-4884-9f38-4fc24293b553`) |
+| KV, OAuth state | `eml-oauth` (`853f997fc57c4d5da3e94c3c67a9c918`) | `eml-oauth-preview` (`52dcb7ff873742eb88ad3360336d3d75`) |
+| KV, photos | `eml-media` (`531dfe11d3df4d5c9b1d20c53ff6698e`) | `eml-media-preview` (`d774f912377446d6ac6eb9a40660f227`) |
 
-## Rollback
-Redeploy the previous Pages build. The database is additive: nothing in the static site reads it.
+- IDs are in `wrangler.jsonc` (not secrets). Same `-preview` pattern as `raunak-club`.
+- Schema (`migrations/0001_init.sql`) applied to both databases on 24 Dec. Later migrations apply **by themselves**: the Worker runs any new file in `migrations/` once, atomically, on its first request after a deploy (`worker/src/services/migrate.ts`). No wrangler login or API token needed. Same `d1_migrations` table as wrangler, so both agree.
+- PR previews use the `-preview` storage and have no secrets: public pages work, sign-in does not. A PR can never touch live data.
+- `npm run build` builds everything when Cloudflare Pages runs it (`CF_PAGES=1`): static site, owner app (`/app/`), Worker. GitHub Pages (`portfolio.yml`) still gets the static site only. If the Pages project uses another build command, set it to `npm run build`, output `dist`.
+
+## Only Aman can do these
+
+1. **Google sign-in client** (5 min). [Google Cloud credentials](https://console.cloud.google.com/apis/credentials) > Create credentials > OAuth client ID > Web application.
+   - Authorized redirect URI, exactly: `https://easymylease.in/auth/google/callback`
+   - If asked for a consent screen: External, app name EaseMyLease, your e-mail. Publish it (or add yourself as a test user).
+   - Keep the Client ID and Client secret for step 2.
+2. **Secrets in Cloudflare Pages.** Dashboard > Workers & Pages > easymylease > Settings > Variables and Secrets > Production > Add (type Secret):
+   - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` from step 1
+   - `SESSION_SECRET`: output of `openssl rand -hex 32`
+   - `TICK_SECRET`: output of `openssl rand -hex 24` (keep it, step 3 needs the same value)
+   - Optional, for the usage alert: `CF_ACCOUNT_ID` and `CF_API_TOKEN` (create a token with only Account Analytics: Read).
+3. **GitHub, for the daily check.** [Repo settings > Secrets and variables > Actions](https://github.com/infroid/eml/settings/secrets/actions): secret `TICK_SECRET` (same value as step 2), variable `APP_URL` = `https://easymylease.in`.
+4. **Domain.** easymylease.in must point at the Cloudflare Pages project: Pages > easymylease > Custom domains > add `easymylease.in`. If the domain's DNS is not on Cloudflare yet, Cloudflare shows the records to add. Until this is done the app runs on `easymylease.pages.dev` and the live site is unchanged.
+5. **Merge PR #22.** Then open `https://easymylease.in/api/health`: `ready: true` means sign-in is set up. Sign in at `/app/` with raiaman15@gmail.com (admin).
+6. **Connect Claude:** Settings > Connectors > Add custom connector > `https://easymylease.in/mcp`. See `docs/mcp.md`.
+
+## Invite owners
+
+Admin > Users, or set `ALLOWED_EMAILS` (comma separated) in `wrangler.jsonc`. Owners can draft and submit; only Aman approves, on the web.
+
+## Rollback and backups
+
+- Bad deploy: Pages > Deployments > pick the last good one > Rollback. The database is untouched.
+- Data: D1 Time Travel keeps 30 days of point-in-time restore (`wrangler d1 time-travel restore eml --timestamp=...`).
+
+## Limits that protect the shared free plan
+
+Static pages and assets bypass the Worker (`dist/_routes.json`). Public pages are edge-cached 10 min. Photo uploads: 100 per owner and 600 in total per day (KV allows 1,000 writes a day, shared with foundation). The daily tick (GitHub Action) pauses live listings nobody has confirmed for 37 days and fails, so GitHub e-mails Aman, when any shared limit reaches 70%.

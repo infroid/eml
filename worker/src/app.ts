@@ -3,6 +3,7 @@ import { getCookie } from 'hono/cookie';
 import { clearSession, googleCallback, googleStart, requireActor, safeNext, sessionActor, setSession } from './auth';
 import { type Actor, type Env, HttpError } from './env';
 import { mountOAuthUi } from './oauth-ui';
+import { configStatus } from './config';
 import { assertAdmin, assertHumanAdmin } from './permissions';
 import { SearchFilters } from './schemas';
 import * as L from './services/listings';
@@ -60,7 +61,13 @@ async function bodyObject(c: any): Promise<Record<string, any>> {
 }
 
 // ---- auth ----
-app.get('/auth/google', (c) => googleStart(c, c.env, safeNext(c.req.query('next'))));
+app.get('/auth/google', (c) => {
+  const cfg = configStatus(c.env);
+  if (!cfg.googleSignIn || !cfg.sessionSecret) {
+    return c.html('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign-in not ready</title><body style="font:16px system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1>Sign-in is not switched on yet</h1><p>The site owner still has to finish setup. Please try again later.</p><p><a href="/browse">Browse listings</a></p>', 503);
+  }
+  return googleStart(c, c.env, safeNext(c.req.query('next')));
+});
 app.get('/auth/google/callback', (c) => googleCallback(c, c.env));
 app.post('/auth/logout', (c) => (clearSession(c), c.json({ ok: true })));
 // Local development only: sign in as anyone without Google. Disabled everywhere else.
@@ -77,6 +84,21 @@ mountOAuthUi(app);
 app.get('/api/me', async (c) => {
   const a = await sessionActor(c, c.env);
   return c.json(a ? { signedIn: true, id: a.id, email: a.email, name: a.name, role: a.role, canList: a.canList } : { signedIn: false });
+});
+
+// Setup check: shows what is configured (yes/no only, never values). Open it after a deploy.
+app.get('/api/health', async (c) => {
+  let migrations = 0;
+  let db = false;
+  try {
+    migrations = (await c.env.DB.prepare('SELECT COUNT(*) AS n FROM d1_migrations').first<{ n: number }>())?.n ?? 0;
+    db = true;
+  } catch {
+    /* reported below */
+  }
+  const config = configStatus(c.env);
+  c.header('Cache-Control', 'no-store');
+  return c.json({ ok: db, ready: db && config.googleSignIn && config.sessionSecret, environment: c.env.ENVIRONMENT, database: { ok: db, migrations }, config }, db ? 200 : 503);
 });
 
 // ---- public ----
@@ -98,6 +120,17 @@ app.get('/browse', (c) =>
     return c.html(browsePage(r.results, q as Record<string, string>, r.hasMore, filters.page, c.env.BASE_URL));
   }),
 );
+app.get('/sitemap-listings.xml', (c) =>
+  edgeCached(c, 3600, async () => {
+    const { results } = await c.env.DB.prepare("SELECT slug, updated_at FROM listings WHERE status = 'published' ORDER BY updated_at DESC LIMIT 5000").all<{ slug: string; updated_at: string }>();
+    const base = c.env.BASE_URL;
+    const urls = [`<url><loc>${base}/browse</loc></url>`, ...results.map((r) => `<url><loc>${base}/l/${encodeURIComponent(r.slug)}</loc><lastmod>${r.updated_at.slice(0, 10)}</lastmod></url>`)];
+    return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`, {
+      headers: { 'content-type': 'application/xml; charset=utf-8' },
+    });
+  }),
+);
+
 app.get('/l/:slug', (c) =>
   edgeCached(c, 600, async () => {
     try {
