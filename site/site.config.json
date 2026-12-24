@@ -5,6 +5,7 @@
   "baseUrl": "https://easymylease.in/",
   "defaultAccent": "#1E5B4B",
   "defaultAccentDark": "#7FC6AE",
+  "contactEmail": "easemylease@infroid.in",
   "contactWhatsapp": "+917007488735",
   "cities": [
     { "slug": "pune", "name": "Pune", "categories": ["residential", "commercial", "pg-coliving", "plot-land"] },

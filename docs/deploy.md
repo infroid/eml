@@ -20,7 +20,8 @@ The merge is safe before any secret exists: the site works, sign-in shows "not s
 
 1. **Google sign-in client** (5 min). [Google Cloud credentials](https://console.cloud.google.com/apis/credentials) > Create credentials > OAuth client ID > Web application.
    - Authorized redirect URI, exactly: `https://easymylease.in/auth/google/callback`
-   - If asked for a consent screen: External, app name EaseMyLease, your e-mail. Publish it (or add yourself as a test user).
+   - Consent screen (Google Cloud project `easemylease`): Branding saved 24 Dec with home page `https://easymylease.in` and authorised domain `easymylease.in`; audience External, status Testing.
+   - While in Testing, only test users added under Audience can sign in. Publish app was greyed out on 24 Dec; Google asks external production apps for a [privacy policy](https://support.google.com/cloud/answer/15549049?hl=en). Once `/privacy/` is live, add `https://easymylease.in/privacy/` on Branding, then publish.
    - Keep the Client ID and Client secret for step 2.
 2. **Secrets in Cloudflare Pages.** Dashboard > Workers & Pages > easymylease > Settings > Variables and Secrets > Production > Add (type Secret):
    - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` from step 1
