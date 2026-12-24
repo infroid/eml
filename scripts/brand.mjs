@@ -2,16 +2,21 @@
 // Icons are copied to dist/icons/ by site/build.mjs, which every build runs first.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { version } from './design.mjs';
 import { ROOT } from './lib.mjs';
 
-/** SVG ready to inline: colour comes from CSS (.brand), the accessible name from the element around it. */
+/** SVG ready to inline. The two inks become colours from design/eml.css, so evening works; the name comes from the element around it. */
 export const inlineSvg = (file, cls) =>
   readFileSync(join(ROOT, 'brand', file), 'utf8')
     .replace(/<title>.*?<\/title>\s*/s, '')
     .replace(/<svg [^>]*?(viewBox="[^"]+")[^>]*>/, `<svg class="${cls}" $1 aria-hidden="true">`)
-    .replaceAll('fill="#10362C"', 'fill="currentColor"')
+    .replace(/fill="#22352b"/gi, 'fill="currentColor"')
+    .replace(/fill="#86a692"/gi, 'fill="var(--leaf)"')
     .replace(/>\s+</g, '><')
     .trim();
 
-/** Bundler constant read by worker/src/brand.ts (esbuild, Vite and Vitest all set it). */
-export const brandDefine = { __BRAND__: JSON.stringify({ logo: inlineSvg('EaseMyLease.svg', 'logo'), symbol: inlineSvg('symbol.svg', 'symbol') }) };
+/** Bundler constants read by worker/src/brand.ts (esbuild, Vite and Vitest all set them). */
+export const brandDefine = {
+  __BRAND__: JSON.stringify({ logo: inlineSvg('EaseMyLease.svg', 'eml-logo'), symbol: inlineSvg('symbol.svg', 'eml-logo') }),
+  __DESIGN__: JSON.stringify(version),
+};

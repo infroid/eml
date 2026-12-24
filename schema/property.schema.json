@@ -708,7 +708,7 @@
             "properties": {
               "icon": {
                 "type": "string",
-                "description": "Icon name from site/assets/icons.mjs."
+                "description": "Icon name. Kept for reference; the site shows the label only."
               },
               "label": {
                 "type": "string",
@@ -730,7 +730,7 @@
             "properties": {
               "icon": {
                 "type": "string",
-                "description": "Icon name from site/assets/icons.mjs."
+                "description": "Icon name. Kept for reference; the site shows the label only."
               },
               "label": {
                 "type": "string",
@@ -904,7 +904,7 @@
             "properties": {
               "icon": {
                 "type": "string",
-                "description": "Icon name from site/assets/icons.mjs"
+                "description": "Icon name. Kept for reference; the site shows the label only."
               },
               "title": {
                 "type": "string"

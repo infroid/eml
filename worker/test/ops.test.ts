@@ -39,9 +39,9 @@ describe('health and discovery', () => {
 
   it('public pages carry the logo, its accessible name and the icon links', async () => {
     const { text } = await api(null, 'GET', '/browse');
-    expect(text).toMatch(/<a class="brand" href="\/" aria-label="EaseMyLease home"><svg class="logo" viewBox="0 0 1029 147" aria-hidden="true">/);
-    expect(text).toContain('<svg class="symbol"');
-    expect(text).not.toContain('fill="#10362C"'); // colour comes from CSS, so dark mode works
+    expect(text).toMatch(/<a class="brand" href="\/" aria-label="EaseMyLease home"><svg class="eml-logo" viewBox="[^"]+" aria-hidden="true">/);
+    expect(text).not.toMatch(/fill="#(22352b|86a692)"/i); // colours come from CSS, so evening works
+    expect(text).toMatch(/href="\/eml\.css\?v=[0-9a-f]{10}"/);
     for (const f of ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'site.webmanifest']) expect(text).toContain(`href="/icons/${f}"`);
   });
 
@@ -90,7 +90,7 @@ describe('owner preview and full listing page', () => {
     expect((await api(admin.cookie, 'GET', '/l/my-flat/preview')).status).toBe(200);
     const mine = await api(f.cookie, 'GET', '/l/my-flat/preview');
     expect(mine.headers.get('cache-control')).toBe('private, no-store');
-    for (const t of ['<dt>Lock-in</dt><dd>None</dd>', 'marked rented', '1,287 sq ft', 'Test Builders', 'P123', 'Metro', '2 km, 6 min', 'href="/test-home/"', 'Sofa &#60;b&#62;bed']) expect(mine.text).toContain(t);
+    for (const t of ['<dt>Lock-in</dt><dd>None</dd>', 'marked rented', '1,287 sq ft', 'Test Builders', 'P123', 'Metro', '6 min, 2 km', 'href="/test-home/"', 'Sofa &#60;b&#62;bed']) expect(mine.text).toContain(t);
     for (const t of ['+919800000001', 'B-502', 'Key with security']) expect(mine.text).not.toContain(t); // looks exactly as tenants would see it
   });
 

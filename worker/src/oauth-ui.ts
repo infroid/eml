@@ -3,7 +3,8 @@
 import { AuthorizationError, CimdFetchError, type ConsentDescription } from '@cloudflare/workers-oauth-provider';
 import type { Hono } from 'hono';
 import { sessionActor } from './auth';
-import { ICON_LINKS, LOGO } from './brand';
+import { button, icon, page as shell } from '../../design/html';
+import { DESIGN, LOGO } from './brand';
 import type { Env } from './env';
 import { esc } from './util';
 
@@ -13,21 +14,21 @@ export const SCOPE_TEXT: Record<string, string> = {
 };
 
 function page(d: ConsentDescription, handle: string, userEmail: string, userId: string) {
-  const origin = d.clientDomain ? `Published by <strong>${esc(d.clientDomain)}</strong>.` : 'This app registered itself; its name is not verified.';
+  const origin = d.clientDomain ? `Published by <b>${esc(d.clientDomain)}</b>.` : 'This app registered itself; its name is not verified.';
   const scopes = d.scope
-    .map((s) => `<label class="scope"><input type="checkbox" name="scope" value="${esc(s)}" checked> <span><b>${esc(s)}</b><small>${esc(SCOPE_TEXT[s] ?? '')}</small></span></label>`)
+    .map((s) => `<label class="eml-check"><input type="checkbox" name="scope" value="${esc(s)}" checked><span>${esc(SCOPE_TEXT[s] ?? s)}<span class="eml-hint">${esc(s)}</span></span></label>`)
     .join('');
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Allow ${esc(d.clientName)} · EaseMyLease</title><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="/app/eml.css">${ICON_LINKS}
-<main class="narrow"><div class="card">
-<div class="brand" role="img" aria-label="EaseMyLease">${LOGO}</div>
-<h1>Allow ${esc(d.clientName)}?</h1>
-<p>${origin} It will act as <strong>${esc(userEmail)}</strong>, with your permissions only. It can never publish a listing or contact anyone: you and an admin approve every listing in the web app.</p>
-<p class="muted">Access is sent to <strong>${esc(d.redirectHost)}</strong>.</p>
-${d.redirectIsLoopback ? '<p class="warn"><strong>This sends access to an app on your computer.</strong> Continue only if you just started signing in from it.</p>' : ''}
-<form method="post"><input type="hidden" name="handle" value="${esc(handle)}"><input type="hidden" name="uid" value="${esc(userId)}">${scopes}
-<div class="row"><button class="btn primary" name="decision" value="approve">Allow</button><button class="btn" name="decision" value="deny">Deny</button></div></form>
-</div></main></html>`;
+  return shell({
+    title: `Allow ${d.clientName} · EaseMyLease`, logo: LOGO, version: DESIGN, noindex: true, bare: true,
+    body: `<div class="eml-wrap"><div class="eml-panel eml-consent">
+<h1 class="eml-heading">Allow ${esc(d.clientName)}?</h1>
+<p>${origin} It will act as <b>${esc(userEmail)}</b>, with your permissions only. It can never publish a listing or contact anyone: you and an admin approve every listing in the web app.</p>
+${d.redirectIsLoopback ? `<div class="eml-notice attention">${icon('alert', 22)}<div><b>This sends access to an app on your computer.</b><p>Continue only if you just started signing in from it.</p></div></div>` : ''}
+<form method="post" class="eml-stack"><input type="hidden" name="handle" value="${esc(handle)}"><input type="hidden" name="uid" value="${esc(userId)}"><fieldset><legend class="eml-sr">What it may do</legend>${scopes}</fieldset>
+<p class="eml-hint">Access is sent to ${esc(d.redirectHost)}.</p>
+<div class="eml-row">${button('Allow', { variant: 'primary', size: 'lg', attrs: 'name="decision" value="approve"' })}${button('Do not allow', { size: 'lg', attrs: 'name="decision" value="deny"' })}</div></form>
+</div></div>`,
+  });
 }
 
 const html = (body: string, headers: Headers, status = 200) => {

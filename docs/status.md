@@ -1,6 +1,6 @@
 # Status
 
-Updated 24 Dec 2026.
+Updated 25 Dec 2026.
 
 - Property 1, Kohinoor Sportsville T1-304 (`properties/kohinoor-sportsville-pune`): rented at ₹35,000 (PR #20). Deal done per Aman, 22 Dec. Portal listings should be taken down or marked closed; not verified here.
 - Site: easymylease.in (Cloudflare Pages): static pages plus the web app Worker (PR #22).
@@ -9,6 +9,9 @@ Updated 24 Dec 2026.
 - Mismatch: `openspec/` and `docs/product-plan.md` still describe Flutter + Supabase.
 - Hosting: easymylease.in answers from Cloudflare (checked 24 Dec: no GitHub headers), and the Cloudflare Pages project `easymylease` builds every PR. `portfolio.yml` still also publishes the static site to GitHub Pages (last run 21 Dec); harmless, can be retired once confirmed. `npm run build` builds the full app only on Cloudflare Pages (`CF_PAGES=1`). The PR preview serves the Worker and reports healthy (`/api/health`, `-preview` storage).
 
-## Brand · 24 December 2026
+## Look and brand · 25 December 2026
 
-The [EaseMyLease logo kit](../brand/README.md) is complete. The website and the web app both use it (header, footer, browser tab, phone icons, sign-in and listing pages); the artwork is read from `brand/` at build time by `scripts/brand.mjs`. The [name and rights checks](findings/brand-name.md) remain open.
+The new look ([design](../design/README.md)) and the new logo ([brand](../brand/README.md)) are built into the site and the app, waiting for Aman's yes to go live. The [name and rights checks](findings/brand-name.md) remain open, now for the new mark too.
+
+- The GitHub Pages mirror has no Worker, so its search and "Homes" links do not work there. One more reason to retire it.
+- Homes live in two places: static pages read `properties/`, `/browse` reads the app. A home has to be in the app to show up in search.

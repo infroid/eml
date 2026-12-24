@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100" role="img" aria-label="EaseMyLease symbol">
-<title>EaseMyLease symbol</title>
-<g fill="#10362C" fill-rule="evenodd">
-  <path d="M50 0C79 0 100 21 100 49V52H79V63C79 75 84.5 79.5 99.6 71.5C94 86 81 96 64 100V68.5C64 59.4 56.6 52 47.5 52C38.4 52 31 59.4 31 68.5V100C12 92.5 0 74.5 0 52C0 22 21 0 50 0ZM22 40H78C77 22.5 66 11.5 51.5 11.5C36 11.5 24 22.5 22 40Z"/>
-</g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="192" height="192" role="img"><title>EaseMyLease</title><path fill="#22352b" d="M7.49 5H7.51A2.49 2.49 0 0 1 10 7.49V34A4 4 0 0 0 14 38H40.51A2.49 2.49 0 0 1 43 40.49V40.51A2.49 2.49 0 0 1 40.51 43H14A9 9 0 0 1 5 34V7.49A2.49 2.49 0 0 1 7.49 5z"/><path fill="#86a692" d="M16.80 33.60H40.49A2.4 2.4 0 0 0 42.88 30.98A28.6 28.6 0 0 0 17.02 5.12A2.4 2.4 0 0 0 14.40 7.51V31.20A2.4 2.4 0 0 0 16.80 33.60z"/></svg>

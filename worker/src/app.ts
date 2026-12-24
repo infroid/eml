@@ -12,7 +12,7 @@ import { tick } from './services/tick';
 import { checkUsage } from './services/usage';
 import { safeEqual } from './util';
 import { listUsers, setCanList, upsertUser } from './services/users';
-import { browsePage, listingPage, notFoundPage } from './views';
+import { browsePage, listingPage, messagePage, notFoundPage } from './views';
 
 export const app = new Hono<{ Bindings: Env }>();
 
@@ -64,7 +64,7 @@ async function bodyObject(c: any): Promise<Record<string, any>> {
 app.get('/auth/google', (c) => {
   const cfg = configStatus(c.env);
   if (!cfg.googleSignIn || !cfg.sessionSecret) {
-    return c.html('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign-in not ready</title><body style="font:16px system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1>Sign-in is not switched on yet</h1><p>The site owner still has to finish setup. Please try again later.</p><p><a href="/browse">Browse listings</a></p>', 503);
+    return c.html(messagePage('Sign-in is not switched on yet', 'We are still setting it up. Please try again later.'), 503);
   }
   return googleStart(c, c.env, safeNext(c.req.query('next')));
 });

@@ -2,10 +2,10 @@ name: Web app and MCP server
 
 on:
   pull_request:
-    paths: ['worker/**', 'web/**', 'migrations/**', 'wrangler*.jsonc', 'vite.config.ts', 'vitest.config.ts', 'tsconfig.json', 'scripts/build-worker.mjs', 'scripts/import-properties.mjs', 'package*.json', '.github/workflows/app.yml']
+    paths: ['worker/**', 'web/**', 'design/**', 'brand/**', 'site/**', 'migrations/**', 'wrangler*.jsonc', 'vite.config.ts', 'vitest.config.ts', 'tsconfig.json', 'scripts/brand.mjs', 'scripts/design.mjs', 'scripts/build-worker.mjs', 'scripts/import-properties.mjs', 'package*.json', '.github/workflows/app.yml']
   push:
     branches: [master]
-    paths: ['worker/**', 'web/**', 'migrations/**', 'wrangler*.jsonc', 'vite.config.ts', 'vitest.config.ts', 'tsconfig.json', 'scripts/build-worker.mjs', 'scripts/import-properties.mjs', 'package*.json', '.github/workflows/app.yml']
+    paths: ['worker/**', 'web/**', 'design/**', 'brand/**', 'site/**', 'migrations/**', 'wrangler*.jsonc', 'vite.config.ts', 'vitest.config.ts', 'tsconfig.json', 'scripts/brand.mjs', 'scripts/design.mjs', 'scripts/build-worker.mjs', 'scripts/import-properties.mjs', 'package*.json', '.github/workflows/app.yml']
   workflow_dispatch:
 
 permissions:
