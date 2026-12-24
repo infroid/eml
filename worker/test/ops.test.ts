@@ -74,6 +74,29 @@ describe('housekeeping', () => {
     expect((await api(null, 'POST', '/api/tick', undefined, { Authorization: 'Bearer test-tick-secret' })).json.paused).toEqual([]);
   });
 
+  it('two uploads racing for the last slot cannot both take it; an unknown photo id leaves a live listing live', async () => {
+    const f = await user('friend@example.com');
+    const admin = await user('admin@example.com');
+    const id = await completeListing(f.cookie);
+    await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
+    await approve(admin.cookie, id);
+    // approval and its audit row land together
+    expect((await E.DB.prepare("SELECT COUNT(*) AS n FROM audit WHERE action = 'approve' AND listing_id = ?").bind(id).first<{ n: number }>())?.n).toBe(1);
+    // a retag of a photo that does not exist is a 404 and does not unpublish
+    expect((await api(f.cookie, 'PATCH', `/api/listings/${id}/photos/not-a-photo`, { room: 'kitchen' })).status).toBe(404);
+    expect((await api(f.cookie, 'GET', `/api/listings/${id}`)).json.status).toBe('published');
+    // only one slot left for this owner
+    const left = 1;
+    const used = (await E.DB.prepare("SELECT COUNT(*) AS n FROM audit WHERE action = 'add_photo' AND actor_id = ?").bind(f.actor.id).first<{ n: number }>())!.n;
+    await E.DB.batch(
+      Array.from({ length: MAX_UPLOADS_PER_OWNER_PER_DAY - used - left }, () =>
+        E.DB.prepare("INSERT INTO audit (at, actor_id, via, action, listing_id) VALUES (?,?,'web','add_photo',?)").bind(new Date().toISOString(), f.actor.id, id),
+      ),
+    );
+    const [x, y] = await Promise.all([api(f.cookie, 'POST', `/api/listings/${id}/photos`, JPEG), api(f.cookie, 'POST', `/api/listings/${id}/photos`, JPEG)]);
+    expect([x.status, y.status].sort()).toEqual([201, 429]);
+  });
+
   it('caps photo uploads per owner per day (KV write budget)', async () => {
     const f = await user('friend@example.com');
     const c = await api(f.cookie, 'POST', '/api/listings', { title: 'Upload cap flat here' });

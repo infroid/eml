@@ -137,6 +137,18 @@ describe('MCP server', () => {
     expect((await call(ta, 'my_listings')).data).toHaveLength(1);
   });
 
+  it('an admin connected over MCP only reaches their own listings; on the web they reach all', async () => {
+    const f = await user('friend@example.com');
+    const admin = await user('admin@example.com');
+    const mine = await api(f.cookie, 'POST', '/api/listings', { title: 'Friend flat for rent' });
+    const t = await mcpToken(admin.cookie, 'mcp:read mcp:write');
+    expect((await call(t, 'get_listing', { listing: mine.json.id })).error).toBe(true); // not an owner view, and it is a draft
+    expect((await call(t, 'update_listing', { listing_id: mine.json.id, changes: { title: 'Changed by admin AI' } })).error).toBe(true);
+    expect((await call(t, 'archive_listing', { listing_id: mine.json.id })).error).toBe(true);
+    expect((await api(admin.cookie, 'GET', `/api/listings/${mine.json.id}`)).status).toBe(200); // web admin still sees it
+    expect((await api(f.cookie, 'GET', `/api/listings/${mine.json.id}`)).json.title).toBe('Friend flat for rent');
+  });
+
   it('a user with no listing rights is refused by the draft tool', async () => {
     const s = await user('stranger@example.com');
     const t = await mcpToken(s.cookie, 'mcp:read mcp:write');
@@ -147,14 +159,29 @@ describe('MCP server', () => {
 });
 
 describe('consent page', () => {
-  it('refuses to authorize as a different account than the page showed', async () => {
-    const a = await user('friend@example.com');
-    const res = await fetchApp(new Request(`${BASE}/authorize`, {
+  async function openConsent(cookie: string) {
+    const reg = await (await fetchApp(new Request(`${BASE}/oauth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_name: 'X', redirect_uris: [REDIRECT], token_endpoint_auth_method: 'none', grant_types: ['authorization_code'], response_types: ['code'] }) }))).json<any>();
+    const q = new URLSearchParams({ response_type: 'code', client_id: reg.client_id, redirect_uri: REDIRECT, scope: 'mcp:read', state: 's', code_challenge: 'x'.repeat(43), code_challenge_method: 'S256', resource: `${BASE}/mcp` });
+    const page = await fetchApp(new Request(`${BASE}/authorize?${q}`, { headers: { Cookie: cookie } }));
+    const html = await page.text();
+    return { handle: /name="handle" value="([^"]+)"/.exec(html)![1], uid: /name="uid" value="([^"]+)"/.exec(html)![1], bindingCookies: page.headers.getSetCookie().map((c) => c.split(';')[0]) };
+  }
+  const approve = (cookie: string, c: Awaited<ReturnType<typeof openConsent>>) =>
+    fetchApp(new Request(`${BASE}/authorize`, {
       method: 'POST', redirect: 'manual',
-      headers: { Cookie: a.cookie, 'Content-Type': 'application/x-www-form-urlencoded', Origin: BASE },
-      body: new URLSearchParams({ handle: 'h', decision: 'approve', uid: 'someone-else' }),
+      headers: { Cookie: [cookie, ...c.bindingCookies].join('; '), 'Content-Type': 'application/x-www-form-urlencoded', Origin: BASE },
+      body: new URLSearchParams({ handle: c.handle, uid: c.uid, decision: 'approve', scope: 'mcp:read' }),
     }));
-    expect(res.status).toBe(400);
+
+  it('refuses to authorize as a different account than the page showed, and accepts the same account', async () => {
+    const a = await user('friend@example.com');
+    const b = await user('other@example.com');
+    const consent = await openConsent(a.cookie); // page shown to A
+    const switched = await approve(b.cookie, consent); // B's session submits it
+    expect(switched.status).toBe(400);
+    expect(await switched.text()).toContain('different account');
+    expect(switched.headers.get('location')).toBeNull();
+    expect((await approve(a.cookie, consent)).status).toBe(302); // control: the same account goes through
   });
 });
 

@@ -39,8 +39,8 @@ Admin > Users, or set `ALLOWED_EMAILS` (comma separated) in `wrangler.jsonc`. Ow
 ## Rollback and backups
 
 - Bad deploy: Pages > Deployments > pick the last good one > Rollback. The database is untouched.
-- Data: D1 Time Travel keeps 30 days of point-in-time restore (`wrangler d1 time-travel restore eml --timestamp=...`).
+- Data: D1 Time Travel keeps 7 days of point-in-time restore on the Free plan (30 on Paid) (`wrangler d1 time-travel restore eml --timestamp=...`).
 
 ## Limits that protect the shared free plan
 
-Static pages and assets bypass the Worker (`dist/_routes.json`). Public pages are edge-cached 10 min. Photo uploads: 100 per owner and 600 in total per day (KV allows 1,000 writes a day, shared with foundation). The daily tick (GitHub Action) pauses live listings nobody has confirmed for 37 days and fails, so GitHub e-mails Aman, when any shared limit reaches 70%.
+Static pages and assets bypass the Worker (`dist/_routes.json`). Public lists are edge-cached 10 min and listing pages 1 min (so a withdrawn phone number disappears within a minute). Photo uploads: 100 per owner and 600 in total per day (KV allows 1,000 writes a day, shared with foundation). The daily tick (GitHub Action) pauses live listings nobody has confirmed for 37 days and fails, so GitHub e-mails Aman, when any shared limit reaches 70%.

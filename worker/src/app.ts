@@ -109,7 +109,7 @@ app.get('/api/public/listings', (c) =>
     return c.json(await L.searchPublic(c.env, f.data));
   }),
 );
-app.get('/api/public/listings/:slug', (c) => edgeCached(c, 600, async () => c.json(await L.getPublicListing(c.env, c.req.param('slug')))));
+app.get('/api/public/listings/:slug', (c) => edgeCached(c, 60, async () => c.json(await L.getPublicListing(c.env, c.req.param('slug')))));
 
 app.get('/browse', (c) =>
   edgeCached(c, 600, async () => {
@@ -132,7 +132,7 @@ app.get('/sitemap-listings.xml', (c) =>
 );
 
 app.get('/l/:slug', (c) =>
-  edgeCached(c, 600, async () => {
+  edgeCached(c, 60, async () => {
     try {
       return c.html(listingPage(await L.getPublicListing(c.env, c.req.param('slug')), c.env.BASE_URL));
     } catch (e) {

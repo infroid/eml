@@ -397,7 +397,8 @@ export async function pauseStale(env: Env) {
     .all<{ id: string; slug: string }>();
   const paused: string[] = [];
   for (const r of results) {
-    const res = await env.DB.prepare("UPDATE listings SET status = 'paused', updated_at = ? WHERE id = ? AND status = 'published'").bind(now(), r.id).run();
+    // Recheck the cutoff: an owner may have confirmed since the SELECT.
+    const res = await env.DB.prepare("UPDATE listings SET status = 'paused', updated_at = ? WHERE id = ? AND status = 'published' AND COALESCE(last_confirmed_at, published_at) < ?").bind(now(), r.id, cutoff).run();
     if (res.meta.changes) {
       paused.push(r.slug);
       await audit(env, null, 'auto_pause', r.id, { afterDays: PAUSE_AFTER_DAYS });
@@ -434,13 +435,14 @@ export async function approveListing(env: Env, actor: Actor, id: string, revisio
   if (!row) throw new HttpError(404, 'not_found', 'Listing not found');
   if (row.status !== 'submitted') throw new HttpError(409, 'bad_state', `Only a submitted listing can be approved (this one is ${row.status})`);
   const t = now();
-  const res = await env.DB.prepare(
-    "UPDATE listings SET status = 'published', published_at = COALESCE(published_at, ?), last_confirmed_at = ?, review_note = NULL, updated_at = ? WHERE id = ? AND status = 'submitted' AND updated_at = ?",
-  )
-    .bind(t, t, t, id, revision)
-    .run();
+  // One atomic batch: the publish and its audit row land together or not at all (changes() is the row count of the UPDATE just before).
+  const [res] = await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE listings SET status = 'published', published_at = COALESCE(published_at, ?), last_confirmed_at = ?, review_note = NULL, updated_at = ? WHERE id = ? AND status = 'submitted' AND updated_at = ?",
+    ).bind(t, t, t, id, revision),
+    env.DB.prepare("INSERT INTO audit (at, actor_id, via, action, listing_id, detail) SELECT ?, ?, ?, 'approve', ?, NULL WHERE changes() > 0").bind(t, actor.id, actor.via, id),
+  ]);
   if (!res.meta.changes) throw new HttpError(409, 'changed', 'The owner changed this listing after you opened it. Reload the queue and review the new version.');
-  await audit(env, actor, 'approve', id);
   return ownerView((await rowById(env, id))!, await photosFor(env, id));
 }
 

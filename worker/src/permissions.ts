@@ -6,13 +6,17 @@ export function canCreate(a: Actor) {
   return a.role === 'admin' || a.canList;
 }
 
+/**
+ * An admin may act on any listing, but only on the web. An AI assistant connected as an admin gets owner rights on
+ * the admin's own listings and nothing more, because the consent screen promises "your listings".
+ */
 export function canEdit(a: Actor, ownerId: string) {
-  return a.role === 'admin' || a.id === ownerId;
+  return a.id === ownerId || (a.role === 'admin' && a.via === 'web');
 }
 
 /** Owner phone, flat number and notes. */
 export function canSeePrivate(a: Actor, ownerId: string) {
-  return a.role === 'admin' || a.id === ownerId;
+  return a.id === ownerId || (a.role === 'admin' && a.via === 'web');
 }
 
 export function assertCanCreate(a: Actor) {

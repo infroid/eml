@@ -44,12 +44,12 @@ function videosChange(f: F, existing: { youtubeId: string; title?: string }[]) {
   return yt ? [{ youtubeId: yt }, ...existing.slice(1)] : existing.slice(1);
 }
 
-function fromListing(l: F): F {
+function fromListing(l: F, saved = false): F {
   return {
     title: l.title ?? '', summary: l.summary ?? '', description: l.description ?? '',
     city: l.location?.city ?? '', locality: l.location?.locality ?? '', society: l.location?.society ?? '',
-    configuration: l.unit?.configuration ?? '2 BHK', bedrooms: l.unit?.bedrooms ?? '', bathrooms: l.unit?.bathrooms ?? '', carpet: l.unit?.carpetAreaSqft ?? '',
-    furnishing: l.unit?.furnishing ?? 'semi-furnished',
+    configuration: l.unit?.configuration ?? (saved ? '' : '2 BHK'), bedrooms: l.unit?.bedrooms ?? '', bathrooms: l.unit?.bathrooms ?? '', carpet: l.unit?.carpetAreaSqft ?? '',
+    furnishing: l.unit?.furnishing ?? (saved ? '' : 'semi-furnished'),
     rent: l.rental?.expectedRent ?? '', deposit: l.rental?.securityDeposit ?? '', availableFrom: l.rental?.availableFrom ?? '', negotiable: !!l.rental?.negotiable,
     contactName: l.contact?.name ?? '', phone: l.contact?.phone ?? '', publishPhone: !!l.contact?.publishPhone,
     portals: [...(l.portalLinks ?? []), ...Array(Math.max(0, 2 - (l.portalLinks ?? []).length)).fill({ platform: 'nobroker', url: '' })].map((p: F) => ({ ...p })),
@@ -72,7 +72,7 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
 
   useEffect(() => {
     if (!initialId) return;
-    api('GET', `/api/listings/${initialId}`).then((l) => (setListing(l), setF(fromListing(l)), setBase(fromListing(l)))).catch((e) => note('bad', e.message));
+    api('GET', `/api/listings/${initialId}`).then((l) => (setListing(l), setF(fromListing(l)), setBase(fromListing(l, true)))).catch((e) => note('bad', e.message));
   }, [initialId]);
 
   async function save(): Promise<string | undefined> {
@@ -81,8 +81,10 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
       let l: F;
       if (id && base && listing) {
         const p = changedOnly(toPayload(f), toPayload(base));
-        const v = videosChange(f, listing.videos ?? []);
-        if (v) p.videos = v;
+        if (f.video !== base.video) {
+          const v = videosChange(f, listing.videos ?? []); // only when the field was edited since the last save
+          if (v) p.videos = v;
+        }
         l = Object.keys(p).length ? await api('PATCH', `/api/listings/${id}`, p) : listing; // nothing changed: no request
       } else {
         const p = toPayload(f);
@@ -112,14 +114,22 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
       }
     } catch (e: any) { failure = e.message; }
     // Photos accepted before a failure are on the server: always show them, and keep the original error.
-    try { setListing(await api('GET', `/api/listings/${lid}`)); } catch { /* the upload error below is the useful one */ }
+    const reloadError = await reload(lid);
     if (failure) note('bad', failure);
+    else if (reloadError) note('bad', reloadError);
     setBusy(false);
+  }
+  /** Reload the listing; returns an error text (also when the change itself went through) or ''. */
+  async function reload(lid: string) {
+    try { setListing(await api('GET', `/api/listings/${lid}`)); return ''; } catch (e: any) { return `Saved, but the page could not reload (${e.message}). Reload the page to see the latest.`; }
   }
   async function photoAction(fn: () => Promise<unknown>) {
     setMsg(null);
-    try { await fn(); } catch (e: any) { note('bad', e.message); }
-    try { setListing(await api('GET', `/api/listings/${id}`)); } catch { /* keep the previous view */ }
+    let failure = '';
+    try { await fn(); } catch (e: any) { failure = e.message; }
+    const reloadError = await reload(id!);
+    if (failure) note('bad', failure);
+    else if (reloadError) note('bad', reloadError);
   }
   const removePhoto = (pid: string) => photoAction(() => api('DELETE', `/api/listings/${id}/photos/${pid}`));
   const tagPhoto = (pid: string, room: string) => photoAction(() => api('PATCH', `/api/listings/${id}/photos/${pid}`, { room }));

@@ -23,15 +23,26 @@ function touch(env: Env, row: ListingRow) {
 export const MAX_UPLOADS_PER_OWNER_PER_DAY = 100;
 export const MAX_UPLOADS_PER_DAY = 600;
 
-async function assertUploadBudget(env: Env, actor: Actor) {
+/**
+ * Reserve one upload before the KV write. The audit row is the reservation, inserted only if both daily counts are under
+ * their caps, in one statement, so two simultaneous uploads cannot both take the last slot. A failed write keeps its
+ * reservation (the cap errs on the safe side).
+ */
+async function reserveUpload(env: Env, actor: Actor, listingId: string, photoId: string, bytes: number) {
   const since = new Date(Date.now() - 86_400_000).toISOString();
-  const r = await env.DB.prepare(
-    "SELECT COUNT(*) AS total, COALESCE(SUM(actor_id = ?), 0) AS mine FROM audit WHERE action = 'add_photo' AND at > ?",
+  const ownerCap = actor.role === 'admin' ? MAX_UPLOADS_PER_DAY : MAX_UPLOADS_PER_OWNER_PER_DAY;
+  const res = await env.DB.prepare(
+    `INSERT INTO audit (at, actor_id, via, action, listing_id, detail)
+     SELECT ?1, ?2, ?3, 'add_photo', ?4, ?5
+     WHERE (SELECT COUNT(*) FROM audit WHERE action = 'add_photo' AND at > ?6) < ?7
+       AND (SELECT COUNT(*) FROM audit WHERE action = 'add_photo' AND actor_id = ?2 AND at > ?6) < ?8`,
   )
-    .bind(actor.id, since)
-    .first<{ total: number; mine: number }>();
-  if ((r?.total ?? 0) >= MAX_UPLOADS_PER_DAY) throw new HttpError(429, 'quota', 'Photo uploads are paused for today (free-plan storage limit). Try again tomorrow.');
-  if (actor.role !== 'admin' && (r?.mine ?? 0) >= MAX_UPLOADS_PER_OWNER_PER_DAY) throw new HttpError(429, 'quota', `Limit of ${MAX_UPLOADS_PER_OWNER_PER_DAY} photo uploads a day`);
+    .bind(now(), actor.id, actor.via, listingId, JSON.stringify({ photoId, bytes }), since, MAX_UPLOADS_PER_DAY, ownerCap)
+    .run();
+  if (res.meta.changes) return;
+  const total = await env.DB.prepare("SELECT COUNT(*) AS n FROM audit WHERE action = 'add_photo' AND at > ?").bind(since).first<{ n: number }>();
+  if ((total?.n ?? 0) >= MAX_UPLOADS_PER_DAY) throw new HttpError(429, 'quota', 'Photo uploads are paused for today (free-plan storage limit). Try again tomorrow.');
+  throw new HttpError(429, 'quota', `Limit of ${MAX_UPLOADS_PER_OWNER_PER_DAY} photo uploads a day`);
 }
 
 /** Photos live in Workers KV for now (no card needed). Move to R2 later with a copy job; only this file changes. */
@@ -46,8 +57,8 @@ export async function addPhoto(env: Env, actor: Actor, listingId: string, bytes:
   if (!type) throw new HttpError(400, 'invalid_input', 'Only JPEG, PNG or WebP images');
   const n = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(position), -1) AS maxp FROM photos WHERE listing_id = ?').bind(listingId).first<{ n: number; maxp: number }>();
   if ((n?.n ?? 0) >= MAX_PHOTOS) throw new HttpError(429, 'quota', `Limit of ${MAX_PHOTOS} photos per listing`);
-  await assertUploadBudget(env, actor);
   const id = uuid();
+  await reserveUpload(env, actor, listingId, id, bytes.length);
   await env.MEDIA.put(`media/${listingId}/${id}`, bytes);
   const t = now();
   const status = reviewStatusAfterContentEdit(row.status); // new content: review again
@@ -57,7 +68,6 @@ export async function addPhoto(env: Env, actor: Actor, listingId: string, bytes:
     ),
     env.DB.prepare('UPDATE listings SET status = ?, submitted_at = CASE WHEN ? != status THEN ? ELSE submitted_at END, updated_at = ? WHERE id = ?').bind(status, status, t, t, listingId),
   ]);
-  await audit(env, actor, 'add_photo', listingId, { photoId: id, bytes: bytes.length });
   return { id, url: `/media/${listingId}/${id}`, room: meta.room ?? null, alt: meta.alt ?? null, listingStatus: status };
 }
 
@@ -95,7 +105,12 @@ export async function updatePhoto(env: Env, actor: Actor, listingId: string, pho
   assertCanEdit(actor, row.owner_id);
   const [r] = await env.DB.batch([
     env.DB.prepare('UPDATE photos SET room = COALESCE(?, room), alt = COALESCE(?, alt) WHERE id = ? AND listing_id = ?').bind(meta.room?.slice(0, 40) ?? null, meta.alt?.slice(0, 200) ?? null, photoId, listingId),
-    touch(env, row),
+    // Only when the photo row really changed: an unknown photo id must not push a live listing back to review.
+    (() => {
+      const t = now();
+      const status = reviewStatusAfterContentEdit(row.status);
+      return env.DB.prepare('UPDATE listings SET status = ?, submitted_at = CASE WHEN ? != status THEN ? ELSE submitted_at END, updated_at = ? WHERE id = ? AND changes() > 0').bind(status, status, t, t, row.id);
+    })(),
   ]);
   if (!r.meta.changes) throw new HttpError(404, 'not_found', 'Photo not found');
   return { ok: true };

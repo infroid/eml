@@ -42,7 +42,8 @@ for (const slug of readdirSync(join(ROOT, 'properties'))) {
   const p = JSON.parse(readFileSync(file, 'utf8'));
   const id = `import-${slug}`;
   const status = STATUS[p.status] ?? 'draft';
-  const published = ['rented', 'paused'].includes(status) ? p.lastUpdated : null;
+  // Never pre-approved: published_at stays empty, so re-opening an imported listing needs the normal review.
+const published = null;
 
   let portalLinks = [];
   const lf = join(dir, 'listings', 'listings.json');
