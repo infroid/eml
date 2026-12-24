@@ -28,7 +28,7 @@ The merge is safe before any secret exists: the site works, sign-in shows "not s
    - `TICK_SECRET`: output of `openssl rand -hex 24` (keep it, step 3 needs the same value)
    - Optional, for the usage alert: `CF_ACCOUNT_ID` and `CF_API_TOKEN` (create a token with only Account Analytics: Read).
 3. **GitHub, for the daily check.** [Repo settings > Secrets and variables > Actions](https://github.com/infroid/eml/settings/secrets/actions): secret `TICK_SECRET` (same value as step 2), variable `APP_URL` = `https://easymylease.in`.
-4. **Domain.** easymylease.in must point at the Cloudflare Pages project: Pages > easymylease > Custom domains > add `easymylease.in`. If the domain's DNS is not on Cloudflare yet, Cloudflare shows the records to add. Until this is done the app runs on `easymylease.pages.dev` and the live site is unchanged.
+4. **Domain (probably nothing to do).** On 24 Dec easymylease.in answered from Cloudflare (`server: cloudflare`, Pages-style headers, no GitHub headers), so it is most likely already on the Pages project. Check Pages > easymylease > Custom domains lists `easymylease.in`; if not, add it there.
 5. **Merge PR #22.** Then open `https://easymylease.in/api/health`: `ready: true` means sign-in is set up. Sign in at `/app/` with raiaman15@gmail.com (admin).
 6. **Connect Claude:** Settings > Connectors > Add custom connector > `https://easymylease.in/mcp`. See `docs/mcp.md`.
 
