@@ -33,7 +33,9 @@ function provider(env: Env) {
       tokenEndpoint: '/oauth/token',
       clientRegistrationEndpoint: '/oauth/register',
       scopesSupported: SCOPES,
-      requiredScopes: ['mcp:read'],
+      // Claude asks for exactly what this names, so naming only read would hide every editing tool.
+      // It is advertised, not enforced: the person can untick write on the approval page.
+      requiredScopes: SCOPES,
       resourceMetadata: { resource: `${env.BASE_URL}/mcp`, authorization_servers: [env.BASE_URL], resource_name: 'EaseMyLease' },
       clientIdMetadataDocumentEnabled: true,
     });
