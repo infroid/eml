@@ -7,6 +7,7 @@
   --line: #dde3dd;
   --soft: #e5ede8;
   --deep: #10362c;
+  --brand: #10362c;
   --head: 'Bricolage Grotesque', system-ui, sans-serif;
   --body: 'Instrument Sans', system-ui, sans-serif;
   --r: 14px;
@@ -21,6 +22,7 @@
     --line: #24352e;
     --soft: #1a2a24;
     --deep: #0a231c;
+    --brand: #faf6ed;
     color-scheme: dark;
   }
   :root:not([data-theme='light']) .ic-accent,
@@ -64,8 +66,9 @@ h2 { font-size: clamp(26px, 3.4vw, 40px); margin-bottom: 24px; }
 
 /* top bar */
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px max(16px, calc((100% - 1180px) / 2)); background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
-.brand { display: inline-flex; align-items: center; gap: 10px; font: 700 19px var(--head); text-decoration: none; letter-spacing: -0.02em; }
-.logo { width: 30px; height: 30px; flex: none; }
+.brand { display: inline-flex; align-items: center; flex: none; color: var(--brand); }
+.logo { width: 196px; height: 28px; }
+.symbol { display: none; width: 30px; height: 30px; }
 .topbar nav { display: flex; align-items: center; gap: 22px; font-size: 15px; }
 .topbar nav a { text-decoration: none; color: var(--muted); }
 .topbar nav a:hover { color: var(--text); }
@@ -74,6 +77,9 @@ h2 { font-size: clamp(26px, 3.4vw, 40px); margin-bottom: 24px; }
 @media (max-width: 760px) { .topbar nav a:not(.nav-cta) { display: none; } .topbar nav.site a.owners-link { display: inline; font-weight: 600; } .topbar nav.site { gap: 14px; } .topbar nav.site .nav-cta .long { display: none; } }
 .topbar nav.site .nav-cta .short { display: none; }
 @media (max-width: 760px) { .topbar nav.site .nav-cta .short { display: inline; } }
+/* logo guide: 168px is the smallest full logo; narrower screens get the symbol */
+@media (max-width: 760px) { .topbar { gap: 10px; } .topbar .logo { width: 168px; height: 24px; } .topbar nav a { white-space: nowrap; } .topbar nav.site { gap: 10px; } .topbar .nav-cta { padding: 8px 12px; font-size: 14px; } }
+@media (max-width: 384px) { .topbar .logo { display: none; } .topbar .symbol { display: block; } }
 
 /* hero: background video, dotted mesh, minimal text */
 .hero { position: relative; min-height: min(92vh, 860px); display: flex; align-items: flex-end; color: #fff; overflow: hidden; background: var(--deep); }
@@ -263,7 +269,7 @@ section.wrap, .video, .society, .enquire { margin-top: 88px; }
 .footer { padding: 48px max(16px, calc((100% - 1180px) / 2)) 32px; font-size: 14px; color: var(--muted); border-top: 1px solid var(--line); }
 .footer p { margin: 0 0 6px; }
 .foot-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 32px; margin-bottom: 28px; }
-.foot-grid .brand { color: var(--text); margin-bottom: 10px; }
+.foot-grid .brand { margin-bottom: 10px; }
 .foot-links { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px; }
 .foot-links li { display: grid; gap: 6px; align-content: start; }
 .foot-links b { color: var(--text); font-weight: 600; }

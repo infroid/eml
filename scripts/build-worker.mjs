@@ -5,12 +5,11 @@
 import { build } from 'esbuild';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { brandDefine, copyIcons } from './brand.mjs';
+import { brandDefine } from './brand.mjs';
 import { ROOT } from './lib.mjs';
 
 const dist = join(ROOT, 'dist');
 mkdirSync(dist, { recursive: true });
-copyIcons(dist);
 
 // Migrations are embedded so the Worker can bring its own schema up to date (worker/src/services/migrate.ts).
 const migrations = readdirSync(join(ROOT, 'migrations'))
