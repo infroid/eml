@@ -1,6 +1,6 @@
 # Deploy
 
-Status 24 Dec 2026: live on easymylease.in, Google sign-in included. Still to do: the daily check (`TICK_SECRET`, steps 2 and 3) and connecting Claude (step 5).
+Status 24 Dec 2026: live on easymylease.in, Google sign-in included. Claude connected the same day (step 5). Still to do: the daily check (`TICK_SECRET`, steps 2 and 3).
 Without the secrets the site still works and sign-in shows "not switched on yet".
 
 ## What is already done (Cloudflare account shared with infroid-foundation)
@@ -29,7 +29,7 @@ Without the secrets the site still works and sign-in shows "not switched on yet"
    - Optional, for the usage alert: `CF_ACCOUNT_ID` and `CF_API_TOKEN` (create a token with only Account Analytics: Read).
 3. **GitHub, for the daily check.** [Repo settings > Secrets and variables > Actions](https://github.com/infroid/eml/settings/secrets/actions): secret `TICK_SECRET` (same value as step 2), variable `APP_URL` = `https://easymylease.in`.
 4. **Check:** `https://easymylease.in/api/health` says `ready: true` when sign-in is set up.
-5. **Connect Claude:** Settings > Connectors > Add custom connector > `https://easymylease.in/mcp`. See `docs/mcp.md`.
+5. **Connect Claude:** [Connectors page](https://claude.ai/customize/connectors) > + Add > Add custom connector > `https://easymylease.in/mcp`, sign-in method OAuth. See `docs/mcp.md`.
 
 ## Invite owners
 
