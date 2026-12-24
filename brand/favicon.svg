@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="EaseMyLease">
+<title>EaseMyLease</title>
+<g transform="translate(0 0) scale(1)"><rect width="16" height="16" rx="3.5" fill="#10362C"/><g fill="#FAF6ED" fill-rule="evenodd">
+  <path d="M8 1C12.05 1 15 3.85 15 8V9H12V9.6C12 11.08 13.12 11.65 15 10.87C14.06 13.07 12.27 14.53 10 15V11C10 9.8 9.16 9 8 9C6.84 9 6 9.8 6 11V15C3.05 14 1 11.37 1 8C1 4.03 3.98 1 8 1ZM4.05 7H11.95C11.7 4.54 10.12 3 8 3C5.88 3 4.3 4.54 4.05 7Z"/>
+</g></g>
+</svg>

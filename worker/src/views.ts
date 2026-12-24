@@ -1,4 +1,5 @@
 // Server-rendered public pages (fast, indexable, no JavaScript needed). Only publicView() data reaches here.
+import { ICON_LINKS, LOGO } from './brand';
 import type { publicView } from './services/listings';
 import { esc, inr } from './util';
 
@@ -10,8 +11,8 @@ const shell = (title: string, body: string, desc = '', baseUrl = '') => `<!docty
 <meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(baseUrl)}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app/eml.css"></head><body>
-<header class="top"><a class="brand" href="/">EaseMyLease</a><nav><a href="/browse">Browse</a><a href="/app/">List your property</a></nav></header>
+<link rel="stylesheet" href="/app/eml.css">${ICON_LINKS}</head><body>
+<header class="top"><a class="brand" href="/" aria-label="EaseMyLease home">${LOGO}</a><nav><a href="/browse">Browse</a><a href="/app/">List your property</a></nav></header>
 ${body}
 <footer class="foot">Owner-run listings. EaseMyLease does not take brokerage or handle rent. <a href="/app/">Owner sign-in</a></footer></body></html>`;
 

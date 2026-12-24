@@ -3,11 +3,11 @@
   --paper: #f3f5f1; --card: #fff; --text: #13221c; --muted: #5d6b64; --line: #dde3dd; --soft: #e5ede8;
   --accent: #1e5b4b; --accent-ink: #fff; --warn: #8a5a00; --warn-bg: #fff4d6; --bad: #a3261f; --bad-bg: #fde8e6;
   --head: 'Bricolage Grotesque', system-ui, sans-serif; --body: 'Instrument Sans', system-ui, sans-serif; --r: 14px;
-  color-scheme: light;
+  --brand: #10362c; color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root { --paper: #0d1714; --card: #15221d; --text: #e6eee9; --muted: #9fb0a7; --line: #24352e; --soft: #1a2a24;
-    --accent: #7fc6ae; --accent-ink: #0d1714; --warn: #f1c46a; --warn-bg: #2b2412; --bad: #ff9c94; --bad-bg: #321a18; color-scheme: dark; }
+    --accent: #7fc6ae; --accent-ink: #0d1714; --warn: #f1c46a; --warn-bg: #2b2412; --bad: #ff9c94; --bad-bg: #321a18; --brand: #faf6ed; color-scheme: dark; }
 }
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; background: var(--paper); color: var(--text); font: 400 16px/1.55 var(--body); }
@@ -22,7 +22,11 @@ h1 { font-size: clamp(28px, 4vw, 44px); } h2 { font-size: 24px; margin-top: 28px
 .lead { font-size: 18px; }
 .top { display: flex; justify-content: space-between; align-items: center; padding: 14px max(16px, calc((100% - 1100px) / 2)); border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 5; }
 .top nav { display: flex; gap: 18px; font-weight: 500; } .top nav a { text-decoration: none; } .top nav a[aria-current] { color: var(--accent); }
-.brand { font-family: var(--head); font-weight: 800; font-size: 20px; text-decoration: none; color: var(--accent); }
+.brand { display: inline-flex; align-items: center; flex: none; color: var(--brand); }
+.brand .logo { width: 196px; height: 28px; } .brand .symbol { display: none; width: 30px; height: 30px; }
+.card > .brand { margin-bottom: 20px; } .stack > .brand { margin-bottom: 4px; }
+/* logo guide: the full logo is never narrower than 168px; a crowded phone header gets the symbol */
+@media (max-width: 640px) { .top { gap: 12px; } .top nav { gap: 4px 12px; font-size: 14px; flex-wrap: wrap; justify-content: flex-end; } .top nav a { white-space: nowrap; } .top .logo { display: none; } .top .symbol { display: block; } }
 .foot { text-align: center; color: var(--muted); padding: 24px 16px 40px; font-size: 14px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 999px; font: 600 15px var(--body); border: 1.5px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; text-decoration: none; }

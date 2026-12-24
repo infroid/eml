@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
+import { LOGO } from '../../worker/src/brand';
 import { Admin } from './Admin';
 import { Dashboard } from './Dashboard';
 import { Editor } from './Editor';
@@ -19,7 +20,7 @@ function SignIn() {
   return (
     <main class="narrow">
       <div class="card stack">
-        <p class="eyebrow">EaseMyLease</p>
+        <div class="brand" role="img" aria-label="EaseMyLease" dangerouslySetInnerHTML={{ __html: LOGO }} />
         <h1>List your home, keep the brokerage</h1>
         <p>Sign in with Google to add your property, upload photos and send it for review. You approve nothing alone: every listing is checked by hand before it goes live.</p>
         <a class="btn primary wide" href="/auth/google?next=/app/">Continue with Google</a>
@@ -47,7 +48,7 @@ function App() {
   return (
     <>
       <header class="top">
-        <a class="brand" href="#/">EaseMyLease</a>
+        <a class="brand" href="#/" aria-label="EaseMyLease home" dangerouslySetInnerHTML={{ __html: LOGO }} />
         <nav>
           <a href="#/" aria-current={!page ? 'page' : undefined}>My listings</a>
           {me.role === 'admin' && <a href="#/admin" aria-current={page === 'admin' ? 'page' : undefined}>Review</a>}

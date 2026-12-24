@@ -37,6 +37,14 @@ describe('health and discovery', () => {
     expect(r.text).not.toContain('test-secret');
   });
 
+  it('public pages carry the logo, its accessible name and the icon links', async () => {
+    const { text } = await api(null, 'GET', '/browse');
+    expect(text).toMatch(/<a class="brand" href="\/" aria-label="EaseMyLease home"><svg class="logo" viewBox="0 0 1029 147" aria-hidden="true">/);
+    expect(text).toContain('<svg class="symbol"');
+    expect(text).not.toContain('fill="#10362C"'); // colour comes from CSS, so dark mode works
+    for (const f of ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'site.webmanifest']) expect(text).toContain(`href="/icons/${f}"`);
+  });
+
   it('sitemap lists only live listings', async () => {
     const f = await user('friend@example.com');
     const admin = await user('admin@example.com');

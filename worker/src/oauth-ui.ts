@@ -3,6 +3,7 @@
 import { AuthorizationError, CimdFetchError, type ConsentDescription } from '@cloudflare/workers-oauth-provider';
 import type { Hono } from 'hono';
 import { sessionActor } from './auth';
+import { ICON_LINKS, LOGO } from './brand';
 import type { Env } from './env';
 import { esc } from './util';
 
@@ -17,9 +18,9 @@ function page(d: ConsentDescription, handle: string, userEmail: string, userId: 
     .map((s) => `<label class="scope"><input type="checkbox" name="scope" value="${esc(s)}" checked> <span><b>${esc(s)}</b><small>${esc(SCOPE_TEXT[s] ?? '')}</small></span></label>`)
     .join('');
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Allow ${esc(d.clientName)} · EaseMyLease</title><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="/app/eml.css">
+<title>Allow ${esc(d.clientName)} · EaseMyLease</title><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="/app/eml.css">${ICON_LINKS}
 <main class="narrow"><div class="card">
-<p class="eyebrow">EaseMyLease</p>
+<div class="brand" role="img" aria-label="EaseMyLease">${LOGO}</div>
 <h1>Allow ${esc(d.clientName)}?</h1>
 <p>${origin} It will act as <strong>${esc(userEmail)}</strong>, with your permissions only. It can never publish a listing or contact anyone: you and an admin approve every listing in the web app.</p>
 <p class="muted">Access is sent to <strong>${esc(d.redirectHost)}</strong>.</p>
