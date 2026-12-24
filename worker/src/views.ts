@@ -14,7 +14,7 @@ const shell = (title: string, body: string, desc = '', baseUrl = '') => `<!docty
 <link rel="stylesheet" href="/app/eml.css">${ICON_LINKS}</head><body>
 <header class="top"><a class="brand" href="/" aria-label="EaseMyLease home">${LOGO}</a><nav><a href="/browse">Browse</a><a href="/app/">List your property</a></nav></header>
 ${body}
-<footer class="foot">Owner-run listings. EaseMyLease does not take brokerage or handle rent. <a href="/app/">Owner sign-in</a></footer></body></html>`;
+<footer class="foot">Owner-run listings. EaseMyLease does not take brokerage or handle rent. <a href="/app/">Owner sign-in</a> · <a href="/privacy/">Privacy</a></footer></body></html>`;
 
 export function browsePage(items: Card[], q: Record<string, string>, hasMore: boolean, page: number, baseUrl: string) {
   const f = (name: string, label: string, type = 'text') => `<label>${label}<input name="${name}" type="${type}" value="${esc(q[name] ?? '')}"></label>`;
@@ -35,6 +35,7 @@ const table = (rows: [string, unknown][]) => {
   const filled = rows.filter(([, v]) => v !== null && v !== undefined && v !== '');
   return filled.length ? `<dl>${filled.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '';
 };
+const PORTAL: Record<string, string> = { '99acres': '99acres', magicbricks: 'MagicBricks', nobroker: 'NoBroker', housing: 'Housing.com', facebook: 'Facebook' };
 const PREVIEW_NOTE: Record<string, string> = {
   draft: 'a draft', submitted: 'waiting for review', rejected: 'sent back for changes', paused: 'paused', rented: 'marked rented', archived: 'archived', published: 'live',
 };
@@ -86,7 +87,7 @@ export function listingPage(l: Public, baseUrl: string, previewStatus?: string) 
   const unitAmenities = (l.amenities as any).unit ?? [];
   const societyAmenities = (l.amenities as any).society ?? [];
   const where = [l.location.society, l.location.locality, l.location.city].filter(Boolean).join(', ');
-  const portals = (l.portalLinks as any[]).map((p) => `<a class="btn" rel="noopener" href="${esc(p.url)}">${esc(p.platform)}</a>`).join('');
+  const portals = (l.portalLinks as any[]).map((p) => `<a class="btn" rel="noopener" href="${esc(p.url)}">${esc(PORTAL[p.platform] ?? 'Another site')}</a>`).join('');
   const lead = l.photos.length >= 5 ? 5 : l.photos.length >= 3 ? 3 : 2;
   const img = (p: Public['photos'][number], eager = false) => `<img ${eager ? '' : 'loading="lazy" '}src="${esc(p.url)}" alt="${esc(p.alt ?? p.room ?? l.title)}">`;
   const more = l.photos.slice(lead);
