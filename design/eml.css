@@ -200,6 +200,7 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
 .eml .eml-search .go { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 32px; min-height: 84px; background: var(--ink); color: var(--on-ink); font-weight: 600; font-size: 20px; border-radius: 0 10.5px 10.5px 0; transition: background var(--quick) ease-out; }
 .eml .eml-search .go:hover { background: var(--deep); }
 .eml-search .rent .top { display: flex; justify-content: space-between; align-items: baseline; }
+@media (scripting: none) { .eml-search .rent { display: none; } .eml-search noscript { display: contents; } .eml-search noscript .f:first-child, .eml-search noscript .f:first-child > * { border-radius: 0; } }
 .eml-search .rent output { font-size: 21px; font-weight: 600; color: var(--deep); line-height: 1; }
 /* the thumb is a coin */
 .eml input[type="range"] { appearance: none; display: block; width: calc(100% - 40px); height: 46px; margin: 36px 20px 0; background: none; cursor: grab; --at: calc(20px + var(--p, 0) * (100% - 40px)); }
@@ -502,7 +503,7 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
 @media (max-width: 1080px) {
   .eml-search { grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: clip; }
   .eml-search .f:nth-child(3) { border-right: 0; } .eml-search .f:nth-child(n+4), .eml-search .go { border-top: var(--rule) solid var(--ink); }
-  .eml-search .rent { grid-column: span 2; }
+  .eml-search .rent, .eml-search noscript .f { grid-column: span 2; } .eml-search noscript .f { border-top: var(--rule) solid var(--ink); }
   .eml-search.bar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .eml .eml-search .go { border-radius: 0; }
   .eml-doors { --cols: 2 !important; } .eml-doors > :last-child:nth-child(odd) { grid-column: 1 / -1; }

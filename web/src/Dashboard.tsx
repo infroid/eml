@@ -64,6 +64,7 @@ function Terms({ l, onSaved, onError }: { l: any; onSaved: (text: string, undo?:
     try {
       const patch = (now: typeof f, then: typeof f, revision: string) => api('PATCH', `/api/listings/${l.id}?revision=${encodeURIComponent(revision)}`, body(now, then));
       const saved = await patch(f, was, l.updatedAt);
+      seen.current = { id: l.id, ...f }; // what was sent, so a field put back to its old value during the save stays too
       const filled = (['rent', 'deposit', 'from'] as const).every((k) => was[k] || f[k] === was[k]); // a field that was empty cannot be emptied again
       await onSaved(`Saved. The rent is ${inr(Number(f.rent))} a month.`, filled ? () => patch(was, f, saved.updatedAt) : undefined);
     } catch (err: any) { onError(err.message); } finally { setBusy(false); }

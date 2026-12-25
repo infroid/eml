@@ -123,7 +123,7 @@ const slider = (value: number) => {
   return `<div class="f rent"><span class="top"><label for="s-rent">Rent up to</label><output for="s-rent">${inr(value)}</output></span><input type="range" id="s-rent" data-name="max_rent" min="${SLIDER.min}" max="${SLIDER.max}" step="${SLIDER.step}" value="${value}" style="--p:${at.toFixed(4)}"></div>`;
 };
 /** A plain GET form to /browse, so it works without JavaScript. `rent` shows the slider of the home page: page.ts gives it
-    its name, because without the script its value cannot be read. The next page has the rent as a plain list. */
+    its name. Without the script its value cannot be read, so a plain list takes its place there. */
 export function searchForm(o: { cities: string[]; types: Option[]; values?: Search; rent?: number }) {
   const v = o.values ?? {};
   const rents: Option[] = [['', 'Any rent'], ...RENTS.map((n): Option => [String(n), `Up to ${inr(n)}`])];
@@ -132,7 +132,7 @@ export function searchForm(o: { cities: string[]; types: Option[]; values?: Sear
   const type = select('s-type', 'category', 'Type', [['', 'Any type'], ...o.types], v.category);
   const size = select('s-size', 'bedrooms', 'Size', [['', 'Any size'], ...BHK.map((n): Option => [n, `${n} BHK`])], v.bedrooms);
   const go = `<button class="go" type="submit">${icon('search', 22)}<span>Search</span></button>`;
-  if (o.rent) return `<form class="eml-search" role="search" action="/browse" method="get">${city}${type}${size}${slider(o.rent)}${go}</form>`;
+  if (o.rent) return `<form class="eml-search" role="search" action="/browse" method="get">${city}${type}${size}${slider(o.rent)}<noscript>${select('s-rent-list', 'max_rent', 'Rent', rents)}</noscript>${go}</form>`;
   return `<form class="eml-search bar" role="search" action="/browse" method="get"><label class="f" for="s-q"><span>Area or society</span><input id="s-q" name="q" type="search" value="${esc(v.q)}" placeholder="Hinjewadi" autocomplete="off"></label>${city}${type}${size}${select('s-rent', 'max_rent', 'Rent', rents, v.max_rent)}${v.sort ? `<input type="hidden" name="sort" value="${esc(v.sort)}">` : ''}${go}</form>`;
 }
 
