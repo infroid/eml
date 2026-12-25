@@ -15,3 +15,7 @@ The Line-drawn look ([design](../design/README.md)) and the new logo ([brand](..
 
 - The GitHub Pages mirror has no Worker, so its search, "Homes" and owner links go to easymylease.in.
 - Homes live in two places: static pages read `properties/`, `/browse` reads the app. A home has to be in the app to show up in search.
+
+## Next product plan · 25 December 2026
+
+Aman asked for fewer roles, brokers only on request, use through people's own AI, and a map. The final version is in [ai-native-plan](ai-native-plan.md), with the [audit and rivals](findings/ai-native-audit-and-rivals.md) behind it. It waits for Aman's yes; nothing is built.
