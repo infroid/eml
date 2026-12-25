@@ -126,6 +126,7 @@ describe('housekeeping', () => {
     await E.DB.prepare('UPDATE listings SET last_confirmed_at = ? WHERE id = ?').bind(since, stale).run();
     const t = await api(null, 'POST', '/api/tick', undefined, { Authorization: 'Bearer test-tick-secret' });
     expect(t.json.confirmDue.map((x: any) => x.title)).toEqual(['Another flat for rent here']);
+    expect(JSON.stringify(t.json)).not.toContain('@'); // it goes to a GitHub job: no owner's address
     expect((await api(f.cookie, 'GET', `/api/listings/${stale}`)).json.status).toBe('published');
     expect((await api(null, 'GET', '/api/public/listings')).json.results).toHaveLength(2);
     const seen = (await api(admin.cookie, 'GET', '/api/admin/check')).json;

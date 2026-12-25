@@ -9,7 +9,7 @@ import { checkUsage } from './usage';
  * fails, so Aman gets GitHub's e-mail, when a limit is near. Homes are paused only once owners can be reminded by e-mail.
  */
 export async function tick(env: Env) {
-  const confirmDue = await overdueHomes(env);
+  const confirmDue = (await overdueHomes(env)).map(({ slug, title, since }) => ({ slug, title, since })); // no owner's address: this goes to a GitHub job
   const usage = await checkUsage(env);
   await audit(env, null, 'tick', null, { confirmDue: confirmDue.length, usage: usage.configured ? (usage as any).worst : 'not-configured' });
   return { confirmDue, usage };
