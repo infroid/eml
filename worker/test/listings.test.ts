@@ -2,18 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { E, FULL, JPEG, api, approve, completeListing, user } from './helpers';
 
 describe('permissions', () => {
-  it('invite-only: a stranger can sign in but not create', async () => {
+  it('every new account is a member and can list at once; ADMIN_EMAILS makes an admin', async () => {
     const s = await user('stranger@example.com');
-    const r = await api(s.cookie, 'POST', '/api/listings', { title: 'My flat for rent' });
-    expect(r.status).toBe(403);
-    expect(r.json.error).toBe('invite_only');
+    expect(s.actor.role).toBe('member');
+    expect((await api(s.cookie, 'POST', '/api/listings', { title: 'My flat for rent' })).status).toBe(201);
+    expect((await api(s.cookie, 'GET', '/api/me')).json).toEqual({ signedIn: true, id: s.actor.id, email: 'stranger@example.com', name: 'stranger', role: 'member' });
+    expect((await user('admin@example.com')).actor.role).toBe('admin');
   });
 
-  it('allowed e-mail can create; admin can create', async () => {
+  it('a member has at most 10 homes, not counting removed ones', async () => {
     const f = await user('friend@example.com');
-    expect((await api(f.cookie, 'POST', '/api/listings', { title: 'Friend flat here' })).status).toBe(201);
-    const a = await user('admin@example.com');
-    expect(a.actor.role).toBe('admin');
+    let last = '';
+    for (let i = 0; i < 10; i++) last = (await api(f.cookie, 'POST', '/api/listings', { title: `Home number ${i}` })).json.id;
+    expect((await api(f.cookie, 'POST', '/api/listings', { title: 'One too many' })).status).toBe(429);
+    await api(f.cookie, 'DELETE', `/api/listings/${last}`);
+    expect((await api(f.cookie, 'POST', '/api/listings', { title: 'Room for one more' })).status).toBe(201);
   });
 
   it('needs sign-in and rejects cross-site writes', async () => {
@@ -25,8 +28,6 @@ describe('permissions', () => {
 
   it("owners cannot see or edit each other's listings (404, not 403)", async () => {
     const f = await user('friend@example.com');
-    const admin = await user('admin@example.com');
-    await api(admin.cookie, 'POST', '/api/admin/users/' + (await user('other@example.com')).actor.id + '/can-list', { value: true });
     const other = await user('other@example.com');
     const id = await completeListing(f.cookie);
     expect((await api(other.cookie, 'GET', `/api/listings/${id}`)).status).toBe(404);
@@ -81,25 +82,13 @@ describe('listing lifecycle', () => {
       const r = await api(null, 'GET', path);
       for (const s of secret) expect(r.text, `${path} leaked ${s}`).not.toContain(s);
     }
-    await api(f.cookie, 'PATCH', `/api/listings/${id}`, { contact: { publishPhone: true } }); // material: back to review
-    expect((await api(null, 'GET', `/api/public/listings/${slug}`)).status).toBe(404);
+    await api(f.cookie, 'PATCH', `/api/listings/${id}`, { contact: { publishPhone: true } }); // waits for approval
+    expect((await api(null, 'GET', `/api/public/listings/${slug}`)).json.contact.phone).toBeNull();
     await approve(admin.cookie, id);
     const pub = await api(null, 'GET', `/api/public/listings/${slug}`);
     expect(pub.json.contact.phone).toBe('+919800000001');
     expect(pub.text).not.toContain('B-502');
     expect((await api(null, 'GET', `/l/${slug}`)).text).toContain('tel:+919800000001');
-  });
-
-  it('rent changes are instant on a live listing; content changes go back to review', async () => {
-    const f = await user('friend@example.com');
-    const admin = await user('admin@example.com');
-    const id = await completeListing(f.cookie);
-    await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
-    await approve(admin.cookie, id);
-    const rent = await api(f.cookie, 'PATCH', `/api/listings/${id}`, { rental: { expectedRent: 28000 } });
-    expect(rent.json.status).toBe('published');
-    const title = await api(f.cookie, 'PATCH', `/api/listings/${id}`, { title: 'A brand new headline' });
-    expect(title.json.status).toBe('submitted');
   });
 
   it('pause / rented / reopen work without review, but never publish an unapproved listing', async () => {
@@ -171,8 +160,6 @@ describe('photos', () => {
     expect((await api(f.cookie, 'POST', `/api/listings/${id}/photos`, new Uint8Array(40).fill(65))).status).toBe(400);
     const big = new Uint8Array(2 * 1024 * 1024 + 10); big.set(JPEG);
     expect((await api(f.cookie, 'POST', `/api/listings/${id}/photos`, big)).status).toBe(413);
-    expect((await api(f.cookie, 'DELETE', `/api/listings/${id}/photos/${l.photos[0].id}`)).status).toBe(200);
-    expect((await api(null, 'GET', url)).status).toBe(404);
   });
 });
 
@@ -245,20 +232,6 @@ describe('review hardening', () => {
     expect((await approve(admin.cookie, id)).json.status).toBe('published'); // fresh revision works
   });
 
-  it('deleting or retagging a photo sends a live listing back to review', async () => {
-    const f = await user('friend@example.com');
-    const admin = await user('admin@example.com');
-    const id = await completeListing(f.cookie);
-    await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
-    await approve(admin.cookie, id);
-    const l = (await api(f.cookie, 'GET', `/api/listings/${id}`)).json;
-    await api(f.cookie, 'PATCH', `/api/listings/${id}/photos/${l.photos[0].id}`, { alt: 'New public text' });
-    expect((await api(f.cookie, 'GET', `/api/listings/${id}`)).json.status).toBe('submitted');
-    await approve(admin.cookie, id);
-    await api(f.cookie, 'DELETE', `/api/listings/${id}/photos/${l.photos[1].id}`);
-    expect((await api(f.cookie, 'GET', `/api/listings/${id}`)).json.status).toBe('submitted');
-  });
-
   it('a rent-only edit keeps imported location columns and stays live', async () => {
     const f = await user('friend@example.com');
     const admin = await user('admin@example.com');
@@ -287,16 +260,6 @@ describe('review hardening', () => {
     const odd = (await api(null, 'GET', '/browse?city=Goa&sort=unknown')).text;
     expect(odd).toContain('Homes in Goa');
     expect(odd).not.toContain(FULL.title);
-  });
-
-  it('clearing May list survives the next sign-in, even for an ALLOWED_EMAILS address', async () => {
-    const admin = await user('admin@example.com');
-    const f = await user('friend@example.com');
-    expect(f.actor.canList).toBe(true);
-    await api(admin.cookie, 'POST', `/api/admin/users/${f.actor.id}/can-list`, { value: false });
-    const again = await user('friend@example.com'); // signs in again
-    expect(again.actor.canList).toBe(false);
-    expect((await api(again.cookie, 'POST', '/api/listings', { title: 'Revoked still creates?' })).status).toBe(403);
   });
 
   it('safeNext, malformed cookies, null bodies, private photo caching', async () => {

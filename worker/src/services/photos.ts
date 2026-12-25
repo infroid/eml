@@ -2,6 +2,7 @@ import { type Actor, type Env, HttpError } from '../env';
 import { assertCanEdit, canEdit } from '../permissions';
 import { now, uuid } from '../util';
 import { audit } from './audit';
+import { APPROVED, touch } from './edits';
 import { MAX_PHOTOS, MAX_PHOTO_BYTES, type ListingRow, type PhotoRow } from './listings';
 
 /** Real image bytes only: check the magic number, not the client's claim. */
@@ -12,19 +13,8 @@ export function sniffImage(b: Uint8Array): string | null {
   return null;
 }
 
-/**
- * Any photo change is a content change: a live, paused or rented listing goes back to review, and updated_at moves so a
- * stale approval fails. The new status comes from the row as it is when the statement runs (not from an earlier read),
- * and only when the statement before it in the batch changed a row (changes()).
- */
-const touchStatement = (env: Env, listingId: string) =>
-  env.DB.prepare(
-    `UPDATE listings SET
-       submitted_at = CASE WHEN status IN ('published','paused','rented') THEN ?1 ELSE submitted_at END,
-       status = CASE WHEN status IN ('published','paused','rented') THEN 'submitted' ELSE status END,
-       updated_at = ?1
-     WHERE id = ?2 AND status != 'archived' AND changes() > 0`,
-  ).bind(now(), listingId);
+/** On an approved home a photo change waits for an admin, like any other edit: the photo is marked, and tenants keep what they had. */
+const HOME_APPROVED = `EXISTS (SELECT 1 FROM listings WHERE id = ?2 AND ${APPROVED})`;
 
 /** KV allows 1,000 writes a day on the free plan, shared with the other apps in the account: cap uploads per owner and overall. */
 export const MAX_UPLOADS_PER_OWNER_PER_DAY = 100;
@@ -52,6 +42,12 @@ async function reserveUpload(env: Env, actor: Actor, listingId: string, photoId:
   throw new HttpError(429, 'quota', `Limit of ${MAX_UPLOADS_PER_OWNER_PER_DAY} photo uploads a day`);
 }
 
+/** The upload did not end up as a photo. Its reservation still counts for the day; the mark keeps it out of the history. */
+async function dropUpload(env: Env, key: string, photoId: string) {
+  await env.MEDIA.delete(key);
+  await env.DB.prepare("UPDATE audit SET detail = json_set(detail, '$.failed', json('true')) WHERE action = 'add_photo' AND json_extract(detail, '$.photoId') = ?").bind(photoId).run();
+}
+
 /** Photos live in Workers KV for now (no card needed). Move to R2 later with a copy job; only this file changes. */
 export async function addPhoto(env: Env, actor: Actor, listingId: string, bytes: Uint8Array, meta: { room?: string | null; alt?: string | null }) {
   const row = await env.DB.prepare('SELECT * FROM listings WHERE id = ?').bind(listingId).first<ListingRow>();
@@ -65,51 +61,56 @@ export async function addPhoto(env: Env, actor: Actor, listingId: string, bytes:
   const id = uuid();
   await reserveUpload(env, actor, listingId, id, bytes.length);
   const key = `media/${listingId}/${id}`;
-  await env.MEDIA.put(key, bytes);
   let res: D1Result[];
   try {
+    await env.MEDIA.put(key, bytes);
     // The cap and the position are decided inside the INSERT, so two uploads racing for the last slot cannot both win.
     res = await env.DB.batch([
       env.DB.prepare(
-        `INSERT INTO photos (id, listing_id, position, room, alt, content_type, bytes, created_at)
-         SELECT ?1, ?2, (SELECT COALESCE(MAX(position), -1) + 1 FROM photos WHERE listing_id = ?2), ?3, ?4, ?5, ?6, ?7
-         WHERE (SELECT COUNT(*) FROM photos WHERE listing_id = ?2) < ?8 AND EXISTS (SELECT 1 FROM listings WHERE id = ?2 AND status != 'archived')`,
+        `INSERT INTO photos (id, listing_id, position, room, alt, content_type, bytes, created_at, pending)
+         SELECT ?1, ?2, (SELECT COALESCE(MAX(position), -1) + 1 FROM photos WHERE listing_id = ?2), ?3, ?4, ?5, ?6, ?7, CASE WHEN ${HOME_APPROVED} THEN 'add' END
+         WHERE (SELECT COUNT(*) FROM photos WHERE listing_id = ?2 AND pending IS NOT 'remove') < ?8 AND EXISTS (SELECT 1 FROM listings WHERE id = ?2 AND status != 'archived')`,
       ).bind(id, listingId, meta.room?.slice(0, 40) ?? null, meta.alt?.slice(0, 200) ?? null, type, bytes.length, now(), MAX_PHOTOS),
-      touchStatement(env, listingId),
+      touch(env, listingId, now()),
     ]);
   } catch (e) {
-    await env.MEDIA.delete(key); // no photo row: do not leave the bytes behind
+    await dropUpload(env, key, id); // no photo row: do not leave the bytes behind
     throw e;
   }
   if (!res[0].meta.changes) {
-    await env.MEDIA.delete(key);
+    await dropUpload(env, key, id);
     throw new HttpError(429, 'quota', `Limit of ${MAX_PHOTOS} photos per listing`);
   }
-  const after = await env.DB.prepare('SELECT status FROM listings WHERE id = ?').bind(listingId).first<{ status: string }>();
-  return { id, url: `/media/${listingId}/${id}`, room: meta.room ?? null, alt: meta.alt ?? null, listingStatus: after?.status ?? row.status };
+  const after = await env.DB.prepare('SELECT status, edit_state FROM listings WHERE id = ?').bind(listingId).first<Pick<ListingRow, 'status' | 'edit_state'>>();
+  return { id, url: `/media/${listingId}/${id}`, room: meta.room ?? null, alt: meta.alt ?? null, listingStatus: after?.status ?? row.status, edit: after?.edit_state ?? null };
 }
 
 export async function deletePhoto(env: Env, actor: Actor, listingId: string, photoId: string) {
   const row = await env.DB.prepare('SELECT * FROM listings WHERE id = ?').bind(listingId).first<ListingRow>();
   if (!row) throw new HttpError(404, 'not_found', 'Listing not found');
   assertCanEdit(actor, row.owner_id);
-  const p = await env.DB.prepare('SELECT id FROM photos WHERE id = ? AND listing_id = ?').bind(photoId, listingId).first();
+  const p = await env.DB.prepare("SELECT 1 AS x FROM photos WHERE id = ? AND listing_id = ? AND pending IS NOT 'remove'").bind(photoId, listingId).first();
   if (!p) throw new HttpError(404, 'not_found', 'Photo not found');
-  await env.DB.batch([env.DB.prepare('DELETE FROM photos WHERE id = ?').bind(photoId), touchStatement(env, listingId)]);
-  await env.MEDIA.delete(`media/${listingId}/${photoId}`);
+  // A photo tenants can see is only marked. One they never saw goes at once, bytes included.
+  const [gone] = await env.DB.batch([
+    env.DB.prepare(`DELETE FROM photos WHERE id = ?1 AND listing_id = ?2 AND (pending = 'add' OR NOT ${HOME_APPROVED}) RETURNING id`).bind(photoId, listingId),
+    env.DB.prepare(`UPDATE photos SET pending = 'remove' WHERE id = ?1 AND listing_id = ?2 AND pending IS NULL AND ${HOME_APPROVED}`).bind(photoId, listingId),
+    touch(env, listingId, now(), false),
+  ]);
+  if (gone.results.length) await env.MEDIA.delete(`media/${listingId}/${photoId}`);
   await audit(env, actor, 'delete_photo', listingId, { photoId });
   return { ok: true };
 }
 
-/** Bytes for /media/<listing>/<photo>. Public only once the listing is live; owners and admins see their drafts. */
+/** Bytes for /media/<listing>/<photo>. Public only once the listing is live and the photo approved; owners and admins see the rest. */
 export async function readPhoto(env: Env, actor: Actor | null, listingId: string, photoId: string) {
   const r = await env.DB.prepare(
-    'SELECT p.content_type, l.status, l.owner_id FROM photos p JOIN listings l ON l.id = p.listing_id WHERE p.id = ? AND p.listing_id = ?',
+    'SELECT p.content_type, p.pending, l.status, l.owner_id FROM photos p JOIN listings l ON l.id = p.listing_id WHERE p.id = ? AND p.listing_id = ?',
   )
     .bind(photoId, listingId)
-    .first<Pick<PhotoRow, 'content_type'> & { status: string; owner_id: string }>();
+    .first<Pick<PhotoRow, 'content_type' | 'pending'> & { status: string; owner_id: string }>();
   if (!r) return null;
-  const isPublic = r.status === 'published';
+  const isPublic = r.status === 'published' && r.pending !== 'add';
   if (!isPublic && !(actor && canEdit(actor, r.owner_id))) return null;
   const body = await env.MEDIA.get(`media/${listingId}/${photoId}`, 'arrayBuffer');
   if (!body) return null;
@@ -121,10 +122,15 @@ export async function updatePhoto(env: Env, actor: Actor, listingId: string, pho
   const row = await env.DB.prepare('SELECT * FROM listings WHERE id = ?').bind(listingId).first<ListingRow>();
   if (!row) throw new HttpError(404, 'not_found', 'Listing not found');
   assertCanEdit(actor, row.owner_id);
+  // On a photo tenants can see, the new words wait in pending_*. Going back to the live words clears them.
+  const waits = `(pending IS NULL AND ${HOME_APPROVED})`;
+  const put = (col: string, arg: string) =>
+    `${col} = CASE WHEN ${waits} THEN ${col} ELSE COALESCE(${arg}, ${col}) END, pending_${col} = CASE WHEN ${waits} AND ${arg} IS NOT NULL THEN NULLIF(${arg}, ${col}) ELSE pending_${col} END`;
   const [r] = await env.DB.batch([
-    env.DB.prepare('UPDATE photos SET room = COALESCE(?, room), alt = COALESCE(?, alt) WHERE id = ? AND listing_id = ?').bind(meta.room?.slice(0, 40) ?? null, meta.alt?.slice(0, 200) ?? null, photoId, listingId),
-    touchStatement(env, listingId), // runs only if the photo row above changed
+    env.DB.prepare(`UPDATE photos SET ${put('room', '?3')}, ${put('alt', '?4')} WHERE id = ?1 AND listing_id = ?2 AND pending IS NOT 'remove'`).bind(photoId, listingId, meta.room?.slice(0, 40) ?? null, meta.alt?.slice(0, 200) ?? null),
+    touch(env, listingId, now()), // runs only if the photo row above changed
   ]);
   if (!r.meta.changes) throw new HttpError(404, 'not_found', 'Photo not found');
+  await audit(env, actor, 'edit_photo', listingId, { photoId });
   return { ok: true };
 }

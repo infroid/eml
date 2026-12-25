@@ -1,61 +1,110 @@
-import type { Actor, Env, Via } from '../env';
-import { now, uuid } from '../util';
+import { type Actor, type Env, HttpError, type Role, type Via } from '../env';
+import { assertHumanAdmin } from '../permissions';
+import { likeAny, now, uuid } from '../util';
+import { audit } from './audit';
 
 interface UserRow {
   id: string;
   email: string;
   name: string | null;
-  role: 'owner' | 'admin';
-  can_list: number;
+  role: Role;
   disabled: number;
 }
 
 const list = (s: string) => s.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+const toActor = (r: UserRow, via: Via): Actor => ({ id: r.id, email: r.email, name: r.name, role: r.role, via });
 
-function toActor(r: UserRow, via: Via): Actor {
-  return { id: r.id, email: r.email, name: r.name, role: r.role, canList: !!r.can_list, via };
-}
-
-/** Called on Google sign-in. Admin and allowed e-mails (env vars) are promoted automatically. */
+/** Called on Google sign-in. A blocked person is refused. ADMIN_EMAILS (env var) always gets in as an admin: the way back in. */
 export async function upsertUser(env: Env, email: string, name: string | null): Promise<Actor> {
   email = email.toLowerCase();
   const admin = list(env.ADMIN_EMAILS).includes(email);
-  const allowed = admin || list(env.ALLOWED_EMAILS).includes(email);
   const existing = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first<UserRow>();
   const t = now();
-  if (existing) {
-    // ALLOWED_EMAILS only grants listing rights when the account is created. After that the admin's switch wins,
-    // so clearing "May list" is not undone by the next sign-in.
-    const role = admin ? 'admin' : existing.role;
-    const canList = existing.can_list;
-    await env.DB.prepare('UPDATE users SET name = COALESCE(?, name), role = ?, can_list = ?, last_login_at = ? WHERE id = ?')
-      .bind(name, role, canList, t, existing.id)
-      .run();
-    return toActor({ ...existing, name: name ?? existing.name, role, can_list: canList }, 'web');
+  if (!existing) {
+    const id = uuid();
+    const role = admin ? 'admin' : 'member';
+    await env.DB.prepare('INSERT INTO users (id, email, name, role, created_at, last_login_at) VALUES (?,?,?,?,?,?)').bind(id, email, name, role, t, t).run();
+    return { id, email, name, role, via: 'web' };
   }
-  const id = uuid();
-  const role = admin ? 'admin' : 'owner';
-  await env.DB.prepare('INSERT INTO users (id, email, name, role, can_list, created_at, last_login_at) VALUES (?,?,?,?,?,?,?)')
-    .bind(id, email, name, role, allowed ? 1 : 0, t, t)
+  if (existing.disabled && !admin) throw new HttpError(403, 'blocked', 'This account is blocked');
+  const role = admin ? 'admin' : existing.role;
+  await env.DB.prepare('UPDATE users SET name = COALESCE(?, name), role = ?, disabled = 0, last_login_at = ? WHERE id = ? AND (disabled = 0 OR ?)')
+    .bind(name, role, t, existing.id, admin ? 1 : 0)
     .run();
-  return { id, email, name, role, canList: allowed, via: 'web' };
+  const actor = toActor({ ...existing, name: name ?? existing.name, role }, 'web');
+  if (role !== existing.role || existing.disabled) await audit(env, actor, 'admin_restored', null, { user: existing.id });
+  return actor;
 }
 
-/** Loads the current user on every request, so a disabled account or changed role takes effect at once. */
+/** Loads the current user on every request, so a blocked account or changed role takes effect at once. */
 export async function loadActor(env: Env, userId: string, via: Via): Promise<Actor | null> {
   const r = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(userId).first<UserRow>();
   if (!r || r.disabled) return null;
   return toActor(r, via);
 }
 
-export async function listUsers(env: Env) {
+// ---------- people (web admin only) ----------
+
+export const PAGE = 50;
+
+export async function listUsers(env: Env, actor: Actor, f: { q?: string; page?: number }) {
+  assertHumanAdmin(actor);
+  const find = likeAny(['u.email', 'u.name'], f.q);
   const { results } = await env.DB.prepare(
-    'SELECT id, email, name, role, can_list, disabled, created_at, last_login_at FROM users ORDER BY created_at DESC LIMIT 200',
-  ).all();
-  return results;
+    `SELECT u.id, u.email, u.name, u.role, u.disabled, u.created_at, u.last_login_at,
+       (SELECT COUNT(*) FROM listings l WHERE l.owner_id = u.id AND l.status != 'archived') AS homes,
+       (SELECT COUNT(*) FROM listings l WHERE l.owner_id = u.id AND l.status = 'published') AS live
+     FROM users u WHERE ${find.sql} ORDER BY u.created_at DESC, u.id LIMIT ? OFFSET ?`,
+  )
+    .bind(...find.args, PAGE + 1, ((f.page ?? 1) - 1) * PAGE)
+    .all<any>();
+  return {
+    hasMore: results.length > PAGE,
+    results: results.slice(0, PAGE).map((u) => ({ id: u.id, email: u.email, name: u.name, role: u.role as Role, blocked: !!u.disabled, homes: u.homes, live: u.live, createdAt: u.created_at, lastSeenAt: u.last_login_at })),
+  };
 }
 
-export async function setCanList(env: Env, userId: string, canList: boolean) {
-  const r = await env.DB.prepare('UPDATE users SET can_list = ? WHERE id = ?').bind(canList ? 1 : 0, userId).run();
-  return r.meta.changes > 0;
+async function person(env: Env, id: string) {
+  const r = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first<UserRow>();
+  if (!r) throw new HttpError(404, 'not_found', 'Person not found');
+  return r;
+}
+/** Checked again inside the statement: whoever acts is still an admin and never the target, so one admin always remains. */
+const STILL_ADMIN = "id != ?1 AND EXISTS (SELECT 1 FROM users me WHERE me.id = ?1 AND me.role = 'admin' AND me.disabled = 0)";
+const record = (env: Env, a: Actor, action: string, userId: string) =>
+  env.DB.prepare('INSERT INTO audit (at, actor_id, via, action, detail) SELECT ?, ?, ?, ?, ? WHERE changes() > 0').bind(now(), a.id, a.via, action, JSON.stringify({ user: userId }));
+const refused = () => new HttpError(403, 'admin_only', 'You are no longer an admin, or this person changed in the meantime. Reload the page.');
+
+/** Sign-in and connected AI apps stop at once (loadActor), and live homes go offline. After an unblock the owner opens them again. */
+export async function setBlocked(env: Env, actor: Actor, userId: string, blocked: boolean) {
+  assertHumanAdmin(actor);
+  const p = await person(env, userId);
+  if (p.id === actor.id) throw new HttpError(409, 'yourself', 'You cannot block yourself');
+  if (blocked && p.role === 'admin') throw new HttpError(409, 'is_admin', 'Remove this person as an admin first');
+  if (!!p.disabled === blocked) return { ok: true, paused: 0 };
+  const t = now();
+  const [res, , , homes] = await env.DB.batch([
+    env.DB.prepare(`UPDATE users SET disabled = ?3 WHERE id = ?2 AND (?3 = 0 OR role != 'admin') AND ${STILL_ADMIN}`).bind(actor.id, userId, blocked ? 1 : 0),
+    record(env, actor, blocked ? 'block' : 'unblock', userId),
+    // Before the homes change: one history line for each, so its owner's block is what explains the pause.
+    env.DB.prepare("INSERT INTO audit (at, actor_id, via, action, listing_id) SELECT ?, ?, ?, 'offline_blocked', id FROM listings WHERE owner_id = ? AND status = 'published' AND (SELECT disabled FROM users WHERE id = owner_id) = 1").bind(t, actor.id, actor.via, userId),
+    env.DB.prepare("UPDATE listings SET status = 'paused', updated_at = ? WHERE owner_id = ? AND status = 'published' AND (SELECT disabled FROM users WHERE id = owner_id) = 1").bind(t, userId),
+  ]);
+  if (!res.meta.changes) throw refused();
+  return { ok: true, paused: homes.meta.changes };
+}
+
+/** Name an admin, or make one a member again. Brokers cannot be named yet. */
+export async function setRole(env: Env, actor: Actor, userId: string, role: 'admin' | 'member') {
+  assertHumanAdmin(actor);
+  const p = await person(env, userId);
+  if (p.id === actor.id) throw new HttpError(409, 'yourself', 'You cannot change your own role. Another admin can.');
+  if (p.disabled) throw new HttpError(409, 'blocked', 'Unblock this person first');
+  if (p.role === role) return { ok: true };
+  const [res] = await env.DB.batch([
+    env.DB.prepare(`UPDATE users SET role = ?3 WHERE id = ?2 AND disabled = 0 AND ${STILL_ADMIN}`).bind(actor.id, userId, role),
+    record(env, actor, role === 'admin' ? 'make_admin' : 'remove_admin', userId),
+  ]);
+  if (!res.meta.changes) throw refused();
+  return { ok: true };
 }

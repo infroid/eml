@@ -49,8 +49,8 @@ const PREVIEW_NOTE: Record<string, string> = {
   draft: 'a draft', submitted: 'waiting for review', rejected: 'sent back for changes', paused: 'paused', rented: 'marked rented', archived: 'archived', published: 'live',
 };
 
-/** `previewStatus` is set only on the owner's private preview. */
-export function listingPage(l: Public, baseUrl: string, previewStatus?: string) {
+/** `previewStatus` is set only on the owner's private preview; `edited` when it shows a change that tenants do not see yet. */
+export function listingPage(l: Public, baseUrl: string, previewStatus?: string, edited = false) {
   const open = !previewStatus || previewStatus === 'published';
   const { city, locality, society } = l.location;
   const amenities = l.amenities as { unit?: string[]; society?: string[] };
@@ -59,7 +59,7 @@ export function listingPage(l: Public, baseUrl: string, previewStatus?: string) 
   // Same-site path written by the importer; anything else is ignored.
   const sitePage = /^\/[a-z0-9-]+\/$/.test(String(l.sitePage ?? '')) ? String(l.sitePage) : '';
   const notice = previewStatus
-    ? D.notice('Private preview', `This listing is ${PREVIEW_NOTE[previewStatus] ?? previewStatus}. ${previewStatus === 'published' ? 'Tenants see this same page.' : 'Only you and the reviewer can see this page.'}`, '', D.button('My homes', { href: '/app/', size: 'sm' }))
+    ? D.notice('Private preview', `${edited ? 'This is the changed version of a' : 'This'} listing${edited ? ' that' : ''} is ${PREVIEW_NOTE[previewStatus] ?? previewStatus}. ${previewStatus !== 'published' ? 'Only you and the reviewer can see this page.' : edited ? 'Tenants see the earlier one until we have read it.' : 'Tenants see this same page.'}`, '', D.button('My homes', { href: '/app/', size: 'sm' }))
     : '';
   const phone = l.contact.phone;
   const rent = (l.rental as Record<string, any>).expectedRent as number | undefined;

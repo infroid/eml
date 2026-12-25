@@ -101,7 +101,7 @@ export function buildMcpServer(env: Env, actor: Actor, scopes: string[]) {
 
   server.registerTool('my_listings', {
     title: 'My listings',
-    description: 'Your listings with status, review note, missing fields, and whether the 30-day "still available?" confirmation is due.',
+    description: 'Your listings as you last left them, with status, review note, missing fields, whether an edit to a live one waits for approval (edit: "waiting" or "sent_back"), and whether the 30-day "still available?" confirmation is due.',
     inputSchema: {},
     annotations: read,
   }, () => run(() => myListings(env, actor))());
@@ -136,21 +136,21 @@ export function buildMcpServer(env: Env, actor: Actor, scopes: string[]) {
 
   server.registerTool('create_listing_draft', {
     title: 'Create a draft listing',
-    description: 'Creates a private draft. Only title is required; add the rest with update_listing. Invite-only for now.',
+    description: 'Creates a private draft. Only title is required; add the rest with update_listing. Up to 10 listings per person.',
     inputSchema: ListingInput.partial().required({ title: true }).shape,
     annotations: mutate,
   }, (args) => run(() => createListing(env, actor, args))());
 
   server.registerTool('update_listing', {
     title: 'Update a listing',
-    description: 'Change fields. Rent, deposit and available-from take effect at once on a live listing; any other change sends a live listing back to review.',
+    description: 'Change fields. On an approved listing, rent, deposit, negotiable and available-from change at once, and hiding the phone number too. Any other change waits (edit: "waiting") while tenants keep seeing the approved version, until an admin approves it.',
     inputSchema: { listing_id: z.string(), changes: ListingPatch },
     annotations: mutate,
   }, ({ listing_id, changes }) => run(() => updateListing(env, actor, listing_id, changes))());
 
   server.registerTool('add_photo', {
     title: 'Add a photo',
-    description: 'Give image_base64 (JPEG/PNG/WebP, max 2 MB) or an https image_url. Tag the room (living, bedroom, kitchen, bathroom, balcony, view, entry, other).',
+    description: 'Give image_base64 (JPEG/PNG/WebP, max 2 MB) or an https image_url. On an approved listing the photo waits for approval. Tag the room (living, bedroom, kitchen, bathroom, balcony, view, entry, other).',
     inputSchema: { listing_id: z.string(), image_base64: z.string().optional(), image_url: z.string().optional(), room: z.string().optional(), alt: z.string().optional() },
     annotations: mutate,
   }, (a) => run(async () => {
@@ -160,14 +160,14 @@ export function buildMcpServer(env: Env, actor: Actor, scopes: string[]) {
   })());
 
   server.registerTool('delete_photo', {
-    title: 'Delete a photo', description: 'Removes one photo from your listing.',
+    title: 'Delete a photo', description: 'Removes one photo from your listing. On an approved listing tenants see it until an admin approves the change.',
     inputSchema: { listing_id: z.string(), photo_id: z.string() },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   }, ({ listing_id, photo_id }) => run(() => deletePhoto(env, actor, listing_id, photo_id))());
 
   server.registerTool('submit_listing_for_review', {
     title: 'Submit for review',
-    description: 'Sends a complete draft to the admin queue. It goes live only after an admin approves it in the web app. Fails with the list of missing fields if incomplete.',
+    description: 'Sends a complete draft, or an edit that was sent back, to the admin queue. It goes live only after an admin approves it in the web app. Fails with the list of missing fields if incomplete.',
     inputSchema: { listing_id: z.string() },
     annotations: mutate,
   }, ({ listing_id }) => run(() => submitListing(env, actor, listing_id))());
