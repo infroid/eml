@@ -3,6 +3,7 @@ import { assertCanEdit, assertHumanAdmin, canSeePrivate } from '../permissions';
 import { CreateListing, ListingPatch, type SearchFilters } from '../schemas';
 import { likeAny, mergeData, now, slugify, uuid } from '../util';
 import { audit } from './audit';
+import { checkText } from './checks';
 import { type Content, LAY_OVER, deleteBytes, editJson, isApproved, livePhotos, parse, settlePhotos, touch, workingPhotos, workingRow } from './edits';
 
 export const MAX_PHOTOS = 25;
@@ -473,7 +474,8 @@ export async function reviewQueue(env: Env, actor: Actor) {
   const out = [];
   for (const r of results) {
     const photos = await photosFor(env, r.id);
-    out.push({ ownerEmail: r.owner_email, live: r.edit_state ? ownerView({ ...r, edit: null, edit_state: null }, livePhotos(photos)) : null, ...ownerView(r, photos) });
+    const view = ownerView(r, photos);
+    out.push({ ownerEmail: r.owner_email, checks: checkText(view), live: r.edit_state ? ownerView({ ...r, edit: null, edit_state: null }, livePhotos(photos)) : null, ...view });
   }
   return out;
 }
