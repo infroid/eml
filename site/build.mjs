@@ -34,7 +34,9 @@ const checked = (what, d) => (has(d) ? `${what}, checked ${D.longDate(d)}.` : `$
 // depth = folder levels below the site root (0 = /, 1 = /owners/, 2 = /pune/residential/).
 // Links between static pages are relative so the site also works from a sub-path (GitHub Pages mirror).
 const upTo = (depth) => (depth ? '../'.repeat(depth) : './');
-const page = ({ path, depth, image, ...o }) => D.page({ logo: LOGO, version, up: upTo(depth), canonical: abs(path), image: abs(image ?? 'icons/share.png'), ...o });
+// Search and the owner app need the Worker. A build without it (the mirror) sends people to the main site for those.
+const toMainSite = (html) => (process.env.STATIC_ONLY === '1' ? html.replace(/(href|action)="\/(?=browse|app\/)/g, `$1="${abs('')}`) : html);
+const page = ({ path, depth, image, ...o }) => toMainSite(D.page({ logo: LOGO, version, up: upTo(depth), canonical: abs(path), image: abs(image ?? 'icons/share.png'), ...o }));
 
 // ---------- cities and categories ----------
 const CAT = Object.fromEntries(SITE.categories.map((c) => [c.slug, c]));

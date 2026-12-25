@@ -283,6 +283,10 @@ describe('review hardening', () => {
     await approve(admin.cookie, id);
     expect((await api(null, 'GET', '/api/public/listings?city=Pune&bedrooms=&max_rent=')).json.results).toHaveLength(1);
     expect((await api(null, 'GET', '/browse?city=Pune&bedrooms=&max_rent=')).text).toContain(FULL.title);
+    // A filter that makes no sense is dropped; the others still count.
+    const odd = (await api(null, 'GET', '/browse?city=Goa&sort=unknown')).text;
+    expect(odd).toContain('Homes in Goa');
+    expect(odd).not.toContain(FULL.title);
   });
 
   it('clearing May list survives the next sign-in, even for an ALLOWED_EMAILS address', async () => {
@@ -331,6 +335,8 @@ describe('undo in the owner app', () => {
     const second = (await rent(42000)).json;
     expect((await rent(30000, first.updatedAt)).status).toBe(409);
     expect((await rent(40000, second.updatedAt)).json.rental.expectedRent).toBe(40000);
+    // The first change is made on the version the owner sees, so its undo knows what it replaced.
+    expect((await move('paused', first.updatedAt)).status).toBe(409);
   });
 });
 

@@ -1,7 +1,7 @@
 // HTML building blocks of the design system, shared by the static site (site/build.mjs, run by Node), the listing pages
 // (worker/src/views.ts) and the small page script (design/page.ts). The owner app has the same parts as Preact components
 // in web/src/ui.tsx. Only erasable TypeScript here: Node runs this file as it is.
-import { RUPEES_PER_COIN, SPRITE, SQFT_PER_TILE, coins, deposit, months as lease, oneCoin, oneTile, tiles, tower } from './draw.ts';
+import { MAX_COINS, MAX_TILES, RUPEES_PER_COIN, SPRITE, SQFT_PER_TILE, coins, coinsIn, deposit, months as lease, noCoins, oneCoin, oneTile, tiles, tilesIn, tower } from './draw.ts';
 import { ICONS } from './icons.ts';
 
 export type Row = [string, unknown];
@@ -75,6 +75,9 @@ export const offer = (art: string, title: string, body: string, action: string) 
 export const unitKey = () => `<p class="eml-mark-row eml-soft"><span>${oneTile()}One tile is ${SQFT_PER_TILE} sq ft</span><span>${oneCoin()}One coin is ${inr(RUPEES_PER_COIN)} a month</span></p>`;
 
 // ---------- homes ----------
+/** What one tile or one coin stands for, or where a very large drawing stops. */
+export const tileKey = (area = 0) => (tilesIn(area) > MAX_TILES ? `The drawing stops at ${sqft(MAX_TILES * SQFT_PER_TILE)}.` : `One tile is ${SQFT_PER_TILE} sq ft.`);
+export const coinKey = (rupees = 0) => (coinsIn(rupees) > MAX_COINS ? `The drawing stops at ${inr(MAX_COINS * RUPEES_PER_COIN)}.` : `One coin is ${inr(RUPEES_PER_COIN)}.`);
 const saveData = (h: Card) => esc(JSON.stringify({ slug: h.slug, url: h.url, name: h.name, detail: h.place ?? h.detail, photo: h.photo }));
 /** Marks which home a card shows, so page.ts can match it with the live listings. A badge means it is not open. */
 const which = (h: Card) => (h.slug ? ` data-${h.badge ? 'closed' : 'slug'}="${esc(h.slug)}"` : '');
@@ -117,9 +120,10 @@ function select(id: string, name: string, label: string, options: Option[], valu
 }
 const slider = (value: number) => {
   const at = (value - SLIDER.min) / (SLIDER.max - SLIDER.min);
-  return `<div class="f rent"><span class="top"><label for="s-rent">Rent up to</label><output for="s-rent">${inr(value)}</output></span><input type="range" id="s-rent" name="max_rent" min="${SLIDER.min}" max="${SLIDER.max}" step="${SLIDER.step}" value="${value}" style="--p:${at.toFixed(4)}"></div>`;
+  return `<div class="f rent"><span class="top"><label for="s-rent">Rent up to</label><output for="s-rent">${inr(value)}</output></span><input type="range" id="s-rent" data-name="max_rent" min="${SLIDER.min}" max="${SLIDER.max}" step="${SLIDER.step}" value="${value}" style="--p:${at.toFixed(4)}"></div>`;
 };
-/** A plain GET form to /browse, so it works without JavaScript. `rent` shows the slider of the home page. */
+/** A plain GET form to /browse, so it works without JavaScript. `rent` shows the slider of the home page: page.ts gives it
+    its name, because without the script its value cannot be read. The next page has the rent as a plain list. */
 export function searchForm(o: { cities: string[]; types: Option[]; values?: Search; rent?: number }) {
   const v = o.values ?? {};
   const rents: Option[] = [['', 'Any rent'], ...RENTS.map((n): Option => [String(n), `Up to ${inr(n)}`])];
@@ -180,14 +184,14 @@ export function measures(u: Terms, r: Terms) {
   const kind = has(u.carpetWithBalconiesSqft) ? 'Carpet area with balconies' : has(u.carpetAreaSqft) ? 'Carpet area' : 'Super built-up area';
   const extra = r.maintenanceIncluded ? 'Maintenance included' : has(r.maintenanceMonthly) ? `With ${inr(r.maintenanceMonthly)} maintenance` : 'Maintenance not stated';
   const stay = [r.lockInMonths === 0 ? 'No lock-in' : has(r.lockInMonths) ? `Lock-in of ${months(r.lockInMonths)}` : '', has(r.noticeMonths) ? `${months(r.noticeMonths)} notice` : ''].filter(Boolean).join(', ');
-  const times = monthly && r.securityDeposit ? Math.round((r.securityDeposit / r.expectedRent) * 10) / 10 : 0;
+  const held = r.securityDeposit, times = r.expectedRent && held ? Math.round((held / r.expectedRent) * 10) / 10 : 0;
   const cells = [
-    area ? one(tiles(area), sqft(area)!, `${kind}. One tile is ${SQFT_PER_TILE} sq ft.`) : '',
-    monthly ? one(coins(monthly), `${inr(monthly)} a month`, `${extra}. One coin is ${inr(RUPEES_PER_COIN)}.`) : '',
-    times ? one(deposit(r.securityDeposit, r.expectedRent), `${inr(r.securityDeposit)} deposit`, times === 1 ? 'One month of rent' : `${times} months of rent`) : '',
+    area ? one(tiles(area), sqft(area)!, `${kind}. ${tileKey(area)}`) : '',
+    monthly ? one(coins(monthly), `${inr(monthly)} a month`, `${extra}. ${coinKey(monthly)}`) : '',
+    held === 0 ? one(noCoins(), 'No deposit', 'The owner asks for none') : held ? one(times ? deposit(held, r.expectedRent) : coins(held), `${inr(held)} deposit`, times === 1 ? 'One month of rent' : times ? `${times} months of rent` : coinKey(held)) : '',
     r.leaseTermMonths ? one(lease(r.leaseTermMonths, r.lockInMonths ?? r.leaseTermMonths), `${r.leaseTermMonths}-month lease`, stay || 'One tile is one month') : '',
   ].filter(Boolean);
-  return cells.length > 1 ? `<div class="eml-cells eml-measures c${cells.length}">${cells.join('')}</div>` : '';
+  return cells.length ? `<div class="eml-cells eml-measures c${cells.length}">${cells.join('')}</div>` : '';
 }
 /** Places near the home. When every one has a time (or a distance), the line under it shows how far. */
 function roads(list: HomeView['nearby']) {
@@ -196,12 +200,14 @@ function roads(list: HomeView['nearby']) {
   const far = (n: HomeView['nearby'][number]) => [has(n.travelMinutes) ? `${n.travelMinutes} min` : '', has(n.distanceKm) ? `${n.distanceKm} km` : ''].filter(Boolean).join(', ');
   return list.length ? `<dl class="${cx('eml-facts', measure && 'eml-road')}">${list.map((n) => `<div${measure ? ` style="--at:${((Number(n[measure]) / most) * 100).toFixed(1)}%"` : ''}><dt>${esc(n.name)}</dt><dd>${esc(far(n))}</dd></div>`).join('')}</dl>` : '';
 }
+/** The tower drawing starts at the ground floor. */
+const onTower = (u: Terms) => u.floor >= 0 && has(u.floor) && u.totalFloors >= u.floor;
 const homeFacts = (u: Terms) => facts([
   ['Home', u.configuration],
   ['Bathrooms', u.bathrooms],
   ['Balconies', u.balconies],
   ['Furnishing', cap(u.furnishing)],
-  ['Floor', u.floor == null || u.totalFloors ? null : u.floor],
+  ['Floor', u.floor == null || onTower(u) ? null : u.floor < 0 ? 'Basement' : u.floor === 0 ? 'Ground' : u.floor],
   ['Super built-up area', sqft(u.superBuiltUpAreaSqft)],
   ['Covered parking', u.parking?.covered],
   ['Tower', u.tower], ['Facing', cap(u.facing)], ['View', u.view], ['Flooring', u.flooring],
@@ -235,8 +241,7 @@ export function homeBody(h: HomeView) {
   const counted = measures(u, r);
   const part = (title: string, inner: string) => (inner ? `<section><h2 class="eml-heading">${esc(title)}</h2>${inner}</section>` : '');
   const wrap = (inner: string) => (inner ? `<div class="eml-wrap eml-section">${inner}</div>` : '');
-  const high = has(u.floor) && has(u.totalFloors) && u.totalFloors >= u.floor;
-  const side = high ? `<div class="side eml-tower">${tower(u.floor, u.totalFloors)}<p class="eml-subheading">${u.floor === 0 ? 'Ground floor' : ordinal(u.floor)} of ${plural(u.totalFloors, 'floor')}</p></div>` : '';
+  const side = onTower(u) ? `<div class="side eml-tower">${tower(u.floor, u.totalFloors)}<p class="eml-subheading">${u.floor === 0 ? 'Ground floor' : ordinal(u.floor)} of ${plural(u.totalFloors, 'floor')}</p></div>` : '';
   const near = roads(h.nearby) + (h.nearbyNote && h.nearby.length ? hint(h.nearbyNote) : '');
   const society = facts([['Homes', p.totalUnits], ['Towers', p.towers], ['Land', has(p.landAreaAcres) ? `${p.landAreaAcres} acres` : null], ['Built by', p.developer], ['RERA number', p.reraNumber]]);
   const about = h.about ? `<div class="eml-stack tight eml-copy">${h.about.split(/\n{2,}/).map((t) => `<p>${esc(t)}</p>`).join('')}</div>` : '';

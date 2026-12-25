@@ -113,11 +113,12 @@ app.get('/api/public/listings/:slug', (c) => edgeCached(c, 60, async () => c.jso
 
 app.get('/browse', (c) =>
   edgeCached(c, 600, async () => {
-    const q = c.req.query();
-    const f = SearchFilters.safeParse(q);
-    const filters = f.success ? f.data : SearchFilters.parse({});
+    const all = c.req.query();
+    const wrong = new Set(SearchFilters.safeParse(all).error?.issues.map((i) => i.path[0]));
+    const q = Object.fromEntries(Object.entries(all).filter(([k]) => !wrong.has(k))) as Record<string, string>; // a filter we cannot read is dropped, and not shown as chosen
+    const filters = SearchFilters.parse(q);
     const [r, cities] = await Promise.all([L.searchPublic(c.env, filters), L.liveCities(c.env)]);
-    return c.html(browsePage(r.results, cities, q as Record<string, string>, r.hasMore, filters.page, c.env.BASE_URL));
+    return c.html(browsePage(r.results, cities, q, r.hasMore, filters.page, c.env.BASE_URL));
   }),
 );
 app.get('/sitemap-listings.xml', (c) =>

@@ -218,6 +218,7 @@ async function live(box: HTMLElement) {
 
 // ---------- search ----------
 for (const f of $$<HTMLFormElement>('form.eml-search')) {
+  for (const el of $$<HTMLInputElement>('[data-name]', f)) el.name = el.dataset.name!;
   const fields = $$<HTMLInputElement>('[name]', f);
   // Blank fields stay out of the address, so a shared search link is short. The slider's last stop means any rent.
   const blank = (el: HTMLInputElement) => !el.value || (el.type === 'range' && el.value === el.max);

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { tray } from '../../design/draw';
 import { PORTALS, cap, inr, longDate, measures, plural, roomName, sqft } from '../../design/html';
 import { api } from './api';
-import { Button, Checkbox, Dialog, DoorsSkeleton, EmptyState, Facts, Gallery, Meter, More, Notice, Table, TextField, Toast } from './ui';
+import { Button, Checkbox, Dialog, DoorsSkeleton, EmptyState, Facts, Gallery, Meter, More, Notice, Table, TextField, Toast, useToast } from './ui';
 
 const NAMES: Record<string, string> = { workerRequests: 'Page requests', d1RowsRead: 'Database reads', d1RowsWritten: 'Database writes', kvReads: 'Photo reads', kvWrites: 'Photo saves' };
 const list = (a?: unknown[]) => a?.filter(Boolean).join(', ');
@@ -12,7 +12,7 @@ export function Admin() {
   const [users, setUsers] = useState<any[]>([]);
   const [usage, setUsage] = useState<any>(null);
   const [err, setErr] = useState('');
-  const [toast, setToast] = useState('');
+  const toast = useToast();
   const [at, setAt] = useState(0);
   const [back, setBack] = useState<{ id: string; title: string; note: string } | null>(null); // the send-back dialog, tied to the home it was opened for
   const [tried, setTried] = useState(false);
@@ -29,7 +29,7 @@ export function Admin() {
   const act = async (fn: () => Promise<unknown>, done = '') => {
     if (busy) return;
     setErr(''); setBusy(true);
-    try { await fn(); setToast(done); } catch (e: any) { setErr(e.message); window.scrollTo(0, 0); }
+    try { await fn(); toast.say(done); } catch (e: any) { setErr(e.message); window.scrollTo(0, 0); }
     await load(); setBusy(false);
   };
   const l = queue?.[Math.min(at, queue.length - 1)];
@@ -86,7 +86,7 @@ export function Admin() {
           <TextField label="What should they fix?" multiline value={back.note} onValue={(note) => setBack({ ...back, note })} error={tried && !back.note.trim() ? 'Write a line first. The owner needs to know what to change.' : undefined} />
         </Dialog>
       )}
-      {toast && <Toast onDone={() => setToast('')}>{toast}</Toast>}
+      {toast.said && <Toast said={toast.said} onDone={toast.clear} />}
     </>
   );
 }

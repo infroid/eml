@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { type DoorState, door } from '../../design/draw';
-import { areaOf, inr, monthlyOf, perSqft, plural, sqft } from '../../design/html';
+import { areaOf, coinKey, inr, monthlyOf, perSqft, plural, sqft } from '../../design/html';
 import { FairRent } from './FairRent';
 import { type Me, api } from './api';
-import { Button, CoinPile, Door, DoorsSkeleton, EmptyState, MoneyField, Notice, TextField, Toast } from './ui';
+import { Button, CoinPile, Door, DoorsSkeleton, EmptyState, MoneyField, Notice, TextField, Toast, useToast } from './ui';
 
 const MISSING: Record<string, string> = {
   title: 'a headline', summary: 'one line about it', description: 'a description', 'location.city': 'the city', 'location.locality': 'the area', 'unit.configuration': 'the size', 'unit.bedrooms': 'the number of bedrooms',
@@ -37,14 +37,18 @@ const line = (l: any) => ({
   rented: 'It is off the site.',
 } as Record<string, string>)[l.status];
 
-type Say = { text: string; undo?: () => Promise<unknown> };
-
 /** Rent, deposit and date of a live home: the three things that change at once, without a new review. */
-function Terms({ l, onSaved, onError }: { l: any; onSaved: (undo: () => Promise<unknown>, text: string) => void; onError: (m: string) => void }) {
+function Terms({ l, onSaved, onError }: { l: any; onSaved: (text: string, undo?: () => Promise<unknown>) => Promise<unknown>; onError: (m: string) => void }) {
   const was = { rent: String(l.rental?.expectedRent ?? ''), deposit: String(l.rental?.securityDeposit ?? ''), from: l.rental?.availableFrom ?? '' };
   const [f, setF] = useState(was);
   const [busy, setBusy] = useState(false);
-  useEffect(() => setF(was), [l.id, was.rent, was.deposit, was.from]); // not on every reload: that would drop what is being typed
+  const seen = useRef({ id: l.id, ...was });
+  // New saved values fill only the fields nobody has touched since: what is being typed stays.
+  useEffect(() => {
+    const old = seen.current;
+    seen.current = { id: l.id, ...was };
+    setF((now) => (old.id !== l.id ? was : { rent: now.rent === old.rent ? was.rent : now.rent, deposit: now.deposit === old.deposit ? was.deposit : now.deposit, from: now.from === old.from ? was.from : now.from }));
+  }, [l.id, was.rent, was.deposit, was.from]);
   const clean = JSON.stringify(f) === JSON.stringify(was);
   const months = Number(f.rent) ? Math.round((Number(f.deposit) / Number(f.rent)) * 10) / 10 : 0;
   const body = (now: typeof f, then: typeof f) => ({ rental: {
@@ -58,8 +62,10 @@ function Terms({ l, onSaved, onError }: { l: any; onSaved: (undo: () => Promise<
     if (!f.rent || !f.deposit || !f.from) return onError('Fill in the rent, the deposit and the date first.');
     setBusy(true);
     try {
-      const saved = await api('PATCH', `/api/listings/${l.id}`, body(f, was));
-      onSaved(() => api('PATCH', `/api/listings/${l.id}?revision=${encodeURIComponent(saved.updatedAt)}`, body(was, f)), `Saved. The rent is ${inr(Number(f.rent))} a month.`);
+      const patch = (now: typeof f, then: typeof f, revision: string) => api('PATCH', `/api/listings/${l.id}?revision=${encodeURIComponent(revision)}`, body(now, then));
+      const saved = await patch(f, was, l.updatedAt);
+      const filled = (['rent', 'deposit', 'from'] as const).every((k) => was[k] || f[k] === was[k]); // a field that was empty cannot be emptied again
+      await onSaved(`Saved. The rent is ${inr(Number(f.rent))} a month.`, filled ? () => patch(was, f, saved.updatedAt) : undefined);
     } catch (err: any) { onError(err.message); } finally { setBusy(false); }
   };
   const rent = Number(f.rent), rate = perSqft(monthlyOf({ ...l.rental, expectedRent: rent }), l.unit?.carpetWithBalconiesSqft ?? l.unit?.carpetAreaSqft);
@@ -74,7 +80,7 @@ function Terms({ l, onSaved, onError }: { l: any; onSaved: (undo: () => Promise<
           <div class="eml-stack tight"><div class="eml-row wide"><Button type="submit" size="lg" variant={clean ? undefined : 'primary'} disabled={clean} busy={busy}>Save changes</Button><a class="eml-link" href={`#/edit/${l.id}`}>Edit everything else</a></div>
             <p class="eml-hint">{clean ? 'Change something to save it.' : 'Tenants see the new terms at once.'}</p></div>
         </form>
-        <div class="eml-now"><p class="big">{rent ? inr(rent) : 'No rent yet'}</p><p class="eml-soft">{rate ? `a month, ${inr(rate)} a sq ft` : 'a month'}. One coin is ₹2,500.</p><CoinPile rupees={rent} />
+        <div class="eml-now"><p class="big">{rent ? inr(rent) : 'No rent yet'}</p><p class="eml-soft">{rate ? `a month, ${inr(rate)} a sq ft` : 'a month'}. {coinKey(rent)}</p><CoinPile rupees={rent} />
           <FairRent quiet city={l.location?.city} bedrooms={l.unit?.bedrooms} locality={l.location?.locality} furnishing={l.unit?.furnishing} rent={rent} /></div>
       </div>
     </section>
@@ -84,21 +90,21 @@ function Terms({ l, onSaved, onError }: { l: any; onSaved: (undo: () => Promise<
 export function Dashboard({ me }: { me: Me }) {
   const [items, setItems] = useState<any[] | null>(null);
   const [err, setErr] = useState('');
-  const [toast, setToast] = useState<Say | null>(null);
+  const toast = useToast();
   const [picked, setPicked] = useState('');
   const [busy, setBusy] = useState('');
   const load = () => api<any[]>('GET', '/api/listings').then(setItems).catch((e) => setErr(e.message));
   useEffect(() => void load(), []);
   const run = async (id: string, fn: () => Promise<unknown>, text: string, undo?: () => Promise<unknown>) => {
     setErr(''); setBusy(id);
-    try { await fn(); setToast({ text, undo }); } catch (e: any) { setErr(e.message); }
+    try { await fn(); toast.say(text, undo); } catch (e: any) { setErr(e.message); }
     await load(); setBusy('');
   };
   const move = (l: any, to: 'available' | 'paused' | 'rented', text: string) => {
-    const post = (x: string, revision?: string) => api('POST', `/api/listings/${l.id}/availability`, { to: x, revision });
-    let done = ''; // the version this change made: an undo only works while it is still the latest
+    const post = (x: string, revision: string) => api('POST', `/api/listings/${l.id}/availability`, { to: x, revision });
+    let done = ''; // the version this change made. It is made on the version shown here, and undone only while it is the latest.
     const back = l.status === 'published' ? 'available' : l.status;
-    return run(l.id, () => post(to).then((r) => (done = r.updatedAt)), text, () => post(back, done));
+    return run(l.id, () => post(to, l.updatedAt).then((r) => (done = r.updatedAt)), text, () => post(back, done));
   };
   const canList = me.canList || me.role === 'admin';
   const live = items?.filter((l) => l.status === 'published') ?? [];
@@ -156,8 +162,8 @@ export function Dashboard({ me }: { me: Me }) {
         {items?.length === 0 && canList && <EmptyState art={door('planned')} title="Add your first home" action={add}>Three photos and a few details. We read it, and then its door opens to tenants.</EmptyState>}
         {!!items?.length && <div class={`eml-cells eml-doors${items.length === 1 ? ' one' : items.length > 4 ? ' many' : ''}`} style={`--cols:${Math.min(4, items.length)}`}>{items.map(cell)}</div>}
       </div>
-      {current && <Terms l={current} onError={(m) => (setErr(m), window.scrollTo(0, 0))} onSaved={(undo, text) => (setErr(''), setToast({ text, undo }), load())} />}
-      {toast && <Toast onDone={() => setToast(null)} onUndo={toast.undo && (() => { const undo = toast.undo!; setToast(null); run('undo', undo, 'Undone.'); })}>{toast.text}</Toast>}
+      {current && <Terms l={current} onError={(m) => (setErr(m), window.scrollTo(0, 0), void load())} onSaved={(text, undo) => (setErr(''), toast.say(text, undo), load())} />}
+      {toast.said && <Toast said={toast.said} onDone={toast.clear} onUndo={toast.said.undo && (() => { const undo = toast.said!.undo!; toast.clear(); run('undo', undo, 'Undone.'); })} />}
     </>
   );
 }

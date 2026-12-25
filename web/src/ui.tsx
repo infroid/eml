@@ -2,7 +2,7 @@
 // same markup from design/html.ts.
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
-import { DOOR_ANGLE, type DoorState, SPRITE, coinAt, coinsIn, door, floorBox, months, pileBox, tileAt, tilesIn } from '../../design/draw';
+import { DOOR_ANGLE, type DoorState, MAX_COINS, MAX_TILES, SPRITE, coinAt, coinsIn, door, floorBox, months, noCoin, pileBox, tileAt, tilesIn } from '../../design/draw';
 import { inr } from '../../design/html';
 import { ICONS } from '../../design/icons';
 import { LOGO, SYMBOL } from '../../worker/src/brand';
@@ -38,18 +38,18 @@ export function Door({ state }: { state: DoorState }) {
 }
 /** The rent as coins. Only the coins that are new drop in. `room` keeps the drawing still while the pile grows. */
 export function CoinPile({ rupees, stack = 10, room = 40 }: { rupees: number; stack?: number; room?: number }) {
-  const n = rupees > 0 ? Math.min(120, coinsIn(rupees)) : 0;
+  const n = rupees > 0 ? Math.min(MAX_COINS, coinsIn(rupees)) : 0;
   const [x, y, w, h] = pileBox(Math.max(n, room), stack);
   return (
     <div class="eml-pile" aria-hidden="true"><svg class="eml-fig coins" viewBox={`${x} ${y} ${w} ${h}`} width={w} height={h}>
-      {!n && <path class="dash" d="M-25 0a25 12.5 0 0 0 50 0a25 12.5 0 0 0-50 0Z" />}
+      {!n && <g dangerouslySetInnerHTML={{ __html: noCoin }} />}
       {Array.from({ length: n }, (_, i) => { const [cx, cy] = coinAt(i, stack); return <use key={i} href="#eml-coin" x={cx} y={cy} class={`coin${i === n - 1 ? ' hi' : ''}`} />; })}</svg></div>
   );
 }
 /** The size as tiles. Before there is one, the floor is only marked out. */
 export function TileFloor({ sqft }: { sqft: number }) {
   if (!(sqft > 0)) return <Figure svg={months(18, 0)} />;
-  const n = Math.min(60, tilesIn(sqft));
+  const n = Math.min(MAX_TILES, tilesIn(sqft));
   const [x, y, w, h] = floorBox(Math.max(n, 15));
   return (
     <div class="eml-floor" aria-hidden="true"><svg class="eml-fig tiles" viewBox={`${x} ${y} ${w} ${h}`} width={w} height={h}>
@@ -129,10 +129,16 @@ export type Tone = keyof typeof NOTICE_ICON;
 export const Notice = ({ tone = 'info', title, children, action }: { tone?: Tone; title?: string; action?: ComponentChildren } & Kids) => (
   <div class={cx('eml-notice', tone === 'wrong' && tone)} role={tone === 'wrong' ? 'alert' : 'status'}><Icon name={NOTICE_ICON[tone]} size={24} /><div>{title && <b>{title}</b>}{children && <p>{children}</p>}</div>{action && <div class="act">{action}</div>}</div>
 );
+type Undo = () => Promise<unknown>;
+/** What was just done. Every call is a new message with its own eight seconds, also when the words are the same. */
+export function useToast() {
+  const [said, set] = useState<{ text: string; undo?: Undo } | null>(null);
+  return { said, say: (text: string, undo?: Undo) => set(text ? { text, undo } : null), clear: () => set(null) };
+}
 /** A line at the bottom that goes away by itself; give `onUndo` where the action can be taken back. */
-export function Toast({ children, onUndo, onDone }: Kids & { onUndo?: () => void; onDone: () => void }) {
-  useEffect(() => { const t = setTimeout(onDone, 8000); return () => clearTimeout(t); }, [children]);
-  return <div class="eml-toaster"><div class="eml-toast" role="status"><span>{children}</span>{onUndo && <button type="button" onClick={onUndo}>Undo</button>}</div></div>;
+export function Toast({ said, onUndo, onDone }: { said: { text: string }; onUndo?: () => void; onDone: () => void }) {
+  useEffect(() => { const t = setTimeout(onDone, 8000); return () => clearTimeout(t); }, [said]);
+  return <div class="eml-toaster"><div class="eml-toast" role="status"><span>{said.text}</span>{onUndo && <button type="button" onClick={onUndo}>Undo</button>}</div></div>;
 }
 export const EmptyState = ({ art, title, children, action, level: H = 'h2' }: { art: string; title: string; action?: ComponentChildren; level?: 'h1' | 'h2' } & Kids) => (
   <div class="eml-empty"><Figure svg={art} /><div class="words"><H class="eml-heading">{title}</H><p class="eml-copy eml-soft">{children}</p>{action}</div></div>

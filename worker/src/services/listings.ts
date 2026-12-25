@@ -345,9 +345,9 @@ export function reviewStatusAfterContentEdit(status: string) {
 }
 const statusAfterEdit = (row: ListingRow, material: boolean) => (material ? reviewStatusAfterContentEdit(row.status) : row.status);
 
-/** An undo names the version it wants to reverse. If anything happened to the listing since, the newer change wins. */
+/** A change can name the version it was made on. If anything happened to the listing since, the newer change wins. */
 function assertStillAt(row: ListingRow, revision?: string) {
-  if (revision && row.updated_at !== revision) throw new HttpError(409, 'conflict', 'This home changed again after that, so nothing was undone.');
+  if (revision && row.updated_at !== revision) throw new HttpError(409, 'conflict', 'This home was changed somewhere else in the meantime, so we left it as it is now. Look at it and try again.');
 }
 
 export async function updateListing(env: Env, actor: Actor, id: string, raw: unknown, revision?: string) {
@@ -381,7 +381,7 @@ export async function updateListing(env: Env, actor: Actor, id: string, raw: unk
     .run();
   if (!res.meta.changes) throw new HttpError(409, 'conflict', 'The listing changed while you were editing. Reload and try again.');
   await audit(env, actor, status !== row.status ? 'edit_back_to_review' : 'edit', id, { fields: Object.keys(patch) });
-  return getOwnerListing(env, actor, id);
+  return { ...(await getOwnerListing(env, actor, id)), updatedAt: t }; // this change's own version, so an undo cannot reach past it
 }
 
 export async function submitListing(env: Env, actor: Actor, id: string) {
@@ -414,7 +414,7 @@ export async function setAvailability(env: Env, actor: Actor, id: string, to: 'a
     .run();
   if (!res.meta.changes) throw new HttpError(409, 'conflict', 'The listing changed while you were editing. Reload and try again.');
   await audit(env, actor, `availability:${to}`, id);
-  return getOwnerListing(env, actor, id);
+  return { ...(await getOwnerListing(env, actor, id)), updatedAt: t };
 }
 
 export async function confirmStillAvailable(env: Env, actor: Actor, id: string) {

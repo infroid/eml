@@ -296,6 +296,7 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
 
 .eml-measures .eml-cell { padding-block: 24px 26px; }
 .eml-measures .eml-cell > .art { height: 158px; justify-content: center; margin-bottom: 18px; }
+.eml-measures.c1 .eml-cell > .art { justify-content: flex-start; }
 .eml-measures small { display: block; font-size: 16px; line-height: 1.35; color: var(--soft); margin-top: 6px; }
 .eml-act { display: flex; flex-wrap: wrap; gap: 18px 48px; align-items: center; justify-content: space-between; padding-block: 32px 0; }
 .eml-act .eml-lead { max-width: 40em; }
@@ -369,9 +370,11 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
 .eml-door .eml-notice { margin-top: 14px; padding: 13px 15px; }
 .eml-door.now { box-shadow: inset 0 -5px var(--ink); }
 /* the last door takes the rest of its row, so no cell stands empty */
-.eml-doors.many > :last-child:nth-child(4n + 1) { grid-column: span 4; }
-.eml-doors.many > :last-child:nth-child(4n + 2) { grid-column: span 3; }
-.eml-doors.many > :last-child:nth-child(4n + 3) { grid-column: span 2; }
+@media (min-width: 1081px) {
+  .eml-doors.many > :last-child:nth-child(4n + 1) { grid-column: span 4; }
+  .eml-doors.many > :last-child:nth-child(4n + 2) { grid-column: span 3; }
+  .eml-doors.many > :last-child:nth-child(4n + 3) { grid-column: span 2; }
+}
 .eml-doors.one .eml-door { flex-direction: row; align-items: center; gap: 48px; padding: 34px 40px; }
 .eml-doors.one .eml-door > .art { margin: 0; } .eml-doors.one .eml-door > .art .eml-fig { width: 250px; }
 .eml-doors.one .eml-door .eml-subheading { font-size: 34px; }
@@ -502,7 +505,7 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
   .eml-search .rent { grid-column: span 2; }
   .eml-search.bar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .eml .eml-search .go { border-radius: 0; }
-  .eml-doors { --cols: 2 !important; } .eml-doors.eml-doors > :last-child { grid-column: auto; } .eml-doors.eml-doors > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .eml-doors { --cols: 2 !important; } .eml-doors > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .eml-doors.one { --cols: 1 !important; }
   .eml-cells.c4:not(.eml-doors) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .eml-hometop { grid-template-columns: minmax(0, 1fr) 210px; gap: 0 36px; }
@@ -564,7 +567,7 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
   .eml-page > main:has(.eml-dock) { padding-bottom: 0; }
   .eml-foot { align-items: flex-start; }
 }
-@media (max-width: 430px) { .eml-doors { --cols: 1 !important; } .eml-door > .art .eml-fig { width: 150px; } .eml-door .do .eml-btn { flex: 1 1 40%; } }
+@media (max-width: 430px) { .eml-terms .eml-form.pair { grid-template-columns: minmax(0, 1fr); } .eml-form > :has(input[type="date"]) { grid-column: 1 / -1; } .eml-doors { --cols: 1 !important; } .eml-door > .art .eml-fig { width: 150px; } .eml-door .do .eml-btn { flex: 1 1 40%; } }
 
 @media (prefers-contrast: more) { :root { --line: var(--ink); --faint: var(--ink); --soft: var(--deep); } }
 @media (prefers-reduced-motion: reduce) { .eml *, .eml *::before, .eml *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } .eml-home a:hover .coin, .eml-tower:hover :is(.up, .home) { transform: none !important; } }

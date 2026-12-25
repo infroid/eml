@@ -117,18 +117,19 @@ const LEAN = 66;
 /** Where coin i stands. Stacks of twenty, from the ground up; ten in the owner app, where one more must be seen. */
 export const coinAt = (i: number, stack = STACK): Pt => [Math.floor(i / stack) * LEAN, -(i % stack) * COIN];
 /** Room for `n` tiles or coins, for the drawings the owner app grows one by one. */
-export const floorBox = (n: number) => { const [l, r, b] = [tileAt(5 * Math.floor((n - 1) / 5), n), tileAt(4, n), tileAt(n - 1, n)]; return [l[0] - 22, -8, r[0] - l[0] + 44, Math.max(b[1], r[1]) + 30]; };
+export const floorBox = (n: number) => { const row = across(n), [l, r, b] = [tileAt(row * Math.floor((n - 1) / row), n), tileAt(row - 1, n), tileAt(n - 1, n)]; return [l[0] - 22, -8, r[0] - l[0] + 44, Math.max(b[1], r[1]) + 30]; };
 export const pileBox = (n: number, stack: number) => [-RX - 3, -(stack - 1) * COIN - RY - 3, (Math.ceil(n / stack) - 1) * LEAN + 2 * RX + 6, stack * COIN + 2 * RY + 6];
-const CAP_TILES = 120, CAP_COINS = 80;
+/** A drawing stops here: 6,000 sq ft and ₹2,00,000 a month. html.ts says so in words when it does. */
+export const MAX_TILES = 120, MAX_COINS = 80;
 
 export function tiles(sqft: number, cls = '') {
-  const n = Math.min(CAP_TILES, tilesIn(sqft));
+  const n = Math.min(MAX_TILES, tilesIn(sqft));
   const s = sheet();
   for (let i = 0; i < n; i++) s.tile(tileAt(i, n), { i: n - 1 - i });
   return s.svg(`tiles${cls ? ` ${cls}` : ''}`);
 }
 export function coins(rupees: number, cls = '') {
-  const n = Math.min(CAP_COINS, coinsIn(rupees));
+  const n = Math.min(MAX_COINS, coinsIn(rupees));
   const s = sheet();
   for (let i = 0; i < n; i++) s.coin(coinAt(i), { i: i % STACK, cls: i === n - 1 ? 'hi' : '' });
   return s.svg(`coins${cls ? ` ${cls}` : ''}`);
@@ -148,6 +149,9 @@ export function deposit(rupees: number, rent: number) {
 /** The two units on their own, for the key. */
 export const oneTile = () => sheet().tile([0, 0]).svg('unit');
 export const oneCoin = () => sheet().coin([0, 0]).svg('unit');
+/** No coins: the place where the first would stand. */
+export const noCoin = '<path class="dash" d="M-25 0a25 12.5 0 0 0 50 0a25 12.5 0 0 0-50 0Z"/>';
+export const noCoins = () => `<svg class="eml-fig coins" viewBox="-28 -15 56 30" width="56" height="30" aria-hidden="true">${noCoin}</svg>`;
 
 /** The floor grows as a square: tile n joins the shell around the first n. */
 const shell = (n: number) => { const k = Math.floor(Math.sqrt(n)), r = n - k * k; return r < k ? [k, r] : [2 * k - r, k]; };

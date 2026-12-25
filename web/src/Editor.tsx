@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import { frames, stamp } from '../../design/draw';
-import { ROOMS, areaOf, cardLine, homeCard, homes, inr, longDate, monthlyOf, perSqft, plural, sqft } from '../../design/html';
+import { ROOMS, areaOf, cardLine, coinKey, homeCard, homes, inr, longDate, monthlyOf, perSqft, plural, sqft, tileKey } from '../../design/html';
 import { missingWords, place } from './Dashboard';
 import { FairRent } from './FairRent';
 import { type Me, api, shrink, youtubeId } from './api';
-import { Button, Checkbox, Choice, CoinPile, Facts, Figure, Icon, IconButton, MoneyField, Notice, NumberField, SelectField, Steps, TextField, TileFloor, Toast, type Tone } from './ui';
+import { Button, Checkbox, Choice, CoinPile, Facts, Figure, Icon, IconButton, MoneyField, Notice, NumberField, SelectField, Steps, TextField, TileFloor, Toast, type Tone, useToast } from './ui';
 
 const PLATFORMS: [string, string][] = [['99acres', '99acres'], ['nobroker', 'NoBroker'], ['housing', 'Housing.com'], ['magicbricks', 'MagicBricks'], ['facebook', 'Facebook'], ['other', 'Another site']];
 const SIZES = ['1 RK', '1 BHK', '2 BHK', '3 BHK', '4 BHK', '5 BHK'];
@@ -87,7 +87,7 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
   const [listing, setListing] = useState<F | null>(null);
   const [base, setBase] = useState<F | null>(null); // the saved form values, to send only what changed
   const [msg, setMsg] = useState<Msg | null>(null);
-  const [toast, setToast] = useState('');
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [uploads, setUploads] = useState<{ src: string; done: boolean }[]>([]);
@@ -100,7 +100,8 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
 
   useEffect(() => {
     if (!initialId) return;
-    api('GET', `/api/listings/${initialId}`).then((l) => (setListing(l), setF(fromListing(l)), setBase(fromListing(l, true)))).catch((e) => bad(e.message, 'We could not open this listing'));
+    api('GET', `/api/listings/${initialId}`).then((l) => (setListing(l), setF(fromListing(l, !!l.publishedAt)), setBase(fromListing(l, true)))) // our guesses only fill a home that was never live: there, a saved guess would send it back to review
+     .catch((e) => bad(e.message, 'We could not open this listing'));
   }, [initialId]);
 
   async function save(): Promise<string | undefined> {
@@ -128,7 +129,7 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
     } finally { setBusy(false); }
   }
   const next = async () => { if (await save()) go(step + 1); };
-  const keep = async () => { if (await save()) setToast(listing?.status === 'published' ? 'Saved.' : 'Draft saved. You can come back to it any time.'); };
+  const keep = async () => { if (await save()) toast.say(listing?.status === 'published' ? 'Saved.' : 'Draft saved. You can come back to it any time.'); };
 
   async function addFiles(files: FileList | File[] | null | undefined) {
     const list = Array.from(files ?? []).filter((x) => x.type.startsWith('image/'));
@@ -229,7 +230,7 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
             {f.portals.map((p: F, i: number) => <div class="eml-form" key={i}><SelectField label={i ? 'And on' : 'Also listed on'} options={PLATFORMS} value={p.platform} onValue={(platform) => setPortal(i, { platform })} /><TextField label="Link to that listing" type="url" placeholder="https://" value={p.url} onValue={(url) => setPortal(i, { url })} /></div>)}</>)}
         </div>
           <aside class="eml-stick eml-wide-only eml-preview" aria-label="Your home, counted"><section><div class="draw"><TileFloor sqft={area} /><CoinPile rupees={monthly ?? 0} stack={20} room={20} /></div>
-            <p class="count"><span>{area ? sqft(area) : 'Size not set'}</span><span>{monthly ? `${inr(monthly)} a month` : 'Rent not set'}</span></p><p class="eml-soft">{rate ? `That is ${inr(rate)} a sq ft. ` : ''}One tile is 50 sq ft, one coin is ₹2,500.</p></section>
+            <p class="count"><span>{area ? sqft(area) : 'Size not set'}</span><span>{monthly ? `${inr(monthly)} a month` : 'Rent not set'}</span></p><p class="eml-soft">{rate ? `That is ${inr(rate)} a sq ft. ` : ''}{tileKey(area ?? 0)} {coinKey(monthly ?? 0)}</p></section>
             <section class="eml-stack tight"><h2 class="eml-subheading">A fair rent</h2>{fair}</section></aside></div>
       )}
 
@@ -272,7 +273,7 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
           {step === 1 && <Button variant="primary" size="lg" busy={busy} onClick={next}>Continue</Button>}
           {step === 2 && (listing && canSubmit(listing) ? <Button variant="primary" size="lg" busy={busy} disabled={!ready} onClick={submit}>Send for review</Button> : <Button variant="primary" size="lg" href="#/">Go to my homes</Button>)}
         </div></div>
-      {toast && <Toast onDone={() => setToast('')}>{toast}</Toast>}
+      {toast.said && <Toast said={toast.said} onDone={toast.clear} />}
     </div>
   );
 }
