@@ -88,7 +88,8 @@ const photoBox = (h: Card, eager = false) => `<div class="eml-photo">${h.photo ?
 export function homeCard(h: Card, { level = 3, eager = false } = {}) {
   const draw = h.area || h.rent ? `<div class="draw">${h.area ? tiles(h.area) : '<span></span>'}${h.rent ? coins(h.rent) : ''}</div>` : '';
   const count = `<p class="count"><span>${h.area ? `${sqft(h.area)}${h.areaNote ? ` ${esc(h.areaNote)}` : ''}` : 'Size not given'}</span><span>${h.rent == null ? 'Rent on request' : `${inr(h.rent)} a month`}</span></p>`;
-  return `<article class="eml-home"${which(h)}><a href="${esc(h.url)}">${draw}<div class="text">${count}<h${level} class="eml-subheading">${esc(h.name)}</h${level}><p>${esc(h.detail)}</p></div>${photoBox(h, eager)}</a>${h.badge ? tag(h.badge) : save(h)}</article>`;
+  const stops = [tilesIn(h.area ?? 0) > MAX_TILES ? sqft(MAX_TILES * SQFT_PER_TILE) : '', coinsIn(h.rent ?? 0) > MAX_COINS ? inr(MAX_COINS * RUPEES_PER_COIN) : ''].filter(Boolean).join(' and ');
+  return `<article class="eml-home"${which(h)}><a href="${esc(h.url)}">${draw}<div class="text">${count}<h${level} class="eml-subheading">${esc(h.name)}</h${level}><p>${esc(h.detail)}</p>${stops ? `<p>The drawing stops at ${stops}.</p>` : ''}</div>${photoBox(h, eager)}</a>${h.badge ? tag(h.badge) : save(h)}</article>`;
 }
 /** A live listing as the Worker's search returns it. */
 export interface LiveHome { slug: string; title: string; locality: string | null; city: string | null; monthly: number | null; area: number | null; areaKind: string | null; furnishing: string | null; availableFrom: string | null; cover: string | null }
