@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FULL, JPEG, api, approve, completeListing, user } from './helpers';
+import { E, FULL, JPEG, api, approve, completeListing, user } from './helpers';
 
 describe('permissions', () => {
   it('invite-only: a stranger can sign in but not create', async () => {
@@ -342,6 +342,19 @@ describe('browse', () => {
     await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
     await approve(admin.cookie, id);
     expect((await api(null, 'GET', '/browse?city=Goa')).text).toContain('<option value="Nashik">Nashik</option>');
+  });
+
+  it('offers every city with a live home, past the first hundred', async () => {
+    const f = await user('friend@example.com');
+    await E.DB.batch(
+      Array.from({ length: 120 }, (_, i) => {
+        const n = String(i).padStart(3, '0');
+        return E.DB.prepare(
+          "INSERT INTO listings (id, owner_id, slug, status, city, title, created_at, updated_at, published_at) VALUES (?, ?, ?, 'published', ?, 'Many cities home', ?, ?, ?)",
+        ).bind(`city-${n}`, f.actor.id, `city-${n}`, `Town ${n}`, '2026-01-01', '2026-01-01', '2026-01-01');
+      }),
+    );
+    expect((await api(null, 'GET', '/browse')).text).toContain('<option value="Town 119">Town 119</option>');
   });
 });
 

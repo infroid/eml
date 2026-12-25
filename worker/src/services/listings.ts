@@ -259,7 +259,7 @@ export async function searchPublic(env: Env, f: SearchFilters) {
 
 /** Every city with a live home, for the city choice on /browse. */
 export async function liveCities(env: Env): Promise<string[]> {
-  const { results } = await env.DB.prepare("SELECT DISTINCT city FROM listings WHERE status = 'published' AND city IS NOT NULL ORDER BY city LIMIT 100").all<{ city: string }>();
+  const { results } = await env.DB.prepare("SELECT DISTINCT city FROM listings WHERE status = 'published' AND city IS NOT NULL ORDER BY city").all<{ city: string }>();
   return results.map((r) => r.city);
 }
 
