@@ -14,19 +14,18 @@ import { join } from 'node:path';
 import { ROOT, propertySlugs, loadProperty, readJson } from '../scripts/lib.mjs';
 import { inlineSvg } from '../scripts/brand.mjs';
 import { css, js, version } from '../scripts/design.mjs';
+import * as F from '../design/draw.ts';
 import * as D from '../design/html.ts';
 
 const { esc, has, inr } = D;
 const SITE = readJson(join(ROOT, 'site', 'site.config.json'));
 const DIST = join(ROOT, 'dist');
 const LOGO = inlineSvg('EaseMyLease.svg', 'eml-logo');
-const MARK = inlineSvg('symbol.svg', 'eml-mark');
 const ICONS = ['favicon.svg', 'favicon.ico', 'web/apple-touch-icon.png', 'web/icon-192.png', 'web/icon-512.png', 'web/share.png', 'web/site.webmanifest'];
 
 // ---------- helpers ----------
 const abs = (path) => new URL(path, SITE.baseUrl).href;
 const slugify = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const ordinal = (n) => n + (['th', 'st', 'nd', 'rd'][((n % 100) - 20) % 10] ?? ['th', 'st', 'nd', 'rd'][n % 100] ?? 'th');
 /** "Hinjewadi Phase 3 (Maan)" reads better without the bracket. */
 const plain = (s) => (has(s) ? String(s).replace(/\s*\(.*\)$/, '') : null);
 /** Kept short enough to read on a phone: "Shown, checked 29 November 2026". */
@@ -43,7 +42,7 @@ const TYPES = SITE.categories.map((c) => [c.slug, c.name]);
 let CITIES = []; // filled in the build step: config cities plus any city a property uses
 const RESERVED = new Set(['owners', 'privacy', 'icons', 'app', 'browse', 'l', 'listings.json', 'sitemap.xml', 'eml.css', 'eml.js']);
 const cityOf = (p) => ({ slug: slugify(p.location.address.city), name: p.location.address.city });
-const search = (values, bar) => D.searchForm({ cities: CITIES.map((c) => c.name), types: TYPES, values, bar });
+const search = (values, rent) => D.searchForm({ cities: CITIES.map((c) => c.name), types: TYPES, values, rent });
 
 // WhatsApp appears only on /owners/ (docs/decisions.md): the owners' community, never a tenant enquiry.
 const COMM = SITE.community ?? {};
@@ -76,6 +75,7 @@ function toListing({ slug, property: p, listings }) {
     areaSqft: has(area) ? Math.round(area) : null,
     areaKind: has(u.carpetWithBalconiesSqft) ? 'carpet with balconies' : has(u.carpetAreaSqft) ? 'carpet' : has(u.superBuiltUpAreaSqft) ? 'super built-up' : null,
     rent: r.expectedRent ?? null,
+    monthly: D.monthlyOf(r),
     deposit: r.securityDeposit ?? null,
     maintenanceIncluded: r.maintenanceIncluded ?? null,
     brokerage: r.brokerage ?? null,
@@ -94,11 +94,16 @@ function toListing({ slug, property: p, listings }) {
   };
 }
 const STATE = { draft: 'Coming soon', paused: 'Paused', rented: 'Rented' };
-const toCard = (l, up) => ({
-  url: up + l.url, slug: l.slug, photo: l.cover ? up + l.cover : null, alt: l.coverAlt, name: l.name, rent: l.rent,
-  detail: [l.locality ?? l.city, D.sqft(l.areaSqft)].filter(has).join(', '),
-  badge: l.available ? undefined : (STATE[l.status] ?? 'Not available'),
-});
+const isCarpet = (l) => l.areaKind !== 'super built-up';
+const toCard = (l, up) => {
+  const place = l.locality ?? l.city;
+  return {
+    url: up + l.url, slug: l.slug, photo: l.cover ? up + l.cover : null, alt: l.coverAlt, name: l.name, place,
+    rent: l.monthly, area: l.areaSqft, areaNote: isCarpet(l) ? undefined : l.areaKind,
+    detail: D.cardLine(place, isCarpet(l) ? D.perSqft(l.monthly, l.areaSqft) : null, l.furnishing, l.available ? l.availableFrom : null),
+    badge: l.available ? undefined : (STATE[l.status] ?? 'Not available'),
+  };
+};
 const newestFirst = (a, b) => b.available - a.available || b.updated.localeCompare(a.updated);
 
 // ---------- property page ----------
@@ -116,8 +121,8 @@ function propertyPage({ slug, property: p, listings }) {
   const sourceDate = (field) => p.sources?.filter((s) => s.fields?.includes(field)).map((s) => s.accessed).sort().at(-1);
   const lead = [
     [plain(loc.address.locality), city.name].filter(has).join(', '),
-    [has(u.floor) ? `${ordinal(u.floor)} floor` : null, has(u.furnishing) ? u.furnishing.replace('-', '\u2011') : null, has(u.balconies) ? D.plural(u.balconies, 'balcony', 'balconies') : null].filter(has).join(', '),
-  ].filter(has).map((s) => s.charAt(0).toUpperCase() + s.slice(1) + '.').join(' ');
+    [has(u.furnishing) ? u.furnishing.replace('-', '\u2011') : null, has(u.balconies) ? D.plural(u.balconies, 'balcony', 'balconies') : null].filter(has).join(', '),
+  ].filter(has).map((s) => D.cap(s) + '.').join(' ');
 
   // Live portal listings (listings.json). A rented home links nowhere.
   const live = open ? (listings?.platforms ?? []).filter((l) => l.status === 'live' && /^https:\/\//.test(l.url ?? '')) : [];
@@ -137,7 +142,7 @@ function propertyPage({ slug, property: p, listings }) {
   ].join('');
 
   const q = has(loc.geo.lat) && has(loc.geo.lng) ? `${loc.geo.lat},${loc.geo.lng}` : [proj.name, loc.address.line, city.name].filter(has).join(', ');
-  const map = `<section><h2 class="eml-heading">Where it is</h2><iframe class="eml-map" title="Map of ${esc(proj.name ?? p.title)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&amp;z=14&amp;output=embed"></iframe>${loc.mapsUrl ? `<p class="eml-hint">${D.link('Open in Google Maps', loc.mapsUrl, 'rel="noopener"')}</p>` : ''}</section>`;
+  const map = `<section><h2 class="eml-heading eml-gap">Where it is</h2><iframe class="eml-map" title="Map of ${esc(proj.name ?? p.title)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&amp;z=14&amp;output=embed"></iframe>${loc.mapsUrl ? `<p class="eml-hint">${D.link('Open in Google Maps', loc.mapsUrl, 'rel="noopener"')}</p>` : ''}</section>`;
   const phone = c.publishPhone && c.phone ? c.phone : null;
 
   const jsonLd = {
@@ -163,7 +168,7 @@ function propertyPage({ slug, property: p, listings }) {
     image: cover ? `${slug}/media/${cover.file}` : undefined,
     jsonLd,
     depth: 1,
-    dock: open && phone && has(r.expectedRent) ? D.callBar(r.expectedRent, phone) : '',
+    dock: open && phone && has(r.expectedRent) ? D.callBar(D.monthlyOf(r), phone) : '',
     body: D.homeBody({
       title: nameOf(p), lead,
       back: { label: `All homes in ${city.name}`, href: `../${city.slug}/` },
@@ -173,7 +178,7 @@ function propertyPage({ slug, property: p, listings }) {
       inside: labels(th.flatFeatures) ?? u.furnishingItems ?? [],
       society: { name: proj.name, amenities: labels(th.societyFeatures) ?? p.amenities.society },
       nearby: near, nearbyNote: near.some((n) => has(n.travelMinutes)) ? checked('Driving times from Google Maps', sourceDate('location.nearby')) : undefined,
-      folds, after: map,
+      folds, map,
       phone, portals: live.map((l) => ({ name: D.PORTALS[l.platform] ?? l.platform, url: l.url })),
       open, state: open ? undefined : (STATE[p.status] ?? 'Not available'),
       saveAs: open ? toCard(listing, '../') : undefined,
@@ -183,15 +188,28 @@ function propertyPage({ slug, property: p, listings }) {
 
 // ---------- home (tenants) ----------
 // Homes from this repository are in the page; homes listed in the owner app are added by design/page.ts.
-const NONE = ['No home is open right now', 'New homes appear here as soon as an owner lists one.'];
-const listYours = (up) => D.button('List your home', { href: '/app/', size: 'lg' }) + ` ${D.button('How it works for owners', { href: `${up}owners/`, variant: 'plain', size: 'lg' })}`;
+const listYours = (up) => `<div class="eml-row wide">${D.button('List your home', { href: '/app/', size: 'lg' })}${D.button('How it works for owners', { href: `${up}owners/`, variant: 'plain', size: 'lg' })}</div>`;
+
+/** The page's question, answered by a real home: its rent and carpet area set the rate, and the page names it. */
+function rentQuestion(all) {
+  const home = [...all.filter((l) => l.available), ...all.filter((l) => l.status === 'rented')].find((l) => l.monthly && l.areaSqft && isCarpet(l));
+  const title = '<h1 class="eml-display">How much home does your rent buy?</h1>';
+  if (!home) return `<div class="eml-wrap"><div class="eml-intro">${title}<p class="eml-lead">Every home here is listed by the person who owns it.</p></div>${search({ city: CITIES[0]?.name }, 35000)}</div>`;
+  const { monthly: rent, areaSqft: area } = home;
+  const most = F.tilesIn((D.SLIDER.max * area) / rent);
+  const says = `${inr(rent)} a month ${home.available ? 'buys' : 'bought'} ${D.sqft(area)} in ${home.locality ?? home.city}, straight from the owner.`;
+  return `<div class="eml-wrap" data-ask="${esc(JSON.stringify({ rent, area, says }))}"><section class="eml-ask">${title}<div class="words"><p class="eml-lead" data-says>${esc(says)}</p>${D.unitKey()}</div>
+<div class="art">${F.rentScene(most, F.coinsIn(D.SLIDER.max), F.tilesIn(area), F.coinsIn(rent))}<p class="read" aria-hidden="true"></p></div></section>
+${search({ city: home.city }, rent)}</div>`;
+}
 
 function homePage(all) {
   const up = './';
-  const open = all.filter((l) => l.available);
-  const first = open[0] ?? all[0];
-  const rest = open.slice(1, 5);
-  const shapes = ['', '', 'wide', 'tall'];
+  const open = all.filter((l) => l.available).slice(0, 4);
+  const last = open.length ? null : all.find((l) => l.status === 'rented');
+  const none = `<div data-live-hide class="eml-empty"><div class="art">${F.keyBoard()}</div><div class="words"><h3 class="eml-heading">No home is open today</h3><p class="eml-copy eml-soft">The next one appears here as soon as its owner lists it and we have read it.</p></div></div>`;
+  const cards = open.map((l) => D.homeCard(toCard(l, up))).join('') + (last ? D.homeCard(toCard(last, up)).replace('<article ', '<article data-live-hide ') : '') + (open.length ? '' : none);
+  const title = open.length || !last ? 'Homes open now' : `<span data-live-hide>The last home let here</span><span data-live-show hidden>Homes open now</span>`;
   return page({
     title: `${SITE.name}: rent from owners, not brokers`,
     description: `${SITE.tagline} ${SITE.intro}`,
@@ -199,14 +217,16 @@ function homePage(all) {
     depth: 0,
     current: 'homes',
     jsonLd: { '@context': 'https://schema.org', '@type': 'Organization', name: SITE.name, url: SITE.baseUrl, slogan: SITE.tagline, logo: abs('icons/icon-512.png') },
-    body: `
-<section class="eml-wrap"><div class="eml-split eml-start"><div class="eml-stack wide"><div class="eml-stack tight"><h1 class="eml-display">Find a home, talk to its owner</h1><p class="eml-lead">Every home here is listed by the person who owns it. No brokerage for you, none for them.</p></div>${search({ city: CITIES[0]?.name })}</div>
-${first ? D.photoHero(toCard(first, up)) : ''}</div></section>
-<section class="eml-wrap eml-section"><div class="eml-head" data-live-show${rest.length ? '' : ' hidden'}><h2 class="eml-heading">${open.length ? 'More homes' : 'Homes open now'}</h2>${D.link('See all homes', '/browse')}</div>
-<div class="eml-stagger" data-live="" data-max="4">${rest.map((l, i) => D.homeCard({ ...toCard(l, up), shape: shapes[i] })).join('')}</div>
-${open.length ? '' : `<div data-live-hide>${D.empty(...NONE, D.button('List your home', { href: '/app/' }))}</div>`}</section>
-<section class="eml-wrap eml-section" data-saved-homes hidden><h2 class="eml-heading">Homes you saved</h2><div class="eml-homes"></div></section>
-<section class="eml-wrap eml-section">${D.band(MARK, 'Have a home to let?', 'List it yourself, free. We read every listing by hand before it goes live, and tenants come straight to you.', D.button('List your home', { href: '/app/', size: 'lg' }))}</section>`,
+    body: `${rentQuestion(all)}
+<section class="eml-wrap eml-section"><div class="eml-head"><h2 class="eml-heading">${title}</h2><span data-live-show${open.length ? '' : ' hidden'}>${D.link('See all homes', '/browse')}</span></div>
+${D.homes(cards, ' data-live="" data-max="4"')}</section>
+${D.keptHomes()}
+<section class="eml-wrap eml-section" aria-labelledby="why"><h2 class="eml-heading eml-gap" id="why">Three things you can count on</h2><ul class="eml-cells c3">${[
+      [F.keys(), 'The owner, not a broker', 'You talk to the person who owns the home. There is no brokerage, for you or for them.'],
+      [F.stamp(), 'Read by a person', 'We check every listing by hand before it goes live.'],
+      [F.days(), 'Still open', 'Every 30 days we ask the owner whether the home is still free.'],
+    ].map((x) => D.cell(...x)).join('')}</ul></section>
+<div class="eml-wrap eml-section">${D.offer(F.cutaway(), 'Have a home to let?', 'List it yourself, free. Tenants come straight to you.', D.button('List your home', { href: '/app/', variant: 'primary', size: 'lg' }) + D.button('How it works', { href: `${up}owners/`, variant: 'plain', size: 'lg' }))}</div>`,
   });
 }
 
@@ -229,41 +249,44 @@ function cityPage(city, all, cat = null) {
     depth,
     current: 'homes',
     jsonLd: list.length ? { '@context': 'https://schema.org', '@type': 'ItemList', name: heading, itemListElement: list.map((l, i) => ({ '@type': 'ListItem', position: i + 1, url: abs(l.url), name: l.title })) } : null,
-    body: `<div class="eml-wrap"><div class="eml-intro"><h1 class="eml-display">${esc(heading)}</h1><p class="eml-lead">${esc(cat ? `${cat.blurb}, straight from owners.` : 'Straight from their owners. No brokerage.')}</p>
+    body: `<div class="eml-wrap"><div class="eml-intro"><h1 class="eml-title">${esc(heading)}</h1><p class="eml-lead">${esc(cat ? `${cat.blurb}, straight from owners.` : 'Straight from their owners. No brokerage.')}</p>
 <nav class="eml-pills" aria-label="Type of home">${pill('All', `${up}${city.slug}/`, !cat)}${city.categories.map((k) => pill(CAT[k].name, `${up}${city.slug}/${k}/`, k === cat?.slug)).join('')}</nav></div>
-${search({ city: city.name, category: cat?.slug }, true)}
-<div class="eml-under"><section class="eml-homes" aria-label="Open now" data-live="${esc(query)}">${open.map((l, i) => D.homeCard(toCard(l, up), { level: 2, eager: i < 3 })).join('')}</section>
-${open.length ? '' : `<div data-live-hide>${D.empty(`Nothing open here yet`, `New places in ${city.name} appear here as soon as an owner lists one.`, `<div class="eml-row">${listYours(up)}</div>`)}</div>`}</div>
-${closed.length ? `<section class="eml-section"><h2 class="eml-heading">${closed.every((l) => l.status === 'rented') ? 'Already rented' : 'Not open right now'}</h2><div class="eml-homes">${closed.map((l) => D.homeCard(toCard(l, up))).join('')}</div></section>` : ''}</div>`,
+${search({ city: city.name, category: cat?.slug })}
+<section class="eml-under" aria-label="Open now"><div data-live-show${open.length ? '' : ' hidden'} class="eml-gap">${D.unitKey()}</div>
+<div data-live-show${open.length ? '' : ' hidden'}>${D.homes(open.map((l, i) => D.homeCard(toCard(l, up), { level: 2, eager: i < 2 })).join(''), ` data-live="${esc(query)}"`)}</div>
+${open.length ? '' : `<div data-live-hide>${D.empty(F.keyBoard(), 'Nothing is open here yet', `New places in ${city.name} appear here as soon as an owner lists one and we have read it.`, listYours(up))}</div>`}</section>
+${closed.length ? `<section class="eml-section" data-closed-homes><div class="eml-head"><h2 class="eml-heading">${closed.every((l) => l.status === 'rented') ? 'Already let' : 'Not open right now'}</h2>${open.length ? '' : D.unitKey()}</div>${D.homes(closed.map((l) => D.homeCard(toCard(l, up))).join(''))}</section>` : ''}</div>`,
   });
 }
 
 // ---------- owners page: /owners/ ----------
-function ownersPage(all) {
-  const up = upTo(1);
-  const pic = [...all].sort(newestFirst).find((l) => l.cover);
-  const point = ([i, t, d]) => `<li>${D.icon(i, 22)}<span><b>${esc(t)}</b>${esc(d)}</span></li>`;
+function ownersPage() {
+  const tick = ([t, d]) => `<li>${D.icon('check', 24)}<span><b>${esc(t)}</b>${esc(d)}</span></li>`;
   return page({
     title: `For owners: rent out without brokers | ${SITE.name}`,
     description: 'List your home yourself, free. Your own page, fair rent research and tenants who come to you directly.',
     path: 'owners/',
     depth: 1,
+    current: 'owners',
     body: `
-<section class="eml-wrap"><div class="eml-split eml-start"><div class="eml-stack wide"><div class="eml-stack tight"><h1 class="eml-display">Let your home, keep the brokerage</h1><p class="eml-lead">A few details and three photos. Tenants come straight to you.</p></div>
-<ul class="eml-points">${[
-      ['check', 'Free, both ways', 'You pay nothing, ever. Neither does your tenant.'],
-      ['check', 'Read by a person', 'Every listing is checked by hand before it goes live.'],
-      ['check', 'Private stays private', 'Your flat number is never shown. Your phone number only if you say so.'],
-    ].map(point).join('')}</ul>
+<section class="eml-wrap"><div class="eml-split eml-hello"><div class="eml-stack words"><h1 class="eml-title">Let your home, keep the brokerage</h1><p class="eml-lead">You list it, tenants call you. It is free for you and for them.</p>
 <div class="eml-row">${D.button('List your home', { href: '/app/', variant: 'primary', size: 'lg' })}</div></div>
-${pic ? `<div class="eml-photo eml-portrait"><img src="${esc(up + pic.cover)}" alt="${esc(pic.coverAlt)}"></div>` : ''}</div></section>
-<section class="eml-wrap eml-section"><div class="eml-split s75"><div><h2 class="eml-heading">What you get</h2></div><ul class="eml-points">${[
-      ['home', 'Your own page', 'Photos, a video tour, a map and your terms on easymylease.in.'],
-      ['list', 'A fair rent', 'We compare your rent with similar homes before you set it.'],
-      ['share', 'More places', 'Link your page with 99acres, NoBroker, Housing.com and others.'],
-      ['shield', 'Help with papers', 'Leave and licence agreement, police verification and society NOC.'],
-    ].map(point).join('')}</ul></div></section>
-<section class="eml-wrap eml-section">${D.band(MARK, 'Talk to other owners', 'Join the owners’ group on WhatsApp for tips, leads and help with pricing.', D.button('Join on WhatsApp', { href: ownersGroup(), size: 'lg', attrs: 'rel="noopener"' }))}</section>`,
+<div class="art">${F.cutaway()}</div></div></section>
+<section class="eml-wrap eml-section"><h2 class="eml-heading eml-gap">From your phone to an open door</h2><ol class="eml-cells c4">${[
+      [`${F.tiles(600)}${F.coins(25000)}`, 'Count the home', 'The size, the rent, the deposit and the day it is free.'],
+      [F.frames(), 'Add three photos', 'Or more. Lead with the brightest room.'],
+      [F.stamp(), 'We read it', 'A person checks every listing before it goes live.'],
+      [F.door('open'), 'The door opens', 'Tenants reach you directly. Nobody stands in between.'],
+    ].map((x) => D.cell(...x)).join('')}</ol></section>
+<section class="eml-wrap eml-section"><h2 class="eml-heading eml-gap">What you get</h2><ul class="eml-ticks">${[
+      ['Free, both ways', 'You pay nothing, ever. Neither does your tenant.'],
+      ['Your own page', 'Photos, a video tour, a map and your terms on easymylease.in.'],
+      ['A fair rent', 'We compare your rent with similar homes before you set it.'],
+      ['Private stays private', 'Your flat number is never shown. Your phone number only if you say so.'],
+      ['More places', 'Link your page with 99acres, NoBroker, Housing.com and others.'],
+      ['Help with papers', 'Leave and licence agreement, police verification and society NOC.'],
+    ].map(tick).join('')}</ul></section>
+<section class="eml-wrap eml-section"><div class="eml-still"><div><h2 class="eml-heading">Talk to other owners</h2><p>Join the owners’ group on WhatsApp for tips, leads and help with pricing.</p></div>${D.button('Join on WhatsApp', { href: ownersGroup(), size: 'lg', attrs: 'rel="noopener"' })}</div></section>`,
   });
 }
 
@@ -287,7 +310,7 @@ function privacyPage() {
     description: `What ${SITE.name} collects, why, and how to have it deleted.`,
     path: 'privacy/',
     depth: 1,
-    body: `<article class="eml-wrap"><div class="eml-legal"><div class="eml-intro"><h1 class="eml-display">Privacy policy</h1><p class="eml-lead">Updated 25 December 2026</p></div>
+    body: `<article class="eml-wrap"><div class="eml-legal"><div class="eml-intro"><h1 class="eml-title">Privacy policy</h1><p class="eml-lead">Updated 25 December 2026</p></div>
 ${sections.map(([h, items]) => `<h2 class="eml-heading">${h}</h2><ul class="eml-list">${items.map((t) => `<li>${t}</li>`).join('')}</ul>`).join('\n')}</div></article>`,
   });
 }
@@ -332,7 +355,7 @@ const write = (rel, html) => {
   urls.push(rel ? rel + '/' : '');
 };
 write('', homePage(index));
-write('owners', ownersPage(index));
+write('owners', ownersPage());
 write('privacy', privacyPage());
 for (const city of CITIES) {
   write(city.slug, cityPage(city, index));

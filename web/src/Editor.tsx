@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
-import { ROOMS, inr, longDate, plural, sqft } from '../../design/html';
+import { frames, stamp } from '../../design/draw';
+import { ROOMS, areaOf, cardLine, homeCard, homes, inr, longDate, monthlyOf, perSqft, plural, sqft } from '../../design/html';
 import { missingWords, place } from './Dashboard';
 import { FairRent } from './FairRent';
 import { type Me, api, shrink, youtubeId } from './api';
-import { Button, Checkbox, Choice, Facts, HomeCard, Icon, IconButton, MoneyField, Notice, NumberField, SelectField, Steps, TextField, Toast, type Tone } from './ui';
+import { Button, Checkbox, Choice, CoinPile, Facts, Figure, Icon, IconButton, MoneyField, Notice, NumberField, SelectField, Steps, TextField, TileFloor, Toast, type Tone } from './ui';
 
 const PLATFORMS: [string, string][] = [['99acres', '99acres'], ['nobroker', 'NoBroker'], ['housing', 'Housing.com'], ['magicbricks', 'MagicBricks'], ['facebook', 'Facebook'], ['other', 'Another site']];
 const SIZES = ['1 RK', '1 BHK', '2 BHK', '3 BHK', '4 BHK', '5 BHK'];
@@ -69,6 +70,12 @@ function fromListing(l: F, saved = false): F {
 
 /** Same rule as submitListing: drafts, rejected ones, and paused or rented imports that were never approved. */
 const canSubmit = (l: F) => ['draft', 'rejected'].includes(l.status) || (['paused', 'rented'].includes(l.status) && !l.publishedAt);
+
+/** The home as tenants will meet it in a list. */
+function card(l: F, url: string) {
+  const u = l.unit ?? {}, monthly = monthlyOf(l.rental ?? {}), carpet = u.carpetWithBalconiesSqft ?? u.carpetAreaSqft;
+  return homes(homeCard({ url, photo: l.photos[0]?.url ?? null, alt: '', name: l.title, area: areaOf(u), areaNote: carpet ? undefined : 'super built-up', rent: monthly, detail: cardLine(place(l), perSqft(monthly, carpet), u.furnishing, l.rental?.availableFrom), save: false }));
+}
 
 type Msg = { tone: Tone; title: string; text: string };
 const FAILED = 'That did not work';
@@ -170,8 +177,8 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
 
   if (sent) {
     return (
-      <div class="eml-stack eml-sent"><h1 class="eml-display">Sent for review</h1><p class="eml-lead">We read every listing by hand. {listing?.title} goes live once it is approved, and you will see it change in My listings.</p>
-        <div class="eml-row"><Button variant="primary" size="lg" href="#/">Go to my listings</Button><Button size="lg" href={`/l/${listing?.slug}/preview`}>See the page</Button></div></div>
+      <div class="eml-split eml-hello"><div class="eml-stack words"><h1 class="eml-title">Sent. We will read it</h1><p class="eml-lead">{listing?.title} goes live once a person has checked it. You will see its door open under My homes.</p>
+        <div class="eml-row"><Button variant="primary" size="lg" href="#/">Go to my homes</Button><Button size="lg" href={`/l/${listing?.slug}/preview`}>See the page</Button></div></div><Figure svg={stamp()} /></div>
     );
   }
 
@@ -181,21 +188,23 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
   const balconied = listing?.unit?.carpetWithBalconiesSqft; // imported homes carry this figure; it is the one tenants see
   const ready = !!listing && !listing.missing.length && canSubmit(listing);
   const group = (title: string, note: string, body: preact.ComponentChildren) => (
-    <section class="eml-stack"><div><h2 class="eml-heading">{title}</h2>{note && <p class="eml-soft">{note}</p>}</div>{body}</section>
+    <section><div><h2 class="eml-heading">{title}</h2>{note && <p class="eml-soft">{note}</p>}</div>{body}</section>
   );
+  const area = balconied ?? Number(f.carpet), monthly = monthlyOf({ ...listing?.rental, expectedRent: Number(f.rent) || null });
+  const rate = perSqft(monthly, area);
   const fair = <FairRent city={f.city} bedrooms={f.bedrooms} locality={f.locality} furnishing={f.furnishing} rent={Number(f.rent)} />;
 
   return (
     <div class="eml-add">
-      <div class="eml-stack wide eml-intro"><h1 class="eml-display">{initialId ? 'Edit your home' : 'Add a home'}</h1><Steps items={['The home', 'Photos', 'Check and send']} current={step} /></div>
-      <div class="eml-stack eml-messages">
+      <div class="eml-stack eml-intro"><h1 class="eml-title">{initialId ? 'Edit your home' : 'Add a home'}</h1><Steps items={['The home', 'Photos', 'Check and send']} current={step} /></div>
+      <div class="eml-stack">
         {msg && <Notice tone={msg.tone} title={msg.title}>{msg.text}</Notice>}
         {listing?.status === 'rejected' && listing.reviewNote && <Notice tone="wrong" title="From the reviewer">{listing.reviewNote}</Notice>}
         {live && step === 0 && <Notice title="This home is live">Rent, deposit and the ready date change at once. Any other change sends it back to review.</Notice>}
       </div>
 
       {step === 0 && (
-        <div class="eml-split s75"><div class="eml-stack parts">
+        <div class="eml-split form"><div class="eml-parts">
           {group('Where it is', '', <div class="eml-form"><TextField label="City" list={CITIES} {...text('city')} /><TextField label="Area" placeholder="Hinjewadi Phase 3" {...text('locality')} />
             <div class="full"><TextField label="Society or building" {...text('society')} /></div>
             <div class="full"><TextField label="Flat number" note="Private" placeholder="Only you and the reviewer see this" {...text('flatNumber')} /></div></div>)}
@@ -218,40 +227,42 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
             <div class="eml-form"><TextField label="Your name" note="Private" {...text('contactName')} /><TextField label="Phone number" note={f.publishPhone ? 'Shown' : 'Private'} type="tel" placeholder="+919800000000" hint="With the country code, no spaces" {...text('phone')} /></div>
             <Checkbox label="Show my phone number on the page" hint="Leave it off to be reached only through your listings elsewhere." checked={f.publishPhone} onValue={put('publishPhone')} />
             {f.portals.map((p: F, i: number) => <div class="eml-form" key={i}><SelectField label={i ? 'And on' : 'Also listed on'} options={PLATFORMS} value={p.platform} onValue={(platform) => setPortal(i, { platform })} /><TextField label="Link to that listing" type="url" placeholder="https://" value={p.url} onValue={(url) => setPortal(i, { url })} /></div>)}</>)}
-        </div><aside class="eml-stick eml-panel eml-wide-only"><h2 class="eml-heading">A fair rent</h2>{fair}</aside></div>
+        </div>
+          <aside class="eml-stick eml-wide-only eml-preview" aria-label="Your home, counted"><section><div class="draw"><TileFloor sqft={area} /><CoinPile rupees={monthly ?? 0} stack={20} room={20} /></div>
+            <p class="count"><span>{area ? sqft(area) : 'Size not set'}</span><span>{monthly ? `${inr(monthly)} a month` : 'Rent not set'}</span></p><p class="eml-soft">{rate ? `That is ${inr(rate)} a sq ft. ` : ''}One tile is 50 sq ft, one coin is ₹2,500.</p></section>
+            <section class="eml-stack tight"><h2 class="eml-subheading">A fair rent</h2>{fair}</section></aside></div>
       )}
 
       {step === 1 && (
-        <div class="eml-stack wide">
-          <label class={`eml-drop${over ? ' over' : ''}`} onDragEnter={() => setOver(true)} onDragLeave={() => setOver(false)} onDrop={() => setOver(false)}><Icon name="photo" size={30} /><span class="eml-subheading">Add photos</span><span class="eml-soft">Choose several at once. At least 3.</span>
+        <div class="eml-stack">
+          <label class={`eml-drop${over ? ' over' : ''}`} onDragEnter={() => setOver(true)} onDragLeave={() => setOver(false)} onDrop={() => setOver(false)}><Figure svg={frames(Math.min(3, photos.length))} /><span class="words"><span class="eml-heading">{photos.length ? 'Add more photos' : 'Add photos'}</span><span class="eml-soft">Choose several at once, or drop them here. A listing needs at least 3.</span><span class="eml-btn" aria-hidden="true"><Icon name="photo" />Choose photos</span></span>
             <input type="file" accept="image/*" multiple disabled={busy} onChange={(e) => { const el = e.currentTarget; addFiles(el.files).then(() => { el.value = ''; }); }} /></label>
           {(photos.length > 0 || uploads.length > 0) && <ul class="eml-shots">
             {photos.map((p, i) => (
-              <li class="eml-shot" key={p.id}><div class="eml-photo"><img src={p.url} alt={p.alt ?? ''} /></div>{i === 0 && <span class="eml-badge">Cover</span>}<IconButton icon="trash" label={`Remove photo ${i + 1}`} onClick={() => removePhoto(p.id)} />
+              <li class="eml-shot" key={p.id}><div class="eml-photo"><img src={p.url} alt={p.alt ?? ''} /></div>{i === 0 && <span class="eml-tag">Cover</span>}<IconButton icon="trash" label={`Remove photo ${i + 1}`} onClick={() => removePhoto(p.id)} />
                 <span class="eml-control"><select class="eml-input" aria-label={`Room in photo ${i + 1}`} value={p.room ?? 'other'} onChange={(e) => tagPhoto(p.id, e.currentTarget.value)}>{Object.entries(ROOMS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select><span class="eml-suffix"><Icon name="down" size={18} /></span></span></li>
             ))}
             {uploads.map((u, i) => <li class="eml-shot waiting" key={u.src}><div class="eml-photo"><img src={u.src} alt="" /></div><span class="eml-hint">{u.done ? 'Added' : i === uploads.findIndex((x) => !x.done) ? 'Uploading' : 'Waiting'}</span></li>)}</ul>}
           {uploads.length > 0
-            ? <Notice tone="attention" title={`Uploading ${plural(uploads.length, 'photo')}`}>{uploads.filter((u) => u.done).length} of {uploads.length} done. Keep this page open.</Notice>
-            : <Notice tone={photos.length >= 3 ? 'good' : 'attention'}>{photos.length >= 3 ? `${photos.length} photos. The first one is the cover, so lead with the brightest room.` : `Add ${plural(3 - photos.length, 'more photo')} to go on. A listing needs at least 3.`}</Notice>}
+            ? <Notice title={`Uploading ${plural(uploads.length, 'photo')}`}>{uploads.filter((u) => u.done).length} of {uploads.length} done. Keep this page open.</Notice>
+            : <Notice tone={photos.length >= 3 ? 'good' : 'info'}>{photos.length >= 3 ? `${photos.length} photos. The first one is the cover, so lead with the brightest room.` : `Add ${plural(3 - photos.length, 'more photo')} to go on. A listing needs at least 3.`}</Notice>}
         </div>
       )}
 
       {step === 2 && listing && (
-        <div class="eml-split s75"><div class="eml-stack wide">
-          <HomeCard shape="wide" photo={photos[0]?.url} name={listing.title} detail={place(listing)} rent={listing.rental?.expectedRent} href={live ? `/l/${listing.slug}` : `/l/${listing.slug}/preview`} />
-          <section class="parts"><h2 class="eml-heading">What tenants will see</h2><Facts rows={[
+        <div class="eml-stack"><div dangerouslySetInnerHTML={{ __html: card(listing, live ? `/l/${listing.slug}` : `/l/${listing.slug}/preview`) }} />
+          <div class="eml-columns"><section><h2 class="eml-heading">What tenants will see</h2><Facts rows={[
             ['Where', place(listing)], ['Home', [listing.unit?.configuration, listing.unit?.furnishing].filter(Boolean).join(', ')],
             ['Rent', listing.rental?.expectedRent != null ? `${inr(listing.rental.expectedRent)} a month` : 'Not set'], ['Deposit', listing.rental?.securityDeposit != null ? inr(listing.rental.securityDeposit) : 'Not set'],
             ['Ready from', listing.rental?.availableFrom ? longDate(listing.rental.availableFrom) : 'Not set'], ['Photos', String(photos.length)], ['Your phone number', listing.contact?.publishPhone ? 'Shown, as you chose' : 'Not shown'],
-          ]} /></section></div>
-          <aside class="eml-stack wide"><section class="parts"><h2 class="eml-heading">What stays private</h2><Facts rows={[
+          ]} /></section>
+          <section><h2 class="eml-heading">What stays private</h2><Facts rows={[
             ['Flat number', listing.flatNumber ? 'Only the reviewer' : 'Not given'], ['Your phone number', listing.contact?.publishPhone ? null : 'Only the reviewer'], ['Your email', 'Only the reviewer'],
           ]} /></section>
-            {listing.missing.length ? <Notice tone="attention" title="Not ready yet">It still needs {missingWords(listing.missing)}.</Notice>
+          <section class="eml-stack tight">{listing.missing.length ? <Notice title="Not ready yet">It still needs {missingWords(listing.missing)}.</Notice>
               : canSubmit(listing) ? <Notice tone="good" title="Ready to send">We check it by hand. Nothing is posted elsewhere and nobody is contacted for you.</Notice>
-              : <Notice title={live ? 'This home is live' : listing.status === 'submitted' ? 'Already in review' : 'Saved'}>{listing.status === 'submitted' ? 'You will see it go live in My listings once it is approved.' : 'There is nothing to send.'}</Notice>}
-            {listing.status === 'rented' && canSubmit(listing) && <p class="eml-soft">This home is marked rented. Send it only when you want to rent it out again.</p>}</aside></div>
+              : <Notice title={live ? 'This home is live' : listing.status === 'submitted' ? 'Already in review' : 'Saved'}>{listing.status === 'submitted' ? 'You will see it go live under My homes once it is approved.' : 'There is nothing to send.'}</Notice>}
+            {listing.status === 'rented' && canSubmit(listing) && <p class="eml-soft">This home is marked rented. Send it only when you want to rent it out again.</p>}</section></div></div>
       )}
 
       <div class="eml-dock"><div>{step > 0 && <Button size="lg" icon="left" disabled={busy} onClick={() => go(step - 1)}>Back</Button>}</div>
@@ -259,7 +270,7 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
           {step === 0 && <Button variant="plain" size="lg" disabled={busy} onClick={keep}>{live ? 'Save' : 'Save draft'}</Button>}
           {step === 0 && <Button variant="primary" size="lg" busy={busy} onClick={next}>Continue</Button>}
           {step === 1 && <Button variant="primary" size="lg" busy={busy} onClick={next}>Continue</Button>}
-          {step === 2 && (listing && canSubmit(listing) ? <Button variant="primary" size="lg" busy={busy} disabled={!ready} onClick={submit}>Send for review</Button> : <Button variant="primary" size="lg" href="#/">Go to my listings</Button>)}
+          {step === 2 && (listing && canSubmit(listing) ? <Button variant="primary" size="lg" busy={busy} disabled={!ready} onClick={submit}>Send for review</Button> : <Button variant="primary" size="lg" href="#/">Go to my homes</Button>)}
         </div></div>
       {toast && <Toast onDone={() => setToast('')}>{toast}</Toast>}
     </div>

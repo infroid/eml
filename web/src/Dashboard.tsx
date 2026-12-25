@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
-import { inr, plural } from '../../design/html';
+import { type DoorState, door } from '../../design/draw';
+import { areaOf, inr, monthlyOf, perSqft, plural, sqft } from '../../design/html';
 import { FairRent } from './FairRent';
 import { type Me, api } from './api';
-import { Button, EmptyState, MoneyField, Notice, RowSkeleton, StatusBadge, TextField, Toast } from './ui';
+import { Button, CoinPile, Door, DoorsSkeleton, EmptyState, MoneyField, Notice, TextField, Toast } from './ui';
 
 const MISSING: Record<string, string> = {
   title: 'a headline', summary: 'one line about it', description: 'a description', 'location.city': 'the city', 'location.locality': 'the area', 'unit.configuration': 'the size', 'unit.bedrooms': 'the number of bedrooms',
@@ -19,19 +20,27 @@ export function missingWords(missing: string[]) {
 }
 export const place = (l: any) => [l.location?.society, l.location?.locality, l.location?.city].filter(Boolean).join(', ');
 
+/** Where a listing stands: how its door looks, the words under it, and how to say it in a count. */
+const STATE: Record<string, [DoorState, string, string]> = {
+  published: ['open', 'Open to tenants', 'open'], submitted: ['ajar', 'With the reviewer', 'in review'], paused: ['shut', 'Paused', 'paused'],
+  rented: ['locked', 'Rented', 'rented'], draft: ['planned', 'Draft', 'in draft'], rejected: ['off', 'Sent back to you', 'sent back'],
+};
+const count = (items: any[]) => Object.entries(STATE).map(([k, [, , words]]) => [items.filter((l) => l.status === k).length, words] as const).filter(([n]) => n).map(([n, words]) => `${n} ${words}`).join(', ');
+const headline = (open: number) => (open === 0 ? 'No door is open' : open === 1 ? 'One door is open' : `${open} doors are open`);
+
 const line = (l: any) => ({
   draft: l.missing.length ? `Still needs ${missingWords(l.missing)}.` : 'Ready to send for review.',
-  submitted: 'Sent for review. It goes live once approved.',
+  submitted: 'It opens once we have read it.',
   published: `Tenants can see it. ${plural(l.photos.length, 'photo')}.`,
-  rejected: 'Not public yet.',
-  paused: 'Hidden from tenants until you re-open it.',
-  rented: 'Off the site.',
+  rejected: '',
+  paused: 'Off the site until you open it again.',
+  rented: 'It is off the site.',
 } as Record<string, string>)[l.status];
 
 type Say = { text: string; undo?: () => Promise<unknown> };
 
 /** Rent, deposit and date of a live home: the three things that change at once, without a new review. */
-function Terms({ l, onSaved, onError, onBack }: { l: any; onSaved: (undo: () => Promise<unknown>, text: string) => void; onError: (m: string) => void; onBack: () => void }) {
+function Terms({ l, onSaved, onError }: { l: any; onSaved: (undo: () => Promise<unknown>, text: string) => void; onError: (m: string) => void }) {
   const was = { rent: String(l.rental?.expectedRent ?? ''), deposit: String(l.rental?.securityDeposit ?? ''), from: l.rental?.availableFrom ?? '' };
   const [f, setF] = useState(was);
   const [busy, setBusy] = useState(false);
@@ -53,19 +62,22 @@ function Terms({ l, onSaved, onError, onBack }: { l: any; onSaved: (undo: () => 
       onSaved(() => api('PATCH', `/api/listings/${l.id}?revision=${encodeURIComponent(saved.updatedAt)}`, body(was, f)), `Saved. The rent is ${inr(Number(f.rent))} a month.`);
     } catch (err: any) { onError(err.message); } finally { setBusy(false); }
   };
+  const rent = Number(f.rent), rate = perSqft(monthlyOf({ ...l.rental, expectedRent: rent }), l.unit?.carpetWithBalconiesSqft ?? l.unit?.carpetAreaSqft);
   return (
-    <div class="eml-stick eml-side">
-      <button type="button" class="eml-link eml-back eml-phone-only" onClick={onBack}>Back to my listings</button>
-      <form class="eml-panel" onSubmit={save}>
-        <div><h2 class="eml-heading">Rent and dates</h2><p class="eml-soft">{l.title}</p></div>
-        <MoneyField label="Monthly rent" value={f.rent} onValue={(rent) => setF({ ...f, rent })} />
-        <FairRent quiet city={l.location?.city} bedrooms={l.unit?.bedrooms} locality={l.location?.locality} furnishing={l.unit?.furnishing} rent={Number(f.rent)} />
-        <MoneyField label="Deposit" value={f.deposit} onValue={(deposit) => setF({ ...f, deposit })} hint={!Number(f.deposit) ? 'Not set yet' : months === 1 ? 'One month of rent' : months ? `${months} months of rent` : undefined} />
-        <TextField label="Ready from" type="date" value={f.from} onValue={(from) => setF({ ...f, from })} />
-        <div class="eml-stack tight"><Button type="submit" size="lg" wide variant={clean ? undefined : 'primary'} disabled={clean} busy={busy}>Save changes</Button>
-          <p class="eml-hint">{clean ? 'Change something to save it.' : 'Tenants see the new terms at once.'} <a class="eml-link" href={`#/edit/${l.id}`}>Edit everything else</a></p></div>
-      </form>
-    </div>
+    <section class="eml-section" id="terms" aria-labelledby="terms-title">
+      <h2 class="eml-heading" id="terms-title" tabIndex={-1}>Rent and dates</h2><p class="eml-soft eml-gap">{l.title}</p>
+      <div class="eml-terms eml-box">
+        <form onSubmit={save}>
+          <MoneyField label="Monthly rent" value={f.rent} onValue={(rent) => setF({ ...f, rent })} />
+          <div class="eml-form pair"><MoneyField label="Deposit" value={f.deposit} onValue={(deposit) => setF({ ...f, deposit })} hint={!Number(f.deposit) ? 'Not set yet' : months === 1 ? 'One month of rent' : months ? `${months} months of rent` : undefined} />
+            <TextField label="Ready from" type="date" value={f.from} onValue={(from) => setF({ ...f, from })} /></div>
+          <div class="eml-stack tight"><div class="eml-row wide"><Button type="submit" size="lg" variant={clean ? undefined : 'primary'} disabled={clean} busy={busy}>Save changes</Button><a class="eml-link" href={`#/edit/${l.id}`}>Edit everything else</a></div>
+            <p class="eml-hint">{clean ? 'Change something to save it.' : 'Tenants see the new terms at once.'}</p></div>
+        </form>
+        <div class="eml-now"><p class="big">{rent ? inr(rent) : 'No rent yet'}</p><p class="eml-soft">{rate ? `a month, ${inr(rate)} a sq ft` : 'a month'}. One coin is ₹2,500.</p><CoinPile rupees={rent} />
+          <FairRent quiet city={l.location?.city} bedrooms={l.unit?.bedrooms} locality={l.location?.locality} furnishing={l.unit?.furnishing} rent={rent} /></div>
+      </div>
+    </section>
   );
 }
 
@@ -74,7 +86,6 @@ export function Dashboard({ me }: { me: Me }) {
   const [err, setErr] = useState('');
   const [toast, setToast] = useState<Say | null>(null);
   const [picked, setPicked] = useState('');
-  const [open, setOpen] = useState(false); // phones show the list or the form, not both
   const [busy, setBusy] = useState('');
   const load = () => api<any[]>('GET', '/api/listings').then(setItems).catch((e) => setErr(e.message));
   useEffect(() => void load(), []);
@@ -92,7 +103,12 @@ export function Dashboard({ me }: { me: Me }) {
   const canList = me.canList || me.role === 'admin';
   const live = items?.filter((l) => l.status === 'published') ?? [];
   const current = live.find((l) => l.id === picked) ?? live[0];
-  const add = <Button size="lg" icon="plus" href="#/new">Add a home</Button>;
+  const add = <Button size="lg" icon="plus" variant="primary" href="#/new">Add a home</Button>;
+  const terms = (l: any) => {
+    setPicked(l.id);
+    requestAnimationFrame(() => { document.getElementById('terms-title')?.focus({ preventScroll: true }); document.getElementById('terms')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+  };
+  const rented = (l: any) => move(l, 'rented', 'Marked rented and taken off the site.');
 
   const actions = (l: any) => {
     const edit = (label: string) => <Button size="sm" href={`#/edit/${l.id}`}>{label}</Button>;
@@ -100,46 +116,48 @@ export function Dashboard({ me }: { me: Me }) {
     const off = !!busy;
     if (l.status === 'draft') return <>{edit(l.missing.length ? 'Finish draft' : 'Check and send')}{preview}</>;
     if (l.status === 'submitted') return <>{preview}{edit('Edit')}</>;
-    if (l.status === 'rejected') return <>{edit('Fix and send again')}{preview}</>;
+    if (l.status === 'rejected') return <>{edit('Fix and resend')}{preview}</>;
     if (l.status === 'published') return (<>
-      <Button size="sm" pressed={current?.id === l.id} onClick={() => (setPicked(l.id), setOpen(true), window.scrollTo(0, 0))}>Edit</Button>
+      <Button size="sm" onClick={() => terms(l)}>Rent and dates</Button>
       <Button size="sm" href={`/l/${l.slug}`}>View</Button>
       <Button size="sm" disabled={off} onClick={() => move(l, 'paused', 'Paused. Tenants cannot see it now.')}>Pause</Button>
-      <Button size="sm" disabled={off} onClick={() => move(l, 'rented', 'Marked rented and taken off the site.')}>Mark rented</Button></>);
-    return <>{l.publishedAt && <Button size="sm" disabled={off} onClick={() => move(l, 'available', 'Live again.')}>Re-open</Button>}{edit('Edit')}{preview}</>;
+      <Button size="sm" disabled={off} onClick={() => rented(l)}>Mark rented</Button></>);
+    return <>{l.publishedAt && <Button size="sm" disabled={off} onClick={() => move(l, 'available', 'Live again.')}>Open again</Button>}{edit('Edit')}{preview}</>;
   };
 
+  const cell = (l: any) => {
+    const [state, words] = STATE[l.status] ?? STATE.draft;
+    const monthly = monthlyOf(l.rental ?? {});
+    return (
+      <article class={`eml-door${live.length > 1 && current?.id === l.id ? ' now' : ''}`} key={l.id}>
+        <Door state={state} />
+        <div class="words"><p class="st">{words}</p><h2 class="eml-subheading">{l.title}</h2>
+        <p>{[sqft(areaOf(l.unit ?? {})), monthly ? `${inr(monthly)} a month` : 'Rent not set'].filter(Boolean).join(', ')}</p>
+        {line(l) && <p class="eml-soft">{line(l)}</p>}
+        {l.status === 'rejected' && l.reviewNote && <Notice tone="wrong" title="From the reviewer">{l.reviewNote}</Notice>}
+        <div class="do">{actions(l)}</div></div>
+      </article>
+    );
+  };
+  const due = items?.filter((l) => l.confirmDue) ?? [];
+
   return (
-    <div class={open && current ? 'eml-editing' : ''}>
-      <div class="eml-head eml-intro eml-rows"><div class="eml-stack tight"><h1 class="eml-display">My listings</h1><p class="eml-lead" role="status">{!items ? 'Loading' : !items.length ? 'Nothing here yet' : `${plural(items.length, 'home')}, ${live.length ? `${live.length} live` : 'none live'}`}</p></div>{canList && !!items?.length && add}</div>
+    <>
+      <div class="eml-head eml-intro"><div class="eml-stack tight"><h1 class="eml-title">{items?.length ? headline(live.length) : 'Your homes'}</h1><p class="eml-lead" role="status">{!items ? (err ? '' : 'Loading') : !items.length ? 'Nothing here yet.' : `${plural(items.length, 'home')}: ${items.length === 1 ? count(items).slice(2) : count(items)}.`}</p></div>{canList && !!items?.length && add}</div>
       <div class="eml-stack">
-        {!canList && <Notice tone="attention" title="Listing is by invitation for now">You are signed in as {me.email}. Ask Aman to switch on your account.</Notice>}
+        {!canList && <Notice title="Listing is by invitation for now">You are signed in as {me.email}. Ask Aman to switch on your account.</Notice>}
         {err && <Notice tone="wrong" title="That did not work">{err}</Notice>}
+        {due.map((l) => (
+          <section class="eml-still" key={l.id}><div><h2 class="eml-subheading">Is {l.title} still free?</h2><p>You last told us 30 days ago or more. Tenants count on this.</p></div><div class="eml-row">
+            <Button disabled={!!busy} onClick={() => rented(l)}>No, it is rented</Button>
+            <Button variant="primary" disabled={!!busy} onClick={() => run(l.id, () => api('POST', `/api/listings/${l.id}/confirm`, {}), 'Thank you. We will ask again in 30 days.')}>Yes, still free</Button></div></section>
+        ))}
+        {!items && !err && <DoorsSkeleton />}
+        {items?.length === 0 && canList && <EmptyState art={door('planned')} title="Add your first home" action={add}>Three photos and a few details. We read it, and then its door opens to tenants.</EmptyState>}
+        {!!items?.length && <div class={`eml-cells eml-doors${items.length === 1 ? ' one' : items.length > 4 ? ' many' : ''}`} style={`--cols:${Math.min(4, items.length)}`}>{items.map(cell)}</div>}
       </div>
-      {!items && !err && <div class="eml-stack wide"><RowSkeleton /><RowSkeleton /></div>}
-      {items?.length === 0 && canList && <EmptyState title="Add your first home" action={add}>Three photos and a few details. It takes about five minutes.</EmptyState>}
-      {!!items?.length && (
-        <div class={current ? 'eml-split s84' : ''}>
-          <div class="eml-stack eml-rows eml-list-rows">
-            {items.map((l) => (
-              <article class="eml-owner" key={l.id}>
-                <div class="eml-photo">{l.photos[0] && <img src={l.photos[0].url} alt="" />}</div>
-                <div><div class="head"><h2 class="eml-subheading">{l.title}</h2><StatusBadge status={l.status} /></div>
-                  <p>{l.rental?.expectedRent ? `${inr(l.rental.expectedRent)} a month` : 'Rent not set'}</p><p class="eml-soft">{line(l)}</p></div>
-                <div class="do">{actions(l)}</div>
-                {l.status === 'rejected' && l.reviewNote && <Notice tone="wrong" title="From the reviewer">{l.reviewNote}</Notice>}
-                {l.confirmDue && (
-                  <div class="eml-ask"><span>Is this home still available?</span><div class="eml-row">
-                    <Button size="sm" disabled={!!busy} onClick={() => move(l, 'rented', 'Marked rented and taken off the site.')}>No, it is rented</Button>
-                    <Button size="sm" variant="primary" disabled={!!busy} onClick={() => run(l.id, () => api('POST', `/api/listings/${l.id}/confirm`, {}), 'Thank you. We will ask again in 30 days.')}>Yes, still available</Button></div></div>
-                )}
-              </article>
-            ))}
-          </div>
-          {current && <Terms l={current} onBack={() => setOpen(false)} onError={(m) => (setErr(m), window.scrollTo(0, 0))} onSaved={(undo, text) => (setErr(''), setOpen(false), setToast({ text, undo }), load())} />}
-        </div>
-      )}
+      {current && <Terms l={current} onError={(m) => (setErr(m), window.scrollTo(0, 0))} onSaved={(undo, text) => (setErr(''), setToast({ text, undo }), load())} />}
       {toast && <Toast onDone={() => setToast(null)} onUndo={toast.undo && (() => { const undo = toast.undo!; setToast(null); run('undo', undo, 'Undone.'); })}>{toast.text}</Toast>}
-    </div>
+    </>
   );
 }

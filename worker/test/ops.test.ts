@@ -40,7 +40,7 @@ describe('health and discovery', () => {
   it('public pages carry the logo, its accessible name and the icon links', async () => {
     const { text } = await api(null, 'GET', '/browse');
     expect(text).toMatch(/<a class="brand" href="\/" aria-label="EaseMyLease home"><svg class="eml-logo" viewBox="[^"]+" aria-hidden="true">/);
-    expect(text).not.toMatch(/fill="#(22352b|86a692)"/i); // colours come from CSS, so evening works
+    expect(text).not.toMatch(/fill="#(06303a|5f98a5)"/i); // colours come from CSS, so evening works
     expect(text).toMatch(/href="\/eml\.css\?v=[0-9a-f]{10}"/);
     for (const f of ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'site.webmanifest']) expect(text).toContain(`href="/icons/${f}"`);
   });

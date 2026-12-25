@@ -335,6 +335,25 @@ describe('undo in the owner app', () => {
 });
 
 describe('browse', () => {
+  it('gives the size and the monthly cost of each home, and sorts by them', async () => {
+    const [o, a] = [await user('friend@example.com'), await user('admin@example.com')];
+    const add = async (title: string, unit: object, rental: object) => {
+      const id = await completeListing(o.cookie, { title, location: { city: 'Sortville', locality: 'Baner' }, unit: { ...FULL.unit, ...unit }, rental: { ...FULL.rental, ...rental } });
+      await api(o.cookie, 'POST', `/api/listings/${id}/submit`);
+      expect((await approve(a.cookie, id)).status).toBe(200);
+    };
+    await add('Small and cheap', { carpetAreaSqft: 400 }, { expectedRent: 20000 });
+    await add('Large, maintenance on top', { carpetAreaSqft: 1000 }, { expectedRent: 30000, maintenanceMonthly: 3000 });
+    await add('Largest, maintenance included', { carpetAreaSqft: 1100 }, { expectedRent: 50000, maintenanceIncluded: true, maintenanceMonthly: 5000 });
+    const search = async (sort: string) => (await api(null, 'GET', `/api/public/listings?city=Sortville&sort=${sort}`)).json.results;
+    const titles = async (sort: string) => (await search(sort)).map((r: any) => r.title.split(/[ ,]/)[0]);
+    expect((await search('rent')).map((r: any) => [r.area, r.areaKind, r.monthly])).toEqual([[400, 'carpet', 20000], [1000, 'carpet', 33000], [1100, 'carpet', 50000]]);
+    expect(await titles('size')).toEqual(['Largest', 'Large', 'Small']);
+    expect(await titles('space')).toEqual(['Large', 'Largest', 'Small']);
+    expect(await titles('rent&max_rent=32500')).toEqual(['Small']); // the limit counts maintenance too, like the cards
+    expect((await api(null, 'GET', '/browse?city=Sortville&sort=space')).text).toContain('aria-current="true"');
+  });
+
   it('offers every city with a live home, not only those on this page', async () => {
     const f = await user('friend@example.com');
     const admin = await user('admin@example.com');

@@ -1,6 +1,6 @@
 # EaseMyLease logo: the open corner
 
-An L for Lease with a quarter of light resting in it: the corner of a room, and the way a floor plan draws an open door. Chosen by Aman on 25 December 2026.
+An L for Lease with a quarter of light resting in it: the corner of a room, and the way a floor plan draws an open door. Shape chosen by Aman on 25 December 2026; the colours follow the Line-drawn look of the site and app.
 
 | Use | File |
 | --- | --- |
@@ -14,7 +14,7 @@ An L for Lease with a quarter of light resting in it: the corner of a room, and 
 
 ## Rules
 
-- Colours: corner and letters pine `#22352b`, light leaf `#86a692`. On dark the corner and letters turn near white.
+- Colours: corner and letters deep teal `#06303a`, the light `#5f98a5`. On dark the corner and letters turn near white `#eff8fa` and the light `#6fa6b3`.
 - Clear space on every side: half the height of the mark.
 - Full logo at least 22 px high; smaller than that, use the symbol.
 - Do not recolour, outline, tilt, stretch or put it on a busy photo.

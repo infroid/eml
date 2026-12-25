@@ -215,6 +215,11 @@ export async function myListings(env: Env, actor: Actor) {
   return out;
 }
 
+/** Size and monthly cost of a listing, read from its data for search results: the same rules as design/html.ts. */
+const CARPET = "COALESCE(json_extract(l.data, '$.unit.carpetWithBalconiesSqft'), json_extract(l.data, '$.unit.carpetAreaSqft'))";
+const MONTHLY = "(l.rent + CASE WHEN json_extract(l.data, '$.rental.maintenanceIncluded') THEN 0 ELSE COALESCE(json_extract(l.data, '$.rental.maintenanceMonthly'), 0) END)";
+const ORDER: Record<SearchFilters['sort'], string> = { new: '', rent: `${MONTHLY} ASC NULLS LAST, `, size: `${CARPET} DESC NULLS LAST, `, space: `CAST(${CARPET} AS REAL) / NULLIF(${MONTHLY}, 0) DESC NULLS LAST, ` };
+
 export async function searchPublic(env: Env, f: SearchFilters) {
   const where = ["l.status = 'published'"];
   const args: unknown[] = [];
@@ -223,8 +228,8 @@ export async function searchPublic(env: Env, f: SearchFilters) {
   if (f.category) add('l.category = ?', f.category);
   if (f.bedrooms !== undefined) add('l.bedrooms = ?', f.bedrooms);
   if (f.furnishing) add('l.furnishing = ?', f.furnishing);
-  if (f.min_rent !== undefined) add('l.rent >= ?', f.min_rent);
-  if (f.max_rent !== undefined) add('l.rent <= ?', f.max_rent);
+  if (f.min_rent !== undefined) add(`${MONTHLY} >= ?`, f.min_rent);
+  if (f.max_rent !== undefined) add(`${MONTHLY} <= ?`, f.max_rent);
   if (f.q) {
     const like = `%${f.q.replace(/[%_\\]/g, (c) => '\\' + c)}%`;
     where.push("(l.title LIKE ? ESCAPE '\\' OR l.society LIKE ? ESCAPE '\\' OR l.locality LIKE ? ESCAPE '\\')");
@@ -232,8 +237,9 @@ export async function searchPublic(env: Env, f: SearchFilters) {
   }
   const pageSize = 20;
   const sql = `SELECT l.slug, l.title, l.summary, l.city, l.locality, l.society, l.category, l.bedrooms, l.rent, l.furnishing, l.published_at,
+      ${CARPET} AS carpet, json_extract(l.data, '$.unit.superBuiltUpAreaSqft') AS built, ${MONTHLY} AS monthly, json_extract(l.data, '$.rental.availableFrom') AS available_from,
       l.id AS id, (SELECT id FROM photos p WHERE p.listing_id = l.id ORDER BY position, created_at LIMIT 1) AS cover
-    FROM listings l WHERE ${where.join(' AND ')} ORDER BY l.published_at DESC LIMIT ? OFFSET ?`;
+    FROM listings l WHERE ${where.join(' AND ')} ORDER BY ${ORDER[f.sort]}l.published_at DESC LIMIT ? OFFSET ?`;
   const { results } = await env.DB.prepare(sql)
     .bind(...args, pageSize + 1, (f.page - 1) * pageSize)
     .all<any>();
@@ -252,6 +258,10 @@ export async function searchPublic(env: Env, f: SearchFilters) {
       bedrooms: r.bedrooms,
       rent: r.rent,
       furnishing: r.furnishing,
+      monthly: r.monthly,
+      area: r.carpet ?? r.built,
+      areaKind: r.carpet != null ? 'carpet' : r.built != null ? 'super built-up' : null,
+      availableFrom: r.available_from,
       cover: r.cover ? `/media/${r.id}/${r.cover}` : null,
     })),
   };

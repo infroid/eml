@@ -3,6 +3,7 @@
 import { AuthorizationError, CimdFetchError, type ConsentDescription } from '@cloudflare/workers-oauth-provider';
 import type { Hono } from 'hono';
 import { sessionActor } from './auth';
+import { keys } from '../../design/draw';
 import { button, icon, page as shell } from '../../design/html';
 import { DESIGN, LOGO } from './brand';
 import type { Env } from './env';
@@ -20,10 +21,10 @@ function page(d: ConsentDescription, handle: string, userEmail: string, userId: 
     .join('');
   return shell({
     title: `Allow ${d.clientName} · EaseMyLease`, logo: LOGO, version: DESIGN, noindex: true, bare: true,
-    body: `<div class="eml-wrap"><div class="eml-panel eml-consent">
-<h1 class="eml-heading">Allow ${esc(d.clientName)}?</h1>
+    body: `<div class="eml-wrap"><div class="eml-consent">${keys()}
+<h1 class="eml-title">Allow ${esc(d.clientName)}?</h1>
 <p>${origin} It will act as <b>${esc(userEmail)}</b>, with your permissions only. It can never publish a listing or contact anyone: you and an admin approve every listing in the web app.</p>
-${d.redirectIsLoopback ? `<div class="eml-notice attention">${icon('alert', 22)}<div><b>This sends access to an app on your computer.</b><p>Continue only if you just started signing in from it.</p></div></div>` : ''}
+${d.redirectIsLoopback ? `<div class="eml-notice">${icon('alert', 24)}<div><b>This sends access to an app on your computer.</b><p>Continue only if you just started signing in from it.</p></div></div>` : ''}
 <form method="post" class="eml-stack"><input type="hidden" name="handle" value="${esc(handle)}"><input type="hidden" name="uid" value="${esc(userId)}"><fieldset><legend class="eml-sr">What it may do</legend>${scopes}</fieldset>
 <p class="eml-hint">Access is sent to ${esc(d.redirectHost)}.</p>
 <div class="eml-row">${button('Allow', { variant: 'primary', size: 'lg', attrs: 'name="decision" value="approve"' })}${button('Do not allow', { size: 'lg', attrs: 'name="decision" value="deny"' })}</div></form>

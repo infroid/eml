@@ -1,18 +1,20 @@
 // Server-rendered public pages (fast, indexable, no JavaScript needed). Only publicView() data reaches here.
 // The look and the markup come from design/, shared with the static site.
 import SITE from '../../site/site.config.json';
+import * as F from '../../design/draw';
 import * as D from '../../design/html';
 import { DESIGN, LOGO } from './brand';
+import type { SORTS } from './schemas';
 import type { publicView } from './services/listings';
 
 type Public = ReturnType<typeof publicView>;
-interface Item { slug: string; title: string; locality: string | null; city: string | null; bedrooms: number | null; rent: number | null; furnishing: string | null; cover: string | null }
 
 const { esc } = D;
 const page = (o: Omit<D.PageOptions, 'logo' | 'version'>) => D.page({ logo: LOGO, version: DESIGN, ...o });
 const TYPES = SITE.categories.map((c): [string, string] => [c.slug, c.name]);
+const SORT_NAMES: Record<(typeof SORTS)[number], string> = { new: 'Newest', space: 'Most space for the money', size: 'Largest', rent: 'Lowest rent' };
 
-export function browsePage(items: Item[], cities: string[], q: Record<string, string>, hasMore: boolean, pageNo: number, baseUrl: string) {
+export function browsePage(items: D.LiveHome[], cities: string[], q: Record<string, string>, hasMore: boolean, pageNo: number, baseUrl: string) {
   const configured = SITE.cities.map((c) => c.name);
   const known = new Set(configured.map((c) => c.toLowerCase()));
   const others = cities.filter((c) => !known.has(c.toLowerCase()));
@@ -20,25 +22,23 @@ export function browsePage(items: Item[], cities: string[], q: Record<string, st
   const type = q.category && q.category !== 'residential' ? SITE.categories.find((c) => c.slug === q.category)?.name : undefined;
   const heading = `${type ?? 'Homes'}${city ? ` in ${city}` : ' from owners'}`;
   const n = items.length;
-  const line = !n ? 'Nothing fits all of that yet' : hasMore || pageNo > 1 ? `Page ${pageNo}, newest first` : n === 1 ? '1 home, straight from its owner' : `${n} homes, straight from their owners`;
-  const cards = items.map((i, x) =>
-    D.homeCard({
-      url: `/l/${i.slug}`, slug: i.slug, photo: i.cover, alt: '', name: i.title, rent: i.rent,
-      detail: [i.locality, city ? null : i.city, i.furnishing].filter(Boolean).join(', '),
-    }, { level: 2, eager: x < 3 })).join('');
-  const go = (p: number) => `/browse?${new URLSearchParams({ ...q, page: String(p) })}`;
+  const line = !n ? 'Nothing fits all of that yet.' : hasMore || pageNo > 1 ? `Page ${pageNo}` : n === 1 ? '1 home, straight from its owner.' : `${n} homes, straight from their owners.`;
+  const cards = items.map((i, x) => D.homeCard(D.liveCard(i, !!city), { level: 2, eager: x < 2 })).join('');
+  const go = (change: Record<string, string>) => `/browse?${new URLSearchParams(Object.fromEntries(Object.entries({ ...q, ...change }).filter(([, v]) => v)))}`;
   const pager = pageNo > 1 || hasMore
-    ? `<nav class="eml-row eml-under" aria-label="Pages">${pageNo > 1 ? D.button('Newer homes', { href: go(pageNo - 1), icon: 'left' }) : ''}${hasMore ? D.button('More homes', { href: go(pageNo + 1) }) : ''}</nav>` : '';
+    ? `<nav class="eml-row eml-under" aria-label="Pages">${pageNo > 1 ? D.button('Previous page', { href: go({ page: String(pageNo - 1) }), icon: 'left' }) : ''}${hasMore ? D.button('Next page', { href: go({ page: String(pageNo + 1) }) }) : ''}</nav>` : '';
+  const sorts = n > 1 ? `<nav class="eml-pills" aria-label="Sort by">${Object.entries(SORT_NAMES).map(([k, name]) => D.button(name, { href: go({ sort: k === 'new' ? '' : k, page: '' }), size: 'sm', attrs: (q.sort || 'new') === k ? 'aria-current="true"' : '' })).join('')}</nav>` : '';
+  const none = D.empty(F.keyBoard(), 'Try a wider search', 'Raise the rent a little, or look at every size. New homes appear here once we have read them.', D.button('Clear the search', { href: '/browse' }));
   return page({
     title: `${heading} · EaseMyLease`,
     description: 'Rental listings straight from owners, no brokerage.',
     canonical: `${baseUrl}/browse`,
     image: `${baseUrl}/icons/share.png`,
     current: 'homes',
-    body: `<div class="eml-wrap"><div class="eml-intro"><h1 class="eml-display">${esc(heading)}</h1><p class="eml-lead" role="status">${esc(line)}</p></div>
-${D.searchForm({ cities: [...configured, ...others], types: TYPES, values: { ...q, city }, bar: true })}
-<div class="eml-under">${n ? `<section class="eml-homes" aria-label="Homes">${cards}</section>${pager}` : D.empty('Try a wider search', 'Raise the rent a little, or look at every size. New homes appear here after review.', D.button('Clear the search', { href: '/browse' }))}</div>
-<section class="eml-section" data-saved-homes hidden><h2 class="eml-heading">Homes you saved</h2><div class="eml-homes"></div></section></div>`,
+    body: `<div class="eml-wrap"><div class="eml-intro"><h1 class="eml-title">${esc(heading)}</h1><p class="eml-lead" role="status">${esc(line)}</p></div>
+${D.searchForm({ cities: [...configured, ...others], types: TYPES, values: { ...q, city } })}
+<div class="eml-under">${n ? `<div class="eml-head">${D.unitKey()}${sorts}</div><section aria-label="Homes">${D.homes(cards)}</section>${pager}` : none}</div></div>
+${D.keptHomes()}`,
   });
 }
 
@@ -56,7 +56,7 @@ export function listingPage(l: Public, baseUrl: string, previewStatus?: string) 
   // Same-site path written by the importer; anything else is ignored.
   const sitePage = /^\/[a-z0-9-]+\/$/.test(String(l.sitePage ?? '')) ? String(l.sitePage) : '';
   const notice = previewStatus
-    ? D.notice('Private preview', `This listing is ${PREVIEW_NOTE[previewStatus] ?? previewStatus}. ${previewStatus === 'published' ? 'Tenants see this same page.' : 'Only you and the reviewer can see this page.'}`, previewStatus === 'published' ? '' : 'attention', D.button('My listings', { href: '/app/', size: 'sm' }))
+    ? D.notice('Private preview', `This listing is ${PREVIEW_NOTE[previewStatus] ?? previewStatus}. ${previewStatus === 'published' ? 'Tenants see this same page.' : 'Only you and the reviewer can see this page.'}`, '', D.button('My homes', { href: '/app/', size: 'sm' }))
     : '';
   const phone = l.contact.phone;
   const rent = (l.rental as Record<string, any>).expectedRent as number | undefined;
@@ -66,7 +66,7 @@ export function listingPage(l: Public, baseUrl: string, previewStatus?: string) 
     canonical: `${baseUrl}${url}`,
     image: l.photos[0] ? new URL(l.photos[0].url, baseUrl).href : undefined,
     noindex: !!previewStatus,
-    dock: open && phone && rent != null ? D.callBar(rent, phone) : '',
+    dock: open && phone && rent != null ? D.callBar(D.monthlyOf(l.rental), phone) : '',
     body: D.homeBody({
       title: l.title,
       lead: [where && `${where}.`, l.summary].filter(Boolean).join(' '),
@@ -89,7 +89,7 @@ export function listingPage(l: Public, baseUrl: string, previewStatus?: string) 
 }
 
 /** One message and a way on: not found, sign-in not ready. */
-export const messagePage = (title: string, body: string, action = D.button('See open homes', { href: '/browse' })) =>
-  page({ title: `${title} · EaseMyLease`, noindex: true, body: `<div class="eml-wrap"><div class="eml-stack eml-intro"><h1 class="eml-display">${esc(title)}</h1><p class="eml-lead">${esc(body)}</p><div class="eml-row">${action}</div></div></div>` });
+export const messagePage = (title: string, body: string, action = D.button('See open homes', { href: '/browse', variant: 'primary', size: 'lg' }), art = F.door('shut')) =>
+  page({ title: `${title} · EaseMyLease`, noindex: true, body: `<div class="eml-wrap"><div class="eml-split eml-hello"><div class="eml-stack words"><h1 class="eml-title">${esc(title)}</h1><p class="eml-lead">${esc(body)}</p><div class="eml-row">${action}</div></div><div class="art">${art}</div></div></div>` });
 
-export const notFoundPage = () => messagePage('This home is not here', 'It may have been rented, or the link may be old.');
+export const notFoundPage = () => messagePage('This home is not here', 'It may have been rented, or the link may be old.', undefined, F.plot());

@@ -10,8 +10,8 @@ export const inlineSvg = (file, cls) =>
   readFileSync(join(ROOT, 'brand', file), 'utf8')
     .replace(/<title>.*?<\/title>\s*/s, '')
     .replace(/<svg [^>]*?(viewBox="[^"]+")[^>]*>/, `<svg class="${cls}" $1 aria-hidden="true">`)
-    .replace(/fill="#22352b"/gi, 'fill="currentColor"')
-    .replace(/fill="#86a692"/gi, 'fill="var(--leaf)"')
+    .replace(/fill="#06303a"/gi, 'fill="currentColor"')
+    .replace(/fill="#5f98a5"/gi, 'fill="var(--leaf)"')
     .replace(/>\s+</g, '><')
     .trim();
 

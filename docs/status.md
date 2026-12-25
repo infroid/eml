@@ -11,7 +11,7 @@ Updated 25 Dec 2026.
 
 ## Look and brand · 25 December 2026
 
-The new look ([design](../design/README.md)) and the new logo ([brand](../brand/README.md)) are built into the site and the app, waiting for Aman's yes to go live. The [name and rights checks](findings/brand-name.md) remain open, now for the new mark too.
+The Line-drawn look ([design](../design/README.md)) and the new logo ([brand](../brand/README.md)) are built into every page of the site, the listing pages and the app, waiting for Aman's yes to go live. This replaces PR #30 ("Soft and airy"), which Aman turned down; it can be closed once this one is merged. The [name and rights checks](findings/brand-name.md) remain open, now for the new mark too.
 
 - The GitHub Pages mirror has no Worker, so its search and "Homes" links do not work there. One more reason to retire it.
 - Homes live in two places: static pages read `properties/`, `/browse` reads the app. A home has to be in the app to show up in search.

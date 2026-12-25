@@ -1,8 +1,91 @@
-// The small script on tenant pages: gallery and photo viewer, videos, saved homes, live homes on the static pages.
-// Every page works without it: photos and videos are links, search is a plain form.
-import { type Card, type Photo, homeCard, photoHero } from './html.ts';
+// The small script on tenant pages: the rent drawing, gallery and photo viewer, videos, saved homes, live homes on the
+// static pages. Every page works without it: photos and videos are links, search is a plain form.
+import { COIN, RUPEES_PER_COIN, SQFT_PER_TILE, coinsIn, tilesIn } from './draw.ts';
+import { type LiveHome, type Photo, homeCard, inr, keptHome, liveCard, perSqft, sqft } from './html.ts';
 
 const $$ = <T extends Element = HTMLElement>(sel: string, root: Pick<ParentNode, 'querySelectorAll'> = document) => [...root.querySelectorAll<T>(sel)];
+
+// ---------- how much home the rent buys ----------
+/** The home the rate comes from, and how the page says it (site/build.mjs). */
+interface Ask { rent: number; area: number; says: string }
+function rentDrawing(ask: HTMLElement) {
+  const home: Ask = JSON.parse(ask.dataset.ask!);
+  const range = ask.querySelector<HTMLInputElement>('input[type=range]')!;
+  const scene = ask.querySelector<SVGSVGElement>('.scene')!;
+  const inOrder = (sel: string) => $$<SVGUseElement>(sel, scene).sort((a, b) => Number(a.style.getPropertyValue('--i')) - Number(b.style.getPropertyValue('--i')));
+  const floor = inOrder('.tile'), money = inOrder('.coin');
+  const out = ask.querySelector('output')!, says = ask.querySelector('[data-says]')!;
+  /** Shows the first n. The ones that change follow each other, nearest first. */
+  const fill = (all: SVGUseElement[], n: number) => {
+    const was = all.filter((x) => x.classList.contains('on')).length;
+    const pace = Math.min(34, 420 / (Math.abs(n - was) || 1));
+    for (const [i, x] of all.entries()) {
+      x.style.setProperty('--wait', `${Math.round(pace * Math.max(0, n > was ? i - was : was - 1 - i))}ms`);
+      x.classList.toggle('on', i < n);
+    }
+  };
+  const draw = () => {
+    const rent = Number(range.value), [min, max] = [Number(range.min), Number(range.max)];
+    const area = rent === home.rent ? home.area : Math.round((rent * home.area) / home.rent / 10) * 10;
+    const coins = coinsIn(rent);
+    fill(floor, Math.min(floor.length, tilesIn(area)));
+    fill(money, coins);
+    for (const [i, c] of money.entries()) c.classList.toggle('hi', i === coins - 1);
+    range.style.setProperty('--p', String((rent - min) / (max - min)));
+    out.textContent = `${inr(rent)}${rent === max ? ' or more' : ''}`;
+    range.setAttribute('aria-valuetext', `${out.textContent}, about ${sqft(area)}`);
+    says.textContent = rent === home.rent ? home.says : `At the same ${inr(perSqft(home.rent, home.area))} a sq ft, ${inr(rent)} a month is about ${sqft(area)}.`;
+  };
+  range.addEventListener('input', draw);
+  addEventListener('pageshow', draw); // the browser may bring back an older value
+  if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) countAlong(scene, floor, money, ask.querySelector('.read')!);
+}
+/** Under the pointer the floor rises and the coins part, on springs, and a line beside them counts up to that one. */
+function countAlong(scene: SVGSVGElement, floor: SVGUseElement[], money: SVGUseElement[], read: Element) {
+  const spot = (u: SVGUseElement) => ({ u, x: Number(u.getAttribute('x')), y: Number(u.getAttribute('y')), at: 0, v: 0, to: 0 });
+  const tiles = floor.map(spot), coins = money.map(spot), all = [...tiles, ...coins];
+  const on = (s: { u: Element }) => s.u.classList.contains('on');
+  let frame = 0, last = 0;
+  const step = (t: number) => {
+    const dt = Math.min(0.032, (t - last) / 1000 || 0.016);
+    let busy = false;
+    last = t;
+    for (const s of all) {
+      if (!s.to && !s.at && !s.v) continue;
+      s.v += ((s.to - s.at) * 100 - s.v * 18) * dt;
+      s.at += s.v * dt;
+      if (Math.abs(s.to - s.at) < 0.05 && Math.abs(s.v) < 0.5) (s.at = s.to), (s.v = 0);
+      else busy = true;
+      s.u.style.transform = s.at ? `translateY(${(-s.at).toFixed(2)}px)` : '';
+    }
+    frame = busy ? requestAnimationFrame(step) : 0;
+  };
+  const settle = (text: string) => {
+    if (read.textContent !== text) read.textContent = text;
+    if (!frame) (last = performance.now()), (frame = requestAnimationFrame(step));
+    scene.classList.toggle('held', !!text);
+  };
+  const rest = () => { for (const s of all) s.to = 0; };
+  scene.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch' || e.buttons) return;
+    rest();
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(scene.getScreenCTM()!.inverse());
+    const coin = coins.filter((c) => on(c) && Math.abs(p.x - c.x) < 27 && Math.abs(p.y - c.y - COIN / 2) < 14).sort((a, b) => Math.abs(p.y - a.y) - Math.abs(p.y - b.y))[0];
+    if (coin) {
+      const n = coins.indexOf(coin) + 1;
+      for (const [i, c] of coins.entries()) if (on(c) && c.x === coin.x && i >= n) c.to = 9;
+      return settle(`${n} ${n > 1 ? 'coins' : 'coin'}, ${inr(n * RUPEES_PER_COIN)}`);
+    }
+    const far = (s: { x: number; y: number }) => Math.hypot(p.x - s.x, 2 * (p.y - s.y - 7)); // on the floor, not on the screen
+    const tile = tiles.filter(on).sort((a, b) => far(a) - far(b))[0];
+    if (!tile || far(tile) > 40) return settle('');
+    for (const s of tiles) if (on(s)) s.to = 15 * Math.exp(-((far(s) / 46) ** 2));
+    const n = tiles.indexOf(tile) + 1;
+    settle(`${n} ${n > 1 ? 'tiles' : 'tile'}, ${sqft(n * SQFT_PER_TILE)}`);
+  });
+  scene.addEventListener('pointerleave', () => { rest(); settle(''); });
+}
+for (const ask of $$('[data-ask]')) rentDrawing(ask);
 
 // ---------- photos ----------
 for (const g of $$('[data-gallery]')) {
@@ -98,12 +181,7 @@ function drawSaved() {
   const shelf = document.querySelector<HTMLElement>('[data-saved-homes]');
   if (!shelf) return;
   shelf.hidden = !saved.length;
-  shelf.querySelector('.eml-homes')!.innerHTML = saved.map((s) => homeCard({ ...s, rent: null })).join('');
-  for (const [i, c] of $$('.eml-home', shelf).entries()) {
-    c.querySelector('.rent')?.remove(); // the rent may have changed since it was saved
-    c.querySelector<HTMLElement>('[data-save]')!.dataset.save = JSON.stringify(saved[i]);
-  }
-  for (const b of $$<HTMLButtonElement>('[data-save]', shelf)) (b.hidden = false), b.setAttribute('aria-pressed', 'true');
+  shelf.querySelector('ul')!.innerHTML = saved.map((h) => keptHome({ ...h, rent: null })).join('');
 }
 document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest<HTMLElement>('[data-save]');
@@ -113,42 +191,37 @@ document.addEventListener('click', (e) => {
   s.photo = absolute(s.photo);
   const all = read();
   const rest = all.filter((x) => !same(x, s));
-  if (write(rest.length < all.length ? rest : [s, ...all].slice(0, 50))) drawSaved();
+  const onShelf = b.closest<HTMLElement>('[data-saved-homes]');
+  if (!write(rest.length < all.length ? rest : [s, ...all].slice(0, 50))) return;
+  drawSaved();
+  onShelf?.querySelector<HTMLElement>('[data-save]')?.focus(); // the button that was pressed is gone
 });
 
 // ---------- homes from the owner app, shown on the static home and city pages ----------
 async function live(box: HTMLElement) {
   const r = await fetch(`/api/public/listings?${box.dataset.live}`, { headers: { accept: 'application/json' } });
   if (!r.ok) return;
-  const { results } = (await r.json()) as { results: any[] };
+  const { results } = (await r.json()) as { results: LiveHome[] };
   const here = new Set($$('[data-slug]').map((c) => c.dataset.slug));
-  const room = Number(box.dataset.max ?? 12) - box.children.length;
-  const shapes = ['', '', 'wide', 'tall'];
-  const homes = results
+  const cards = results
     .filter((l) => !here.has(l.slug))
-    .map((l): Card => ({ url: `/l/${l.slug}`, slug: l.slug, photo: l.cover, alt: '', name: l.title, detail: [l.locality, l.city].filter(Boolean).join(', '), rent: l.rent }));
-  // The page was built when a home was rented or paused, and it is open again: the live version replaces that card.
-  const closed = new Map($$('[data-closed]').map((c) => [c.dataset.closed, c]));
-  const inHero = homes.find((h) => closed.get(h.slug)?.matches('.eml-hero'));
-  if (inHero) closed.get(inHero.slug)!.outerHTML = photoHero(inHero);
-  const cards = homes.filter((h) => h !== inHero).slice(0, Math.max(0, room));
-  for (const h of cards) {
-    const old = closed.get(h.slug);
-    const section = old?.closest<HTMLElement>('.eml-section');
-    old?.remove();
-    if (section && !section.querySelector('.eml-home')) section.hidden = true;
-  }
-  if (!cards.length && !inHero) return;
-  const stagger = box.classList.contains('eml-stagger');
-  box.insertAdjacentHTML('beforeend', cards.map((c, i) => homeCard({ ...c, shape: stagger ? shapes[(box.children.length + i) % 4] : '' })).join(''));
-  if (cards.length) for (const el of $$('[data-live-show]')) el.hidden = false;
+    .slice(0, Math.max(0, Number(box.dataset.max ?? 12) - here.size))
+    .map((l) => liveCard(l, box.dataset.live!.includes('city=')));
+  if (!cards.length) return;
   for (const el of $$('[data-live-hide]')) el.hidden = true;
+  for (const el of $$('[data-live-show]')) el.hidden = false;
+  // The page was built when a home was rented or paused, and it is open again: the live version replaces that card.
+  for (const old of $$('[data-closed]').filter((c) => cards.some((h) => h.slug === c.dataset.closed))) old.hidden = true;
+  for (const s of $$('[data-closed-homes]')) if (!s.querySelector('.eml-home:not([hidden])')) s.hidden = true;
+  box.insertAdjacentHTML('beforeend', cards.map((c) => homeCard(c)).join(''));
 }
 
 // ---------- search ----------
 for (const f of $$<HTMLFormElement>('form.eml-search')) {
-  // Blank fields stay out of the address, so a shared search link is short.
-  f.addEventListener('submit', () => { for (const el of $$<HTMLInputElement>('[name]', f)) el.disabled = !el.value; setTimeout(() => { for (const el of $$<HTMLInputElement>('[name]', f)) el.disabled = false; }); });
+  const fields = $$<HTMLInputElement>('[name]', f);
+  // Blank fields stay out of the address, so a shared search link is short. The slider's last stop means any rent.
+  const blank = (el: HTMLInputElement) => !el.value || (el.type === 'range' && el.value === el.max);
+  f.addEventListener('submit', () => { for (const el of fields) el.disabled = blank(el); setTimeout(() => { for (const el of fields) el.disabled = false; }); });
   if (f.classList.contains('bar')) f.addEventListener('change', (e) => { if ((e.target as Element).tagName === 'SELECT') f.requestSubmit(); });
 }
 addEventListener('pageshow', () => drawSaved()); // also when coming back with the Back button

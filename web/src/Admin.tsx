@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
-import { PORTALS, cap, inr, longDate, plural, roomName, sqft } from '../../design/html';
+import { tray } from '../../design/draw';
+import { PORTALS, cap, inr, longDate, measures, plural, roomName, sqft } from '../../design/html';
 import { api } from './api';
-import { Button, Checkbox, Dialog, EmptyState, Facts, Gallery, Meter, More, Notice, RowSkeleton, Table, TextField, Toast } from './ui';
+import { Button, Checkbox, Dialog, DoorsSkeleton, EmptyState, Facts, Gallery, Meter, More, Notice, Table, TextField, Toast } from './ui';
 
 const NAMES: Record<string, string> = { workerRequests: 'Page requests', d1RowsRead: 'Database reads', d1RowsWritten: 'Database writes', kvReads: 'Photo reads', kvWrites: 'Photo saves' };
 const list = (a?: unknown[]) => a?.filter(Boolean).join(', ');
@@ -47,15 +48,16 @@ export function Admin() {
   return (
     <>
       {err && <Notice tone="wrong" title="That did not work">{err}</Notice>}
-      {!l && <div class="eml-intro"><h1 class="eml-display">Review</h1></div>}
-      {!queue && !err && <RowSkeleton />}
-      {queue && !l && <EmptyState title="Nothing is waiting">New listings appear here as soon as an owner sends them.</EmptyState>}
+      {!l && <div class="eml-intro"><h1 class="eml-title">Review</h1></div>}
+      {!queue && !err && <DoorsSkeleton />}
+      {queue && !l && <EmptyState art={tray()} title="Nothing is waiting">A listing lands here as soon as its owner sends it.</EmptyState>}
       {l && (<div key={l.id}>
-        <div class="eml-stack tight eml-intro"><h1 class="eml-display">{l.title}</h1><p class="eml-lead" role="status">{left === 1 ? 'The only one waiting.' : `${plural(left, 'home')} are waiting.${at ? '' : ' This one came first.'}`} Sent by {l.ownerEmail}.</p></div>
+        <div class="eml-stack tight eml-intro"><h1 class="eml-title">{l.title}</h1><p class="eml-lead" role="status">{left === 1 ? 'The only one waiting.' : `${plural(left, 'home')} are waiting.${at ? '' : ' This one came first.'}`} Sent by {l.ownerEmail}.</p></div>
         <Gallery photos={l.photos.map((p: any, i: number) => ({ src: p.url, alt: p.alt || roomName(p.room) || `Photo ${i + 1}` }))} />
-        <div class="eml-split s75 eml-section"><div class="eml-stack parts">
-          <section><h2 class="eml-heading">What becomes public</h2>
-            {l.summary && <p class="eml-copy about">{l.summary}</p>}
+        <div class="eml-under" dangerouslySetInnerHTML={{ __html: measures(u, r) }} />
+        <div class="eml-split form eml-section"><div class="eml-stack wide">
+          <section class="eml-stack tight"><h2 class="eml-heading">What becomes public</h2>
+            {l.summary && <p class="eml-copy">{l.summary}</p>}
             <Facts rows={[
               ['Where', list([l.location?.society, l.location?.locality, l.location?.city, l.location?.pincode])],
               ['Home', list([u.configuration, u.furnishing, u.bathrooms != null && plural(u.bathrooms, 'bathroom')])],
@@ -67,12 +69,12 @@ export function Admin() {
             ]} />
             {l.description && <p class="eml-copy eml-words">{l.description}</p>}
             {(l.highlights?.length > 0 || l.amenities?.unit?.length > 0 || l.amenities?.society?.length > 0) && <More title="Highlights and amenities"><Facts rows={[['Highlights', list(l.highlights)], ['In the home', list(l.amenities?.unit)], ['In the society', list(l.amenities?.society)]]} /></More>}</section>
-          <section><h2 class="eml-heading">What stays private</h2><Facts rows={[['Flat number', l.flatNumber ?? 'Not given'], ['Phone number', l.contact?.publishPhone ? null : (l.contact?.phone ?? 'Not given')], ['Owner’s email', l.ownerEmail], ['Notes', l.notes ?? 'None']]} /></section></div>
-          <aside class="eml-stick eml-rent"><h2 class="eml-heading">Ready to go live?</h2><p class="eml-soft eml-gap">{l.contact?.publishPhone ? `The owner chose to show the phone number ${l.contact.phone}. Approving agrees to that.` : 'The phone number stays private.'}</p>
-            <div class="actions"><Button variant="primary" size="lg" wide icon="check" busy={busy} onClick={approve}>Approve and publish</Button><Button size="lg" wide disabled={busy} onClick={() => setBack({ id: l.id, title: l.title, note: '' })}>Send back with a note</Button><Button size="lg" wide href={`/l/${l.slug}/preview`} target="_blank">See the full page</Button>
+          <section class="eml-stack tight"><h2 class="eml-heading">What stays private</h2><Facts rows={[['Flat number', l.flatNumber ?? 'Not given'], ['Phone number', l.contact?.publishPhone ? null : (l.contact?.phone ?? 'Not given')], ['Owner’s email', l.ownerEmail], ['Notes', l.notes ?? 'None']]} /></section></div>
+          <aside class="eml-stick eml-box eml-stack"><h2 class="eml-heading">Ready to go live?</h2><p>{l.contact?.publishPhone ? `The owner chose to show the phone number ${l.contact.phone}. Approving agrees to that.` : 'The phone number stays private.'}</p>
+            <div class="eml-stack tight"><Button variant="primary" size="lg" wide icon="check" busy={busy} onClick={approve}>Approve and publish</Button><Button size="lg" wide disabled={busy} onClick={() => setBack({ id: l.id, title: l.title, note: '' })}>Send back with a note</Button><Button size="lg" wide href={`/l/${l.slug}/preview`} target="_blank">See the full page</Button>
               {left > 1 && <Button variant="plain" wide disabled={busy} onClick={() => (setAt((at + 1) % left), window.scrollTo(0, 0))}>Look at the next one</Button>}</div></aside></div></div>
       )}
-      <section class="eml-section"><div class="eml-split s75"><div class="parts"><h2 class="eml-heading">People</h2><Table caption="People who can sign in" columns={['Person', 'Role', 'May list homes']} rows={users.map((x) => ({ key: x.id, cells: [x.email, cap(x.role), <Checkbox label={x.can_list ? 'Yes' : 'No'} checked={!!x.can_list} disabled={busy} onValue={() => toggle(x)} />] }))} /></div>
+      <section class="eml-section"><div class="eml-split form"><div><h2 class="eml-heading eml-gap">People</h2><Table caption="People who can sign in" columns={['Person', 'Role', 'May list homes']} rows={users.map((x) => ({ key: x.id, cells: [x.email, cap(x.role), <Checkbox label={x.can_list ? 'Yes' : 'No'} checked={!!x.can_list} disabled={busy} onValue={() => toggle(x)} />] }))} /></div>
         <div class="eml-stack"><h2 class="eml-heading">Free limits today</h2>
           {!usage?.configured && <p class="eml-soft">{usage?.note ?? 'Loading'}</p>}
           {usage?.lines?.map((x: any) => <Meter key={x.metric} label={NAMES[x.metric] ?? x.metric} used={x.used} limit={x.limit} status={x.status} />)}
