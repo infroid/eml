@@ -7,6 +7,7 @@
 //   dist/<slug>/index.html              one page per property (+ media/)
 //   dist/listings.json                  listings index the pages are built from
 //   dist/eml.css, dist/eml.js           the design system, shared with the listing pages (worker/src/views.ts)
+//   dist/404.html                       shown for any address that does not exist
 //   dist/sitemap.xml
 // The look lives in design/ (see design/README.md); this file only maps data to it. Run: npm run build
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -367,6 +368,9 @@ writeFileSync(
   join(DIST, 'listings.json'),
   JSON.stringify({ generated: new Date().toISOString(), baseUrl: SITE.baseUrl, cities: CITIES, categories: SITE.categories, listings: index }, null, 2),
 );
+// The host shows this for any address it does not know, at any depth, so its links start at the root.
+const root = process.env.STATIC_ONLY === '1' ? abs('') : '/';
+writeFileSync(join(DIST, '404.html'), toMainSite(D.page({ logo: LOGO, version, up: root, noindex: true, title: 'This page is not here · EaseMyLease', body: D.message('This page is not here', 'The link may be old, or an address was mistyped.', D.button('See open homes', { href: '/browse', variant: 'primary', size: 'lg' }), F.door('shut')) })));
 writeFileSync(join(DIST, 'eml.css'), css);
 writeFileSync(join(DIST, 'eml.js'), js);
 // Pages link these two with ?v=<content hash>, so they can be kept for a year.

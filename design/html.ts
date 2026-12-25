@@ -62,6 +62,9 @@ export const tag = (label: string, tone = '') => `<span class="${cx('eml-tag', t
 /** Nothing to show: a drawing of what is missing, and the way on. */
 export const empty = (art: string, title: string, body: string, action = '', level = 2) =>
   `<div class="eml-empty"><div class="art">${art}</div><div class="words"><h${level} class="eml-heading">${esc(title)}</h${level}><p class="eml-copy eml-soft">${esc(body)}</p>${action}</div></div>`;
+/** A page with one message and a way on: not found, sign-in not ready. */
+export const message = (title: string, body: string, action: string, art: string) =>
+  `<div class="eml-wrap"><div class="eml-split eml-hello"><div class="eml-stack words"><h1 class="eml-title">${esc(title)}</h1><p class="eml-lead">${esc(body)}</p><div class="eml-row">${action}</div></div><div class="art">${art}</div></div></div>`;
 export const more = (title: string, inner: string, open = false) =>
   inner ? `<details class="eml-more"${open ? ' open' : ''}><summary>${esc(title)}${icon('down')}</summary><div>${inner}</div></details>` : '';
 export const notice = (title: string, body: string, tone = '', action = '') =>
