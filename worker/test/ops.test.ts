@@ -45,6 +45,13 @@ describe('health and discovery', () => {
     for (const f of ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'site.webmanifest']) expect(text).toContain(`href="/icons/${f}"`);
   });
 
+  it('an empty search says what to do: change the filters, or come back when there are none', async () => {
+    const all = (await api(null, 'GET', '/browse?city=&max_rent=')).text;
+    expect(all).toContain('Nothing is open yet');
+    expect(all).not.toContain('Clear the search');
+    expect((await api(null, 'GET', '/browse?max_rent=20000')).text).toContain('Clear the search');
+  });
+
   it('sitemap lists only live listings', async () => {
     const f = await user('friend@example.com');
     const admin = await user('admin@example.com');

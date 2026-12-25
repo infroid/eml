@@ -22,13 +22,16 @@ export function browsePage(items: D.LiveHome[], cities: string[], q: Record<stri
   const type = q.category && q.category !== 'residential' ? SITE.categories.find((c) => c.slug === q.category)?.name : undefined;
   const heading = `${type ?? 'Homes'}${city ? ` in ${city}` : ' from owners'}`;
   const n = items.length;
-  const line = !n ? 'Nothing fits all of that yet.' : hasMore || pageNo > 1 ? `Page ${pageNo}` : n === 1 ? '1 home, straight from its owner.' : `${n} homes, straight from their owners.`;
+  const asked = pageNo > 1 || [q.q, q.city, q.category, q.bedrooms, q.max_rent].some((v) => v?.trim()); // else every home would show, so none is open
+  const line = !n ? (asked ? 'Nothing fits all of that yet.' : 'Straight from their owners. No brokerage.') : hasMore || pageNo > 1 ? `Page ${pageNo}` : n === 1 ? '1 home, straight from its owner.' : `${n} homes, straight from their owners.`;
   const cards = items.map((i, x) => D.homeCard(D.liveCard(i, !!city), { level: 2, eager: x < 2 })).join('');
   const go = (change: Record<string, string>) => `/browse?${new URLSearchParams(Object.fromEntries(Object.entries({ ...q, ...change }).filter(([, v]) => v)))}`;
   const pager = pageNo > 1 || hasMore
     ? `<nav class="eml-row eml-under" aria-label="Pages">${pageNo > 1 ? D.button('Previous page', { href: go({ page: String(pageNo - 1) }), icon: 'left' }) : ''}${hasMore ? D.button('Next page', { href: go({ page: String(pageNo + 1) }) }) : ''}</nav>` : '';
   const sorts = n > 1 ? `<nav class="eml-pills" aria-label="Sort by">${Object.entries(SORT_NAMES).map(([k, name]) => D.button(name, { href: go({ sort: k === 'new' ? '' : k, page: '' }), size: 'sm', attrs: (q.sort || 'new') === k ? 'aria-current="true"' : '' })).join('')}</nav>` : '';
-  const none = D.empty(F.keyBoard(), 'Try a wider search', 'Raise the rent a little, or look at every size. New homes appear here once we have read them.', D.button('Clear the search', { href: '/browse' }));
+  const none = asked
+    ? D.empty(F.keyBoard(), 'Try a wider search', 'Raise the rent a little, or look at every size. New homes appear here once we have read them.', D.button('Clear the search', { href: '/browse' }))
+    : D.empty(F.keyBoard(), 'Nothing is open yet', 'New places appear here as soon as an owner lists one and we have read it.', `<div class="eml-row wide">${D.button('List your home', { href: '/app/', size: 'lg' })}${D.button('How it works for owners', { href: '/owners/', variant: 'plain', size: 'lg' })}</div>`);
   return page({
     title: `${heading} · EaseMyLease`,
     description: 'Rental listings straight from owners, no brokerage.',
@@ -88,8 +91,7 @@ export function listingPage(l: Public, baseUrl: string, previewStatus?: string) 
   });
 }
 
-/** One message and a way on: not found, sign-in not ready. */
 export const messagePage = (title: string, body: string, action = D.button('See open homes', { href: '/browse', variant: 'primary', size: 'lg' }), art = F.door('shut')) =>
-  page({ title: `${title} · EaseMyLease`, noindex: true, body: `<div class="eml-wrap"><div class="eml-split eml-hello"><div class="eml-stack words"><h1 class="eml-title">${esc(title)}</h1><p class="eml-lead">${esc(body)}</p><div class="eml-row">${action}</div></div><div class="art">${art}</div></div></div>` });
+  page({ title: `${title} · EaseMyLease`, noindex: true, body: D.message(title, body, action, art) });
 
 export const notFoundPage = () => messagePage('This home is not here', 'It may have been rented, or the link may be old.', undefined, F.plot());
