@@ -1,22 +1,22 @@
-# EaseMyLease
+# EaseMyLease logo: the open corner
 
-![The Threshold logo on light and dark backgrounds with the square, rounded and circular icons](EaseMyLease-Preview.png)
+An L for Lease with a quarter of light resting in it: the corner of a room, and the way a floor plan draws an open door. Shape chosen by Aman on 25 December 2026; the colours follow the Line-drawn look of the site and app.
 
-[Download the complete logo kit](EaseMyLease-Logo-Kit.zip?raw=true) · [One-page usage guide](EaseMyLease-Guide.pdf) · [Concepts and refinement](EaseMyLease-Concepts.pdf)
-
-## Artwork
-
-| Placement | File |
+| Use | File |
 | --- | --- |
-| Wide header | [Horizontal logo](EaseMyLease.svg) |
-| Tall layout | [Stacked logo](stacked.svg) |
-| Symbol alone | [Standard](symbol.svg) or [16 px](symbol-small.svg) |
-| App icon | [SVG](app-icon.svg) or [1024 px PNG](app-icon.png) |
-| Browser tab | [SVG](favicon.svg) or [ICO](favicon.ico) |
-| Phone home screen | [web/](web) (Apple icon, 192 and 512 px, manifest) |
+| Header, documents, on light | [EaseMyLease.svg](EaseMyLease.svg) |
+| On dark | [EaseMyLease-on-dark.svg](EaseMyLease-on-dark.svg) |
+| One colour (stamp, engraving) | [EaseMyLease-one-ink.svg](EaseMyLease-one-ink.svg), [symbol-one-ink.svg](symbol-one-ink.svg) |
+| Symbol alone, small spaces | [symbol.svg](symbol.svg), [symbol-on-dark.svg](symbol-on-dark.svg), [symbol-small.svg](symbol-small.svg) at 20 px or smaller |
+| App icon | [app-icon.svg](app-icon.svg), [app-icon.png](app-icon.png) |
+| Browser tab | [favicon.svg](favicon.svg) (switches with the device theme), [favicon.ico](favicon.ico) |
+| Phone home screen, link preview | [web/](web) |
 
-The site build inlines the horizontal logo and symbol, and copies the tab and phone icons to `/icons/`. Change the artwork here and rebuild.
+## Rules
 
-The ZIP also includes the print PDFs, transparent PNGs, dark and single-colour variants, web icons, font licences and artwork checksums. The [rights record](EaseMyLease-Rights.pdf) includes an unsigned assignment draft.
+- Colours: corner and letters deep teal `#06303a`, the light `#5f98a5`. On dark the corner and letters turn near white `#eff8fa` and the light `#6fa6b3`.
+- Clear space on every side: half the height of the mark.
+- Full logo at least 22 px high; smaller than that, use the symbol.
+- Do not recolour, outline, tilt, stretch or put it on a busy photo.
 
-See the [design decision](../docs/decisions.md#the-threshold) for the original studies and sign mockup. Use the vector artwork for fabrication.
+The site and the app read these files at build time ([scripts/brand.mjs](../scripts/brand.mjs)); change the artwork here and rebuild. Letters are Wix Madefor Display (SIL Open Font Licence), turned into outlines. The logo before this one is in [the archive](../docs/archive/logo-threshold/README.md).

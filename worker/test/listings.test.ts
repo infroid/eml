@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FULL, JPEG, api, approve, completeListing, user } from './helpers';
+import { E, FULL, JPEG, api, approve, completeListing, user } from './helpers';
 
 describe('permissions', () => {
   it('invite-only: a stranger can sign in but not create', async () => {
@@ -283,6 +283,10 @@ describe('review hardening', () => {
     await approve(admin.cookie, id);
     expect((await api(null, 'GET', '/api/public/listings?city=Pune&bedrooms=&max_rent=')).json.results).toHaveLength(1);
     expect((await api(null, 'GET', '/browse?city=Pune&bedrooms=&max_rent=')).text).toContain(FULL.title);
+    // A filter that makes no sense is dropped; the others still count.
+    const odd = (await api(null, 'GET', '/browse?city=Goa&sort=unknown')).text;
+    expect(odd).toContain('Homes in Goa');
+    expect(odd).not.toContain(FULL.title);
   });
 
   it('clearing May list survives the next sign-in, even for an ALLOWED_EMAILS address', async () => {
@@ -307,6 +311,75 @@ describe('review hardening', () => {
     expect((await api(f.cookie, 'POST', `/api/listings/${id}/availability`, null as any)).status).toBe(400);
     const photo = (await api(f.cookie, 'GET', `/api/listings/${id}`)).json.photos[0].url;
     expect((await api(f.cookie, 'GET', photo)).headers.get('cache-control')).toBe('private, no-store');
+  });
+});
+
+describe('undo in the owner app', () => {
+  it('is refused once something newer happened to the listing', async () => {
+    const f = await user('friend@example.com');
+    const admin = await user('admin@example.com');
+    const id = await completeListing(f.cookie);
+    await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
+    await approve(admin.cookie, id);
+    const tick = () => new Promise((r) => setTimeout(r, 5)); // revisions are times in ms
+    const move = async (to: string, revision?: string) => (await tick(), api(f.cookie, 'POST', `/api/listings/${id}/availability`, { to, revision }));
+    const rent = async (n: number, revision = '') => (await tick(), api(f.cookie, 'PATCH', `/api/listings/${id}?revision=${encodeURIComponent(revision)}`, { rental: { expectedRent: n } }));
+    // Paused, then marked rented elsewhere: undoing the pause must not put the home back on the site.
+    const paused = (await move('paused')).json;
+    const rented = (await move('rented')).json;
+    expect((await move('available', paused.updatedAt)).status).toBe(409);
+    expect((await api(f.cookie, 'GET', `/api/listings/${id}`)).json.status).toBe('rented');
+    expect((await move('available', rented.updatedAt)).json.status).toBe('published');
+    // The same for the rent.
+    const first = (await rent(40000)).json;
+    const second = (await rent(42000)).json;
+    expect((await rent(30000, first.updatedAt)).status).toBe(409);
+    expect((await rent(40000, second.updatedAt)).json.rental.expectedRent).toBe(40000);
+    // The first change is made on the version the owner sees, so its undo knows what it replaced.
+    expect((await move('paused', first.updatedAt)).status).toBe(409);
+  });
+});
+
+describe('browse', () => {
+  it('gives the size and the monthly cost of each home, and sorts by them', async () => {
+    const [o, a] = [await user('friend@example.com'), await user('admin@example.com')];
+    const add = async (title: string, unit: object, rental: object) => {
+      const id = await completeListing(o.cookie, { title, location: { city: 'Sortville', locality: 'Baner' }, unit: { ...FULL.unit, ...unit }, rental: { ...FULL.rental, ...rental } });
+      await api(o.cookie, 'POST', `/api/listings/${id}/submit`);
+      expect((await approve(a.cookie, id)).status).toBe(200);
+    };
+    await add('Small and cheap', { carpetAreaSqft: 400 }, { expectedRent: 20000 });
+    await add('Large, maintenance on top', { carpetAreaSqft: 1000 }, { expectedRent: 30000, maintenanceMonthly: 3000 });
+    await add('Largest, maintenance included', { carpetAreaSqft: 1100 }, { expectedRent: 50000, maintenanceIncluded: true, maintenanceMonthly: 5000 });
+    const search = async (sort: string) => (await api(null, 'GET', `/api/public/listings?city=Sortville&sort=${sort}`)).json.results;
+    const titles = async (sort: string) => (await search(sort)).map((r: any) => r.title.split(/[ ,]/)[0]);
+    expect((await search('rent')).map((r: any) => [r.area, r.areaKind, r.monthly])).toEqual([[400, 'carpet', 20000], [1000, 'carpet', 33000], [1100, 'carpet', 50000]]);
+    expect(await titles('size')).toEqual(['Largest', 'Large', 'Small']);
+    expect(await titles('space')).toEqual(['Large', 'Largest', 'Small']);
+    expect(await titles('rent&max_rent=32500')).toEqual(['Small']); // the limit counts maintenance too, like the cards
+    expect((await api(null, 'GET', '/browse?city=Sortville&sort=space')).text).toContain('aria-current="true"');
+  });
+
+  it('offers every city with a live home, not only those on this page', async () => {
+    const f = await user('friend@example.com');
+    const admin = await user('admin@example.com');
+    const id = await completeListing(f.cookie, { location: { city: 'Nashik', locality: 'College Road' } });
+    await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
+    await approve(admin.cookie, id);
+    expect((await api(null, 'GET', '/browse?city=Goa')).text).toContain('<option value="Nashik">Nashik</option>');
+  });
+
+  it('offers every city with a live home, past the first hundred', async () => {
+    const f = await user('friend@example.com');
+    await E.DB.batch(
+      Array.from({ length: 120 }, (_, i) => {
+        const n = String(i).padStart(3, '0');
+        return E.DB.prepare(
+          "INSERT INTO listings (id, owner_id, slug, status, city, title, created_at, updated_at, published_at) VALUES (?, ?, ?, 'published', ?, 'Many cities home', ?, ?, ?)",
+        ).bind(`city-${n}`, f.actor.id, `city-${n}`, `Town ${n}`, '2026-01-01', '2026-01-01', '2026-01-01');
+      }),
+    );
+    expect((await api(null, 'GET', '/browse')).text).toContain('<option value="Town 119">Town 119</option>');
   });
 });
 

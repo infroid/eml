@@ -1,3 +1,5 @@
+export { esc, inr } from '../../design/html';
+
 export const now = () => new Date().toISOString();
 export const uuid = () => crypto.randomUUID();
 
@@ -36,14 +38,6 @@ export function fromB64url(s: string) {
   const pad = '='.repeat((4 - (s.length % 4)) % 4);
   const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + pad);
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
-}
-
-export function esc(s: unknown) {
-  return String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-}
-
-export function inr(n: number | null | undefined) {
-  return n == null ? '' : '₹' + new Intl.NumberFormat('en-IN').format(n);
 }
 
 /** Constant-time string compare, for secrets. */

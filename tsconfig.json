@@ -7,10 +7,11 @@
     "types": ["@cloudflare/workers-types"],
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
     "isolatedModules": true
   },
-  "include": ["worker/src", "worker/test", "web/src"]
+  "include": ["design", "worker/src", "worker/test", "web/src"]
 }

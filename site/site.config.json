@@ -3,8 +3,6 @@
   "tagline": "An owner-run rental club. No brokers, no brokerage.",
   "intro": "Pick a city and a type. Every listing comes straight from its owner.",
   "baseUrl": "https://easymylease.in/",
-  "defaultAccent": "#1E5B4B",
-  "defaultAccentDark": "#7FC6AE",
   "contactEmail": "easemylease@infroid.in",
   "contactWhatsapp": "+917007488735",
   "cities": [

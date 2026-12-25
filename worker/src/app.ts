@@ -12,7 +12,7 @@ import { tick } from './services/tick';
 import { checkUsage } from './services/usage';
 import { safeEqual } from './util';
 import { listUsers, setCanList, upsertUser } from './services/users';
-import { browsePage, listingPage, notFoundPage } from './views';
+import { browsePage, listingPage, messagePage, notFoundPage } from './views';
 
 export const app = new Hono<{ Bindings: Env }>();
 
@@ -64,7 +64,7 @@ async function bodyObject(c: any): Promise<Record<string, any>> {
 app.get('/auth/google', (c) => {
   const cfg = configStatus(c.env);
   if (!cfg.googleSignIn || !cfg.sessionSecret) {
-    return c.html('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign-in not ready</title><body style="font:16px system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1>Sign-in is not switched on yet</h1><p>The site owner still has to finish setup. Please try again later.</p><p><a href="/browse">Browse listings</a></p>', 503);
+    return c.html(messagePage('Sign-in is not switched on yet', 'We are still setting it up. Please try again later.'), 503);
   }
   return googleStart(c, c.env, safeNext(c.req.query('next')));
 });
@@ -113,11 +113,12 @@ app.get('/api/public/listings/:slug', (c) => edgeCached(c, 60, async () => c.jso
 
 app.get('/browse', (c) =>
   edgeCached(c, 600, async () => {
-    const q = c.req.query();
-    const f = SearchFilters.safeParse(q);
-    const filters = f.success ? f.data : SearchFilters.parse({});
-    const r = await L.searchPublic(c.env, filters);
-    return c.html(browsePage(r.results, q as Record<string, string>, r.hasMore, filters.page, c.env.BASE_URL));
+    const all = c.req.query();
+    const wrong = new Set(SearchFilters.safeParse(all).error?.issues.map((i) => i.path[0]));
+    const q = Object.fromEntries(Object.entries(all).filter(([k]) => !wrong.has(k))) as Record<string, string>; // a filter we cannot read is dropped, and not shown as chosen
+    const filters = SearchFilters.parse(q);
+    const [r, cities] = await Promise.all([L.searchPublic(c.env, filters), L.liveCities(c.env)]);
+    return c.html(browsePage(r.results, cities, q, r.hasMore, filters.page, c.env.BASE_URL));
   }),
 );
 app.get('/sitemap-listings.xml', (c) =>
@@ -175,14 +176,14 @@ app.get('/media/:listingId/:photoId', async (c) => {
 app.get('/api/listings', async (c) => c.json(await L.myListings(c.env, await actorOr401(c))));
 app.post('/api/listings', async (c) => c.json(await L.createListing(c.env, await actorOr401(c), await c.req.json().catch(() => null)), 201));
 app.get('/api/listings/:id', async (c) => c.json(await L.getOwnerListing(c.env, await actorOr401(c), c.req.param('id'))));
-app.patch('/api/listings/:id', async (c) => c.json(await L.updateListing(c.env, await actorOr401(c), c.req.param('id'), await c.req.json().catch(() => null))));
+app.patch('/api/listings/:id', async (c) => c.json(await L.updateListing(c.env, await actorOr401(c), c.req.param('id'), await c.req.json().catch(() => null), c.req.query('revision'))));
 app.delete('/api/listings/:id', async (c) => c.json(await L.archiveListing(c.env, await actorOr401(c), c.req.param('id'))));
 app.post('/api/listings/:id/submit', async (c) => c.json(await L.submitListing(c.env, await actorOr401(c), c.req.param('id'))));
 app.post('/api/listings/:id/confirm', async (c) => c.json(await L.confirmStillAvailable(c.env, await actorOr401(c), c.req.param('id'))));
 app.post('/api/listings/:id/availability', async (c) => {
   const b = await bodyObject(c);
   if (b.to !== 'available' && b.to !== 'paused' && b.to !== 'rented') throw new HttpError(400, 'invalid_input', 'to must be available, paused or rented');
-  return c.json(await L.setAvailability(c.env, await actorOr401(c), c.req.param('id'), b.to));
+  return c.json(await L.setAvailability(c.env, await actorOr401(c), c.req.param('id'), b.to, typeof b.revision === 'string' ? b.revision : undefined));
 });
 app.post('/api/listings/:id/photos', async (c) => {
   const actor = await actorOr401(c);

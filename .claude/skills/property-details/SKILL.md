@@ -122,5 +122,5 @@ properties/<slug>/media/
   `sources`. They are shown publicly in an open "Society and emergency contacts" section, so
   leave out personal numbers (committee members, builder relationship managers) and anything
   from the builder dispute file. Re-check each listing round, since numbers change.
-- `theme`: `accent`/`accentDark` colours, plus `flatFeatures` and `societyFeatures`:
-  short icon tiles (`{icon, label}`, label 2-3 words) for the property page.
+- `theme`: `flatFeatures` and `societyFeatures`: short labels (`{icon, label}`, label 2-3
+  words) for the property page. `accent` colours are no longer used: every page shares one look.

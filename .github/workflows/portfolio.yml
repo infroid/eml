@@ -2,10 +2,10 @@ name: Property portfolio
 
 on:
   pull_request:
-    paths: ['properties/**', 'schema/**', 'site/**', 'scripts/**', 'package*.json', '.github/workflows/portfolio.yml']
+    paths: ['properties/**', 'schema/**', 'site/**', 'design/**', 'brand/**', 'scripts/**', 'package*.json', '.github/workflows/portfolio.yml']
   push:
     branches: [master]
-    paths: ['properties/**', 'schema/**', 'site/**', 'scripts/**', 'package*.json', '.github/workflows/portfolio.yml']
+    paths: ['properties/**', 'schema/**', 'site/**', 'design/**', 'brand/**', 'scripts/**', 'package*.json', '.github/workflows/portfolio.yml']
   workflow_dispatch:
 
 permissions:

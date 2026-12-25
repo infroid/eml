@@ -6,7 +6,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { z } from 'zod';
 import { type Actor, type Env, HttpError } from './env';
 import { assertAdmin } from './permissions';
-import { ListingInput, ListingPatch, SearchFilters, CATEGORIES, FURNISHING } from './schemas';
+import { ListingInput, ListingPatch, SearchFilters, CATEGORIES, FURNISHING, SORTS } from './schemas';
 import {
   archiveListing, confirmStillAvailable, createListing, getListingForActor, getOwnerListing, myListings,
   searchPublic, setAvailability, submitListing, suggestRent, updateListing, MAX_PHOTO_BYTES,
@@ -86,7 +86,8 @@ export function buildMcpServer(env: Env, actor: Actor, scopes: string[]) {
     inputSchema: {
       city: z.string().optional(), category: z.enum(CATEGORIES).optional(), bedrooms: z.number().int().optional(),
       furnishing: z.enum(FURNISHING).optional(), min_rent: z.number().int().optional(), max_rent: z.number().int().optional(),
-      q: z.string().optional().describe('Matches title, society or locality'), page: z.number().int().optional(),
+      q: z.string().optional().describe('Matches title, society or locality'),
+      sort: z.enum(SORTS).optional().describe('new = newest first, rent = lowest monthly cost, size = largest carpet area, space = most carpet area for the money'), page: z.number().int().optional(),
     },
     annotations: read,
   }, (args) => run(async () => searchPublic(env, SearchFilters.parse(args)))());
