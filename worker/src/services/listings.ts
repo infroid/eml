@@ -502,7 +502,7 @@ export async function approveListing(env: Env, actor: Actor, id: string, revisio
     env.DB.prepare('INSERT INTO audit (at, actor_id, via, action, listing_id, detail) SELECT ?, ?, ?, ?, ?, NULL WHERE changes() > 0').bind(t, actor.id, actor.via, edited ? 'approve_edit' : 'approve', id),
     ...settlePhotos(env, id, true),
   ]);
-  if (!res.meta.changes) throw new HttpError(409, 'changed', 'The owner changed this listing after you opened it. Reload the queue and review the new version.');
+  if (!res.meta.changes) throw new HttpError(409, 'changed', 'The owner changed this home after you opened it. Read the new version first.');
   await deleteBytes(env, id, gone);
   return ownerView((await rowById(env, id))!, await photosFor(env, id));
 }

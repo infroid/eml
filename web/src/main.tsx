@@ -59,11 +59,11 @@ function App() {
   const editing = page === 'new' || page === 'edit';
   return (
     <Shell
-      links={[{ label: 'My homes', href: '#/', on: !page }, ...(admin ? [{ label: 'Review', href: '#/admin', on: page === 'admin' }] : [])]}
+      links={[{ label: 'My homes', href: '#/', on: !page }, ...(admin ? [{ label: 'Waiting', href: '#/admin', on: page === 'admin' }] : [])]}
       menu={[{ label: 'Public site', icon: 'eye', href: '/browse' }, { label: 'Sign out', icon: 'out', onClick: signOut }]}
     >
       {outErr && <Notice tone="wrong" title="Could not sign out">{outErr}</Notice>}
-      {editing ? <Editor key={page === 'edit' ? id : 'new'} id={page === 'edit' ? id : undefined} me={me} /> : page === 'admin' && admin ? <Admin /> : <Dashboard me={me} />}
+      {editing ? <Editor key={page === 'edit' ? id : 'new'} id={page === 'edit' ? id : undefined} me={me} /> : page === 'admin' && admin ? <Admin me={me} id={id} /> : <Dashboard />}
     </Shell>
   );
 }

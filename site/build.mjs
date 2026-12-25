@@ -227,7 +227,7 @@ ${D.keptHomes()}
 <section class="eml-wrap eml-section" aria-labelledby="why"><h2 class="eml-heading eml-gap" id="why">Three things you can count on</h2><ul class="eml-cells c3">${[
       [F.keys(), 'The owner, not a broker', 'You talk to the person who owns the home. There is no brokerage, for you or for them.'],
       [F.stamp(), 'Read by a person', 'We check every listing by hand before it goes live.'],
-      [F.days(), 'Still open', 'Every 30 days we ask the owner whether the home is still free.'],
+      [F.days(), 'Still open', 'Once a home is let, its owner takes it off the list with one tap.'],
     ].map((x) => D.cell(...x)).join('')}</ul></section>
 <div class="eml-wrap eml-section">${D.offer(F.cutaway(), 'Have a home to let?', 'List it yourself, free. Tenants come straight to you.', D.button('List your home', { href: '/app/', variant: 'primary', size: 'lg' }) + D.button('How it works', { href: `${up}owners/`, variant: 'plain', size: 'lg' }))}</div>`,
   });
@@ -301,7 +301,7 @@ function privacyPage() {
   const sections = [
     ['Browsing', ['You can browse listings without an account.', 'We do not run ads or advertising trackers.', 'Homes you save are kept in your browser only. We do not see them.', 'Pages load fonts from Google Fonts, maps from Google Maps and videos from YouTube, so Google receives your IP address when they load.']],
     ['Signing in with Google', ['We receive your name, e-mail address and basic Google profile. We store only your name and e-mail address, with your account role and sign-in times.', 'We use them only to sign you in, show who owns a listing and run your account.', 'We do not get your Google password, Gmail, contacts or files.', 'We do not sell Google data, use it for ads or share it, except with the hosting provider below or if the law requires it.']],
-    ['Listing a property', ['We store the details and photos you add. Approved listings are public.', 'Your phone number is public only if you choose to publish it. Flat number and private notes are not shown publicly.', 'We keep a log of actions on listings, such as edits and approvals.']],
+    ['Listing a property', ['We store the details and photos you add. Approved listings are public.', 'Your phone number is public only if you choose to publish it. Flat number and private notes are not shown publicly.', 'We keep a log of actions on listings and accounts, such as edits, approvals, a new role or a block.']],
     ['Connecting an AI app', ['If you connect an app such as Claude, it can read or draft your listings within the access you approve. That app then handles the data under its own policy.']],
     ['Cookies', ['We use one cookie to keep you signed in, for up to 30 days, and a short-lived one while you sign in.']],
     ['Where data is kept', ['The site and its database run on Cloudflare, which processes data for us and may do so outside India.']],
