@@ -310,6 +310,41 @@ describe('review hardening', () => {
   });
 });
 
+describe('undo in the owner app', () => {
+  it('is refused once something newer happened to the listing', async () => {
+    const f = await user('friend@example.com');
+    const admin = await user('admin@example.com');
+    const id = await completeListing(f.cookie);
+    await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
+    await approve(admin.cookie, id);
+    const tick = () => new Promise((r) => setTimeout(r, 5)); // revisions are times in ms
+    const move = async (to: string, revision?: string) => (await tick(), api(f.cookie, 'POST', `/api/listings/${id}/availability`, { to, revision }));
+    const rent = async (n: number, revision = '') => (await tick(), api(f.cookie, 'PATCH', `/api/listings/${id}?revision=${encodeURIComponent(revision)}`, { rental: { expectedRent: n } }));
+    // Paused, then marked rented elsewhere: undoing the pause must not put the home back on the site.
+    const paused = (await move('paused')).json;
+    const rented = (await move('rented')).json;
+    expect((await move('available', paused.updatedAt)).status).toBe(409);
+    expect((await api(f.cookie, 'GET', `/api/listings/${id}`)).json.status).toBe('rented');
+    expect((await move('available', rented.updatedAt)).json.status).toBe('published');
+    // The same for the rent.
+    const first = (await rent(40000)).json;
+    const second = (await rent(42000)).json;
+    expect((await rent(30000, first.updatedAt)).status).toBe(409);
+    expect((await rent(40000, second.updatedAt)).json.rental.expectedRent).toBe(40000);
+  });
+});
+
+describe('browse', () => {
+  it('offers every city with a live home, not only those on this page', async () => {
+    const f = await user('friend@example.com');
+    const admin = await user('admin@example.com');
+    const id = await completeListing(f.cookie, { location: { city: 'Nashik', locality: 'College Road' } });
+    await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
+    await approve(admin.cookie, id);
+    expect((await api(null, 'GET', '/browse?city=Goa')).text).toContain('<option value="Nashik">Nashik</option>');
+  });
+});
+
 describe('contact method', () => {
   it('needs a published phone or a portal link to submit', async () => {
     const f = await user('friend@example.com');

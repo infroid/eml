@@ -77,8 +77,8 @@ export function Choice({ label, options, value, onValue }: { label: string; opti
     })}</div></fieldset>
   );
 }
-export const Checkbox = ({ label, hint, checked, onValue }: { label: string; hint?: string; checked: boolean; onValue: (v: boolean) => void }) => (
-  <label class="eml-check"><input type="checkbox" checked={checked} onChange={(e) => onValue(e.currentTarget.checked)} /><span>{label}{hint && <span class="eml-hint" style="display:block">{hint}</span>}</span></label>
+export const Checkbox = ({ label, hint, checked, disabled, onValue }: { label: string; hint?: string; checked: boolean; disabled?: boolean; onValue: (v: boolean) => void }) => (
+  <label class="eml-check"><input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onValue(e.currentTarget.checked)} /><span>{label}{hint && <span class="eml-hint" style="display:block">{hint}</span>}</span></label>
 );
 
 // ---------- messages ----------

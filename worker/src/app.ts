@@ -116,8 +116,8 @@ app.get('/browse', (c) =>
     const q = c.req.query();
     const f = SearchFilters.safeParse(q);
     const filters = f.success ? f.data : SearchFilters.parse({});
-    const r = await L.searchPublic(c.env, filters);
-    return c.html(browsePage(r.results, q as Record<string, string>, r.hasMore, filters.page, c.env.BASE_URL));
+    const [r, cities] = await Promise.all([L.searchPublic(c.env, filters), L.liveCities(c.env)]);
+    return c.html(browsePage(r.results, cities, q as Record<string, string>, r.hasMore, filters.page, c.env.BASE_URL));
   }),
 );
 app.get('/sitemap-listings.xml', (c) =>
@@ -175,14 +175,14 @@ app.get('/media/:listingId/:photoId', async (c) => {
 app.get('/api/listings', async (c) => c.json(await L.myListings(c.env, await actorOr401(c))));
 app.post('/api/listings', async (c) => c.json(await L.createListing(c.env, await actorOr401(c), await c.req.json().catch(() => null)), 201));
 app.get('/api/listings/:id', async (c) => c.json(await L.getOwnerListing(c.env, await actorOr401(c), c.req.param('id'))));
-app.patch('/api/listings/:id', async (c) => c.json(await L.updateListing(c.env, await actorOr401(c), c.req.param('id'), await c.req.json().catch(() => null))));
+app.patch('/api/listings/:id', async (c) => c.json(await L.updateListing(c.env, await actorOr401(c), c.req.param('id'), await c.req.json().catch(() => null), c.req.query('revision'))));
 app.delete('/api/listings/:id', async (c) => c.json(await L.archiveListing(c.env, await actorOr401(c), c.req.param('id'))));
 app.post('/api/listings/:id/submit', async (c) => c.json(await L.submitListing(c.env, await actorOr401(c), c.req.param('id'))));
 app.post('/api/listings/:id/confirm', async (c) => c.json(await L.confirmStillAvailable(c.env, await actorOr401(c), c.req.param('id'))));
 app.post('/api/listings/:id/availability', async (c) => {
   const b = await bodyObject(c);
   if (b.to !== 'available' && b.to !== 'paused' && b.to !== 'rented') throw new HttpError(400, 'invalid_input', 'to must be available, paused or rented');
-  return c.json(await L.setAvailability(c.env, await actorOr401(c), c.req.param('id'), b.to));
+  return c.json(await L.setAvailability(c.env, await actorOr401(c), c.req.param('id'), b.to, typeof b.revision === 'string' ? b.revision : undefined));
 });
 app.post('/api/listings/:id/photos', async (c) => {
   const actor = await actorOr401(c);

@@ -102,6 +102,7 @@ const toCard = (l, up) => ({
 const newestFirst = (a, b) => b.available - a.available || b.updated.localeCompare(a.updated);
 
 // ---------- property page ----------
+const labels = (a) => (a?.length ? a.map((f) => f.label) : null); // an empty list means: use the full one
 const PLACE = { work: 3, school: 2, hospital: 2, shopping: 2, transit: 2, leisure: 2 }; // how many of each kind to show
 
 function propertyPage({ slug, property: p, listings }) {
@@ -169,8 +170,8 @@ function propertyPage({ slug, property: p, listings }) {
       photos: D.arrange(imgs.map((i) => ({ src: `media/${i.file}`, alt: i.alt, room: i.room }))),
       videos: p.media.videos,
       unit: u, rental: r, project: proj,
-      inside: th.flatFeatures?.map((f) => f.label) ?? u.furnishingItems ?? [],
-      society: { name: proj.name, amenities: th.societyFeatures?.map((f) => f.label) ?? p.amenities.society },
+      inside: labels(th.flatFeatures) ?? u.furnishingItems ?? [],
+      society: { name: proj.name, amenities: labels(th.societyFeatures) ?? p.amenities.society },
       nearby: near, nearbyNote: near.some((n) => has(n.travelMinutes)) ? checked('Driving times from Google Maps', sourceDate('location.nearby')) : undefined,
       folds, after: map,
       phone, portals: live.map((l) => ({ name: D.PORTALS[l.platform] ?? l.platform, url: l.url })),

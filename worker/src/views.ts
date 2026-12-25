@@ -12,10 +12,10 @@ const { esc } = D;
 const page = (o: Omit<D.PageOptions, 'logo' | 'version'>) => D.page({ logo: LOGO, version: DESIGN, ...o });
 const TYPES = SITE.categories.map((c): [string, string] => [c.slug, c.name]);
 
-export function browsePage(items: Item[], q: Record<string, string>, hasMore: boolean, pageNo: number, baseUrl: string) {
+export function browsePage(items: Item[], cities: string[], q: Record<string, string>, hasMore: boolean, pageNo: number, baseUrl: string) {
   const configured = SITE.cities.map((c) => c.name);
   const known = new Set(configured.map((c) => c.toLowerCase()));
-  const others = [...new Set(items.map((i) => i.city ?? ''))].filter((c) => c && !known.has(c.toLowerCase()));
+  const others = cities.filter((c) => !known.has(c.toLowerCase()));
   const city = [...configured, ...others].find((c) => c.toLowerCase() === q.city?.trim().toLowerCase()) ?? D.cap(q.city?.trim());
   const type = q.category && q.category !== 'residential' ? SITE.categories.find((c) => c.slug === q.category)?.name : undefined;
   const heading = `${type ?? 'Homes'}${city ? ` in ${city}` : ' from owners'}`;
@@ -83,7 +83,7 @@ export function listingPage(l: Public, baseUrl: string, previewStatus?: string) 
       notice,
       phone, portals: (l.portalLinks as { platform: string; url: string }[]).map((p) => ({ name: D.PORTALS[p.platform] ?? 'another site', url: p.url })),
       open, state: open ? undefined : 'Not live',
-      saveAs: previewStatus ? undefined : { url, photo: l.photos[0]?.url ?? null, name: l.title, detail: where, rent: rent ?? null },
+      saveAs: previewStatus ? undefined : { url, slug: l.slug, photo: l.photos[0]?.url ?? null, name: l.title, detail: where, rent: rent ?? null },
     }),
   });
 }

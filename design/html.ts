@@ -58,16 +58,19 @@ export const band = (mark: string, title: string, body: string, action: string) 
   `<section class="eml-band">${mark}<h2 class="eml-heading">${esc(title)}</h2><p>${esc(body)}</p>${action}</section>`;
 
 // ---------- homes ----------
+const saveData = (h: Card) => esc(JSON.stringify({ slug: h.slug, url: h.url, name: h.name, detail: h.detail, photo: h.photo }));
+/** Marks which home a card shows, so page.ts can match it with the live listings. A badge means it is not open. */
+const which = (h: Card) => (h.slug ? ` data-${h.badge ? 'closed' : 'slug'}="${esc(h.slug)}"` : '');
 const save = (h: Card) =>
-  h.save === false ? '' : `<button type="button" class="eml-iconbtn eml-save" aria-pressed="false" aria-label="Save ${esc(h.name)}" data-save="${esc(JSON.stringify({ url: h.url, name: h.name, detail: h.detail, photo: h.photo }))}" hidden>${icon('heart')}</button>`;
+  h.save === false ? '' : `<button type="button" class="eml-iconbtn eml-save" aria-pressed="false" aria-label="Save ${esc(h.name)}" data-save="${saveData(h)}" hidden>${icon('heart')}</button>`;
 const photoBox = (h: Card, eager: boolean) => `<div class="eml-photo">${h.photo ? `<img src="${esc(h.photo)}" alt="${esc(h.alt)}" loading="${eager ? 'eager' : 'lazy'}">` : icon('home', 40)}</div>`;
 const rentLine = (h: Card) => (h.rent == null ? 'Rent on request' : `${inr(h.rent)} a month`);
 
 export function homeCard(h: Card, { level = 3, eager = false } = {}) {
-  return `<article class="${cx('eml-home', h.shape)}"${h.slug ? ` data-slug="${esc(h.slug)}"` : ''}><a href="${esc(h.url)}">${photoBox(h, eager)}<h${level} class="eml-subheading">${esc(h.name)}</h${level}><p class="eml-soft">${esc(h.detail)}</p>${h.badge ? '' : `<p class="rent">${rentLine(h)}</p>`}</a>${h.badge ? badge(h.badge) : save(h)}</article>`;
+  return `<article class="${cx('eml-home', h.shape)}"${which(h)}><a href="${esc(h.url)}">${photoBox(h, eager)}<h${level} class="eml-subheading">${esc(h.name)}</h${level}><p class="eml-soft">${esc(h.detail)}</p>${h.badge ? '' : `<p class="rent">${rentLine(h)}</p>`}</a>${h.badge ? badge(h.badge) : save(h)}</article>`;
 }
 export function photoHero(h: Card) {
-  return `<article class="eml-hero"><a href="${esc(h.url)}">${photoBox(h, true)}<div class="info"><h2 class="eml-subheading">${esc(h.name)}</h2><p class="eml-soft">${esc(h.detail)}</p><p class="rent">${h.badge ? esc(h.badge) : rentLine(h)}</p></div></a>${h.badge ? '' : save(h)}</article>`;
+  return `<article class="eml-hero"${which(h)}><a href="${esc(h.url)}">${photoBox(h, true)}<div class="info"><h2 class="eml-subheading">${esc(h.name)}</h2><p class="eml-soft">${esc(h.detail)}</p><p class="rent">${h.badge ? esc(h.badge) : rentLine(h)}</p></div></a>${h.badge ? '' : save(h)}</article>`;
 }
 
 // ---------- search ----------
@@ -118,7 +121,7 @@ export function gallery(photos: Photo[]) {
   const extra = n - 8;
   return `<div class="eml-gallery${n === 1 ? ' one' : ''}" data-gallery="${esc(JSON.stringify(photos))}"><div class="eml-photo main"><img src="${esc(photos[0].src)}" alt="${esc(photos[0].alt)}" fetchpriority="high"><button type="button" class="count" data-open hidden>${icon('photo', 18)}<span>${esc(photos[0].alt)}, 1 of ${n}</span></button></div>${n > 1
     ? `<div class="thumbs">${photos.slice(0, 8).map((p, i) => `<a href="${esc(p.src)}" data-show="${i}"${i === 7 && extra > 0 ? ' data-open' : ''}${i === 0 ? ' aria-current="true"' : ''} aria-label="${i === 7 && extra > 0 ? `See all ${n} photos` : `Show photo: ${esc(p.alt)}`}"><img src="${esc(p.src)}" alt="" loading="lazy">${i === 7 && extra > 0 ? `<span>+${extra}</span>` : ''}</a>`).join('')}</div>`
-    : ''}</div>`;
+    : ''}</div>${extra > 0 ? `<noscript><p class="eml-copy">More photos: ${photos.slice(8).map((p) => link(p.alt || 'Photo', p.src)).join(', ')}</p></noscript>` : ''}`;
 }
 /** A YouTube video that loads only when it is played. */
 export const video = (v: { youtubeId: string; title?: string | null }) =>
@@ -152,7 +155,7 @@ export function homeBody(h: HomeView) {
   const call = h.phone ? button('Call the owner', { href: `tel:${h.phone.replace(/[^\d+]/g, '')}`, variant: h.open ? 'primary' : undefined, size: 'lg', wide: true, icon: 'phone' }) : '';
   const also = h.portals.map((x) => link(x.name, x.url, 'rel="noopener"'));
   const portals = also.length ? `<p class="also eml-small eml-soft">${h.phone ? 'Also on' : 'Reach the owner on'} ${also.length > 1 ? `${also.slice(0, -1).join(', ')} and ${also.at(-1)}` : also[0]}</p>` : '';
-  const saveBtn = h.saveAs ? `<button type="button" class="eml-btn eml-btn-lg eml-btn-wide" aria-pressed="false" data-save="${esc(JSON.stringify({ url: h.saveAs.url, name: h.saveAs.name, detail: h.saveAs.detail, photo: h.saveAs.photo }))}" hidden>${icon('heart')}<span>Save</span></button>` : '';
+  const saveBtn = h.saveAs ? `<button type="button" class="eml-btn eml-btn-lg eml-btn-wide" aria-pressed="false" data-save="${saveData(h.saveAs)}" hidden>${icon('heart')}<span>Save</span></button>` : '';
   const panel = `<aside class="eml-stick side"><div class="eml-rent" role="group" aria-label="Rent and contact">${h.state ? badge(h.state) : ''}<span class="eml-price">${r.expectedRent == null ? 'On request' : inr(r.expectedRent)}</span><p>${r.expectedRent == null ? 'Ask the owner about the rent' : note}</p>${terms}<div class="actions">${call}${h.open ? saveBtn : button('See open homes', { href: '/browse', size: 'lg', wide: true })}</div>${portals}${!h.phone && !also.length ? '<p class="also eml-small eml-soft">The owner has not added a way to reach them yet.</p>' : ''}</div></aside>`;
   const home = facts([
     ['Home', u.configuration],

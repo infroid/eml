@@ -51,7 +51,8 @@ distances, costs, papers, living here, useful numbers, map. Empty fields are hid
 1. **Check data first.** `npm run validate`. Fix errors before building.
 2. **Build.** `npm run build` (validates, then writes `dist/`).
 3. **Preview.** `npm run dev` and open `http://localhost:4173/`, `/<city>/`, `/owners/` and
-   `/<slug>/` (search needs the Worker: `npm run dev:worker`). In a cloud session, screenshot with
+   `/<slug>/`. That server has files only: to check search and live homes, run
+   `npm run build:pages`, then `npm run dev:worker`, and open `http://localhost:8788/`. In a cloud session, screenshot with
    Playwright at 1440 px and 390 px, in day and evening colours, and check:
    - no horizontal scroll at 390 px
    - rent panel and facts show the right numbers

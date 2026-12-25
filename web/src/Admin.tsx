@@ -13,7 +13,7 @@ export function Admin() {
   const [err, setErr] = useState('');
   const [toast, setToast] = useState('');
   const [at, setAt] = useState(0);
-  const [note, setNote] = useState<string | null>(null); // open while a string
+  const [back, setBack] = useState<{ id: string; title: string; note: string } | null>(null); // the send-back dialog, tied to the home it was opened for
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const load = async () => {
@@ -26,6 +26,7 @@ export function Admin() {
   useEffect(() => void load(), []);
   // Show the error, and reload so a stale queue (another admin acted, or the owner edited) is replaced by the current one.
   const act = async (fn: () => Promise<unknown>, done = '') => {
+    if (busy) return;
     setErr(''); setBusy(true);
     try { await fn(); setToast(done); } catch (e: any) { setErr(e.message); window.scrollTo(0, 0); }
     await load(); setBusy(false);
@@ -34,12 +35,12 @@ export function Admin() {
   const left = queue?.length ?? 0;
   // Approval names the exact version on screen; if the owner changed it since, the server refuses.
   const approve = () => act(() => api('POST', `/api/admin/listings/${l.id}/approve`, { revision: l.updatedAt }), `Approved. ${l.title} is live.`).then(() => window.scrollTo(0, 0));
-  const close = () => (setNote(null), setTried(false));
+  const close = () => (setBack(null), setTried(false));
   const reject = async () => {
-    if (!note?.trim()) return setTried(true);
-    const text = note.trim();
+    if (!back?.note.trim()) return setTried(true);
+    const { id, note } = back;
     close();
-    await act(() => api('POST', `/api/admin/listings/${l.id}/reject`, { note: text }), 'Sent back to the owner with your note.');
+    await act(() => api('POST', `/api/admin/listings/${id}/reject`, { note: note.trim() }), 'Sent back to the owner with your note.');
   };
   const toggle = (u: any) => act(() => api('POST', `/api/admin/users/${u.id}/can-list`, { value: !u.can_list }), `${u.email} ${u.can_list ? 'can no longer' : 'can now'} list homes.`);
   const u = l?.unit ?? {}, r = l?.rental ?? {};
@@ -68,19 +69,19 @@ export function Admin() {
             {(l.highlights?.length > 0 || l.amenities?.unit?.length > 0 || l.amenities?.society?.length > 0) && <More title="Highlights and amenities"><Facts rows={[['Highlights', list(l.highlights)], ['In the home', list(l.amenities?.unit)], ['In the society', list(l.amenities?.society)]]} /></More>}</section>
           <section><h2 class="eml-heading">What stays private</h2><Facts rows={[['Flat number', l.flatNumber ?? 'Not given'], ['Phone number', l.contact?.publishPhone ? null : (l.contact?.phone ?? 'Not given')], ['Owner’s email', l.ownerEmail], ['Notes', l.notes ?? 'None']]} /></section></div>
           <aside class="eml-stick eml-rent"><h2 class="eml-heading">Ready to go live?</h2><p class="eml-soft eml-gap">{l.contact?.publishPhone ? `The owner chose to show the phone number ${l.contact.phone}. Approving agrees to that.` : 'The phone number stays private.'}</p>
-            <div class="actions"><Button variant="primary" size="lg" wide icon="check" busy={busy} onClick={approve}>Approve and publish</Button><Button size="lg" wide disabled={busy} onClick={() => setNote('')}>Send back with a note</Button><Button size="lg" wide href={`/l/${l.slug}/preview`} target="_blank">See the full page</Button>
+            <div class="actions"><Button variant="primary" size="lg" wide icon="check" busy={busy} onClick={approve}>Approve and publish</Button><Button size="lg" wide disabled={busy} onClick={() => setBack({ id: l.id, title: l.title, note: '' })}>Send back with a note</Button><Button size="lg" wide href={`/l/${l.slug}/preview`} target="_blank">See the full page</Button>
               {left > 1 && <Button variant="plain" wide disabled={busy} onClick={() => (setAt((at + 1) % left), window.scrollTo(0, 0))}>Look at the next one</Button>}</div></aside></div></div>
       )}
-      <section class="eml-section"><div class="eml-split s75"><div class="parts"><h2 class="eml-heading">People</h2><Table caption="People who can sign in" columns={['Person', 'Role', 'May list homes']} rows={users.map((x) => ({ key: x.id, cells: [x.email, cap(x.role), <Checkbox label={x.can_list ? 'Yes' : 'No'} checked={!!x.can_list} onValue={() => toggle(x)} />] }))} /></div>
+      <section class="eml-section"><div class="eml-split s75"><div class="parts"><h2 class="eml-heading">People</h2><Table caption="People who can sign in" columns={['Person', 'Role', 'May list homes']} rows={users.map((x) => ({ key: x.id, cells: [x.email, cap(x.role), <Checkbox label={x.can_list ? 'Yes' : 'No'} checked={!!x.can_list} disabled={busy} onValue={() => toggle(x)} />] }))} /></div>
         <div class="eml-stack"><h2 class="eml-heading">Free limits today</h2>
           {!usage?.configured && <p class="eml-soft">{usage?.note ?? 'Loading'}</p>}
           {usage?.lines?.map((x: any) => <Meter key={x.metric} label={NAMES[x.metric] ?? x.metric} used={x.used} limit={x.limit} status={x.status} />)}
           {usage?.errors?.length > 0 && <p class="eml-hint">Could not read: {usage.errors.join('; ')}</p>}
           {usage?.configured && usage.note && <p class="eml-hint">{usage.note}</p>}</div></div></section>
-      {note !== null && l && (
+      {back && (
         <Dialog title="Send it back?" onClose={close} actions={<><Button onClick={close}>Keep reviewing</Button><Button variant="primary" onClick={reject}>Send back</Button></>}>
-          <p class="eml-soft">{l.title} stays off the site. The owner sees your note and can send it again.</p>
-          <TextField label="What should they fix?" multiline value={note} onValue={setNote} error={tried && !note.trim() ? 'Write a line first. The owner needs to know what to change.' : undefined} />
+          <p class="eml-soft">{back.title} stays off the site. The owner sees your note and can send it again.</p>
+          <TextField label="What should they fix?" multiline value={back.note} onValue={(note) => setBack({ ...back, note })} error={tried && !back.note.trim() ? 'Write a line first. The owner needs to know what to change.' : undefined} />
         </Dialog>
       )}
       {toast && <Toast onDone={() => setToast('')}>{toast}</Toast>}

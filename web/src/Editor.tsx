@@ -202,6 +202,7 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
           {group('The home', '', <>
             <Choice label="Size" options={SIZES.includes(f.configuration) || !f.configuration ? SIZES : [...SIZES, f.configuration]} value={f.configuration} onValue={(v) => setF({ ...f, configuration: v, bedrooms: bedroomsOf(v) })} />
             <Choice label="Furnishing" options={FURNISHING} value={f.furnishing} onValue={put('furnishing')} />
+            {bedroomsOf(f.configuration) === '' && <div class="eml-form pair"><NumberField label="Bedrooms" {...text('bedrooms')} /></div>}
             <div class="eml-form pair">{balconied
               ? <TextField label="Carpet with balconies" suffix="sq ft" disabled value={sqft(balconied)!.replace(' sq ft', '')} onValue={() => {}} />
               : <NumberField label="Carpet area" suffix="sq ft" {...text('carpet')} />}<NumberField label="Bathrooms" {...text('bathrooms')} /></div></>)}

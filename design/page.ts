@@ -1,6 +1,6 @@
 // The small script on tenant pages: gallery and photo viewer, videos, saved homes, live homes on the static pages.
 // Every page works without it: photos and videos are links, search is a plain form.
-import { type Card, type Photo, homeCard } from './html.ts';
+import { type Card, type Photo, homeCard, photoHero } from './html.ts';
 
 const $$ = <T extends Element = HTMLElement>(sel: string, root: Pick<ParentNode, 'querySelectorAll'> = document) => [...root.querySelectorAll<T>(sel)];
 
@@ -77,8 +77,10 @@ for (const a of $$<HTMLAnchorElement>('[data-video]'))
   });
 
 // ---------- saved homes: kept in this browser only ----------
-interface Saved { url: string; name: string; detail: string; photo: string | null }
+interface Saved { slug?: string; url: string; name: string; detail: string; photo: string | null }
 const KEY = 'eml-saved';
+/** One home can have two addresses: its own page here and its listing page. The slug is the same on both. */
+const same = (a: Saved, b: Saved) => (a.slug && b.slug ? a.slug === b.slug : absolute(a.url) === absolute(b.url));
 const absolute = (u: string | null) => (u ? new URL(u, location.href).pathname : null);
 const read = (): Saved[] => {
   try { const v = JSON.parse(localStorage.getItem(KEY) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
@@ -87,7 +89,7 @@ const write = (v: Saved[]) => { try { localStorage.setItem(KEY, JSON.stringify(v
 function drawSaved() {
   const saved = read();
   for (const b of $$<HTMLButtonElement>('[data-save]')) {
-    const on = saved.some((s) => s.url === absolute(JSON.parse(b.dataset.save!).url));
+    const on = saved.some((s) => same(s, JSON.parse(b.dataset.save!)));
     b.hidden = false;
     b.setAttribute('aria-pressed', String(on));
     const word = b.querySelector('span');
@@ -110,7 +112,7 @@ document.addEventListener('click', (e) => {
   s.url = absolute(s.url)!;
   s.photo = absolute(s.photo);
   const all = read();
-  const rest = all.filter((x) => x.url !== s.url);
+  const rest = all.filter((x) => !same(x, s));
   if (write(rest.length < all.length ? rest : [s, ...all].slice(0, 50))) drawSaved();
 });
 
@@ -122,13 +124,24 @@ async function live(box: HTMLElement) {
   const here = new Set($$('[data-slug]').map((c) => c.dataset.slug));
   const room = Number(box.dataset.max ?? 12) - box.children.length;
   const shapes = ['', '', 'wide', 'tall'];
-  const cards = results
+  const homes = results
     .filter((l) => !here.has(l.slug))
-    .slice(0, Math.max(0, room))
-    .map((l, i): Card => ({ url: `/l/${l.slug}`, slug: l.slug, photo: l.cover, alt: '', name: l.title, detail: [l.locality, l.city].filter(Boolean).join(', '), rent: l.rent, shape: box.classList.contains('eml-stagger') ? shapes[(box.children.length + i) % 4] : '' }));
-  if (!cards.length) return;
-  box.insertAdjacentHTML('beforeend', cards.map((c) => homeCard(c)).join(''));
-  for (const el of $$('[data-live-show]')) el.hidden = false;
+    .map((l): Card => ({ url: `/l/${l.slug}`, slug: l.slug, photo: l.cover, alt: '', name: l.title, detail: [l.locality, l.city].filter(Boolean).join(', '), rent: l.rent }));
+  // The page was built when a home was rented or paused, and it is open again: the live version replaces that card.
+  const closed = new Map($$('[data-closed]').map((c) => [c.dataset.closed, c]));
+  const inHero = homes.find((h) => closed.get(h.slug)?.matches('.eml-hero'));
+  if (inHero) closed.get(inHero.slug)!.outerHTML = photoHero(inHero);
+  const cards = homes.filter((h) => h !== inHero).slice(0, Math.max(0, room));
+  for (const h of cards) {
+    const old = closed.get(h.slug);
+    const section = old?.closest<HTMLElement>('.eml-section');
+    old?.remove();
+    if (section && !section.querySelector('.eml-home')) section.hidden = true;
+  }
+  if (!cards.length && !inHero) return;
+  const stagger = box.classList.contains('eml-stagger');
+  box.insertAdjacentHTML('beforeend', cards.map((c, i) => homeCard({ ...c, shape: stagger ? shapes[(box.children.length + i) % 4] : '' })).join(''));
+  if (cards.length) for (const el of $$('[data-live-show]')) el.hidden = false;
   for (const el of $$('[data-live-hide]')) el.hidden = true;
 }
 

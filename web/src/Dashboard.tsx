@@ -5,7 +5,7 @@ import { type Me, api } from './api';
 import { Button, EmptyState, MoneyField, Notice, RowSkeleton, StatusBadge, TextField, Toast } from './ui';
 
 const MISSING: Record<string, string> = {
-  title: 'a headline', summary: 'one line about it', description: 'a description', 'location.city': 'the city', 'location.locality': 'the area', 'unit.configuration': 'the size', 'unit.bedrooms': 'the size',
+  title: 'a headline', summary: 'one line about it', description: 'a description', 'location.city': 'the city', 'location.locality': 'the area', 'unit.configuration': 'the size', 'unit.bedrooms': 'the number of bedrooms',
   'unit.carpetAreaSqft': 'the carpet area', 'unit.furnishing': 'the furnishing', 'rental.expectedRent': 'the rent', 'rental.securityDeposit': 'the deposit', 'rental.availableFrom': 'a ready date', 'contact.name': 'your name', 'contact.phone': 'your phone number',
 };
 /** The server's list of gaps in everyday words: "the rent, the deposit and 2 more photos". */
@@ -35,7 +35,7 @@ function Terms({ l, onSaved, onError, onBack }: { l: any; onSaved: (undo: () => 
   const was = { rent: String(l.rental?.expectedRent ?? ''), deposit: String(l.rental?.securityDeposit ?? ''), from: l.rental?.availableFrom ?? '' };
   const [f, setF] = useState(was);
   const [busy, setBusy] = useState(false);
-  useEffect(() => setF(was), [l.id, l.updatedAt]);
+  useEffect(() => setF(was), [l.id, was.rent, was.deposit, was.from]); // not on every reload: that would drop what is being typed
   const clean = JSON.stringify(f) === JSON.stringify(was);
   const months = Number(f.rent) ? Math.round((Number(f.deposit) / Number(f.rent)) * 10) / 10 : 0;
   const body = (now: typeof f, then: typeof f) => ({ rental: {
@@ -49,8 +49,8 @@ function Terms({ l, onSaved, onError, onBack }: { l: any; onSaved: (undo: () => 
     if (!f.rent || !f.deposit || !f.from) return onError('Fill in the rent, the deposit and the date first.');
     setBusy(true);
     try {
-      await api('PATCH', `/api/listings/${l.id}`, body(f, was));
-      onSaved(() => api('PATCH', `/api/listings/${l.id}`, body(was, f)), `Saved. The rent is ${inr(Number(f.rent))} a month.`);
+      const saved = await api('PATCH', `/api/listings/${l.id}`, body(f, was));
+      onSaved(() => api('PATCH', `/api/listings/${l.id}?revision=${encodeURIComponent(saved.updatedAt)}`, body(was, f)), `Saved. The rent is ${inr(Number(f.rent))} a month.`);
     } catch (err: any) { onError(err.message); } finally { setBusy(false); }
   };
   return (
@@ -84,9 +84,10 @@ export function Dashboard({ me }: { me: Me }) {
     await load(); setBusy('');
   };
   const move = (l: any, to: 'available' | 'paused' | 'rented', text: string) => {
-    const post = (x: string) => api('POST', `/api/listings/${l.id}/availability`, { to: x });
+    const post = (x: string, revision?: string) => api('POST', `/api/listings/${l.id}/availability`, { to: x, revision });
+    let done = ''; // the version this change made: an undo only works while it is still the latest
     const back = l.status === 'published' ? 'available' : l.status;
-    return run(l.id, () => post(to), text, () => post(back));
+    return run(l.id, () => post(to).then((r) => (done = r.updatedAt)), text, () => post(back, done));
   };
   const canList = me.canList || me.role === 'admin';
   const live = items?.filter((l) => l.status === 'published') ?? [];

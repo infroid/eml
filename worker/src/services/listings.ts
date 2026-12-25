@@ -257,6 +257,12 @@ export async function searchPublic(env: Env, f: SearchFilters) {
   };
 }
 
+/** Every city with a live home, for the city choice on /browse. */
+export async function liveCities(env: Env): Promise<string[]> {
+  const { results } = await env.DB.prepare("SELECT DISTINCT city FROM listings WHERE status = 'published' AND city IS NOT NULL ORDER BY city LIMIT 100").all<{ city: string }>();
+  return results.map((r) => r.city);
+}
+
 // ---------- writes ----------
 
 function splitInput(input: Record<string, any>, base?: ListingRow) {
@@ -329,8 +335,14 @@ export function reviewStatusAfterContentEdit(status: string) {
 }
 const statusAfterEdit = (row: ListingRow, material: boolean) => (material ? reviewStatusAfterContentEdit(row.status) : row.status);
 
-export async function updateListing(env: Env, actor: Actor, id: string, raw: unknown) {
+/** An undo names the version it wants to reverse. If anything happened to the listing since, the newer change wins. */
+function assertStillAt(row: ListingRow, revision?: string) {
+  if (revision && row.updated_at !== revision) throw new HttpError(409, 'conflict', 'This home changed again after that, so nothing was undone.');
+}
+
+export async function updateListing(env: Env, actor: Actor, id: string, raw: unknown, revision?: string) {
   const row = await editableRow(env, actor, id);
+  assertStillAt(row, revision);
   if (row.status === 'archived') throw new HttpError(409, 'archived', 'Archived listings cannot be edited');
   const parsed = ListingPatch.safeParse(raw);
   if (!parsed.success) throw new HttpError(400, 'invalid_input', 'Invalid changes', parsed.error.issues);
@@ -344,7 +356,7 @@ export async function updateListing(env: Env, actor: Actor, id: string, raw: unk
   // this write must not put it back to the stale value.
   const res = await env.DB.prepare(
     `UPDATE listings SET title = ?, summary = ?, category = ?, city = ?, locality = ?, society = ?, bedrooms = ?, rent = ?, furnishing = ?,
-       data = ?, private = ?, status = ?, submitted_at = ?, updated_at = ? WHERE id = ? AND status = ?`,
+       data = ?, private = ?, status = ?, submitted_at = ?, updated_at = ? WHERE id = ? AND status = ? AND updated_at = COALESCE(?, updated_at)`,
   )
     .bind(
       patch.title ?? row.title,
@@ -354,7 +366,7 @@ export async function updateListing(env: Env, actor: Actor, id: string, raw: unk
       JSON.stringify(nextData), JSON.stringify(nextPriv),
       status,
       status === 'submitted' && row.status !== 'submitted' ? t : row.submitted_at,
-      t, id, row.status,
+      t, id, row.status, revision || null,
     )
     .run();
   if (!res.meta.changes) throw new HttpError(409, 'conflict', 'The listing changed while you were editing. Reload and try again.');
@@ -376,8 +388,9 @@ export async function submitListing(env: Env, actor: Actor, id: string) {
 }
 
 /** Immediate, no review: pause, mark rented, or re-open a listing that was approved before. */
-export async function setAvailability(env: Env, actor: Actor, id: string, to: 'available' | 'paused' | 'rented') {
+export async function setAvailability(env: Env, actor: Actor, id: string, to: 'available' | 'paused' | 'rented', revision?: string) {
   const row = await editableRow(env, actor, id);
+  assertStillAt(row, revision);
   if (!row.published_at || !['published', 'paused', 'rented'].includes(row.status)) {
     throw new HttpError(409, 'bad_state', 'Only an approved listing can be paused, marked rented or re-opened');
   }
@@ -385,9 +398,9 @@ export async function setAvailability(env: Env, actor: Actor, id: string, to: 'a
   const t = now();
   // Conditional on the approved state we checked: a material edit that landed in between must keep it in review.
   const res = await env.DB.prepare(
-    'UPDATE listings SET status = ?, updated_at = ?, last_confirmed_at = CASE WHEN ? = 1 THEN ? ELSE last_confirmed_at END WHERE id = ? AND status = ? AND published_at IS NOT NULL',
+    'UPDATE listings SET status = ?, updated_at = ?, last_confirmed_at = CASE WHEN ? = 1 THEN ? ELSE last_confirmed_at END WHERE id = ? AND status = ? AND updated_at = COALESCE(?, updated_at) AND published_at IS NOT NULL',
   )
-    .bind(status, t, to === 'available' ? 1 : 0, t, id, row.status)
+    .bind(status, t, to === 'available' ? 1 : 0, t, id, row.status, revision || null)
     .run();
   if (!res.meta.changes) throw new HttpError(409, 'conflict', 'The listing changed while you were editing. Reload and try again.');
   await audit(env, actor, `availability:${to}`, id);
