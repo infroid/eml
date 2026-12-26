@@ -24,7 +24,7 @@ Ordered by how much it blocks. Size: S, M or L compared with each other.
 | # | Action | Why it cannot wait | Size | Who |
 | --- | --- | --- | --- | --- |
 | 1 | One deposit and payments account that both sides confirm, where nothing disappears | Today the owner can delete a deposit payment, and the tenant sees no trace of it | M | Built ([how it works](docs/findings/rent-agreements.md#the-record-of-payments)) |
-| 2 | Leaving: notice, handover, deductions, refund, end | This is where owners and tenants fall out, and the app has nothing for it | L | New work, after 1, Aman's yes on 26 December |
+| 2 | Leaving: notice, handover, deductions, refund, end | This is where owners and tenants fall out, and the app has nothing for it | L | Built ([how it works](docs/findings/move-out.md)) |
 | 3 | Renewal for the people who already live there | They cannot renew in the app: a rented home takes no requests | M | New work |
 | 4 | Ask a tenant for 4 details first, the other 11 once chosen | PAN and a family member are asked for before the owner has said a word | S | New work |
 | 5 | Close four dead ends ([list](#dead-ends)) | Each one leaves somebody stuck, or shows a wrong state | S | New work |
@@ -64,7 +64,7 @@ Email and WhatsApp messages are [built but switched off](#telling-people-when-it
 ### 5. Move in
 
 - Nothing exists on `master`. The steps for each listing, with a person and a due day, are being built in "Add move-in steps per listing".
-- *Suggestion:* record the condition on day one, with meter readings, keys and dated photos that both sides confirm. Every deduction at the end is measured against it.
+- *Suggestion, built with action 2:* record the condition on day one, with meter readings, keys and dated photos that both sides confirm. Every deduction at the end is measured against it.
 
 ### 6. Live there
 
@@ -76,6 +76,8 @@ Email and WhatsApp messages are [built but switched off](#telling-people-when-it
 - The database can be restored for 7 days, and stored papers have no backup of ours. *Suggestion:* a "Download everything" button for both sides.
 
 ### 7. Leave
+
+All four points below are covered by action 2, built since. A reminder before the last day still waits for the messages to go on.
 
 - No notice, last-day reminder, handover, deduction, refund or end (tried: every such step answers "no such step").
 - An agreement that ended in November 2025 still says "Registered" today, and its former tenant still sees the owner's phone number (tried).
@@ -92,6 +94,8 @@ Together these are action 5:
 4. An owner should be able to correct or remove an agreement they added by hand.
 
 ## How the stay and the exit should work
+
+The exit is built this way ([moving out](docs/findings/move-out.md)), without the UPI link. Renewal is still open (action 3).
 
 ```text
 registered ──► living there ──► leaving ──► handed over ──► settled ──► closed

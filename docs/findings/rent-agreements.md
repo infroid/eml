@@ -69,7 +69,7 @@ one side writes ──► the other side says ──► yes: both agree ──�
 - **Partner brokers, admins and AI apps never see it.** We record what people say they paid. We hold no money.
 - Payments written before the record existed are copied into it as open lines, each time once, and the old copy stays where it was.
 
-For the exit: a refund and a deduction are two more kinds of line. Give them a minus in `DEPOSIT` in `deposit.ts`; the database needs no change.
+Once somebody leaves, two more kinds of line come in: what the owner keeps back, and what was returned ([moving out](move-out.md)).
 
 Limits: one tenant's yes counts for all tenants, and the record shows whose it was. A tenant added to a registered agreement by mistake cannot be taken off in the app once they said yes.
 
