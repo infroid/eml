@@ -7,8 +7,12 @@ import { configStatus } from './config';
 import { assertAdmin } from './permissions';
 import { SearchFilters } from './schemas';
 import { allHomes, dailyCheck, history, takeDown } from './services/admin';
+import { deleteDetails, myDetails, saveDetails } from './services/details';
 import * as L from './services/listings';
+import { MAX_PAPER_BYTES, addPaper, deletePaper, readPaper, sweepClosed } from './services/papers';
 import { addPhoto, deletePhoto, readPhoto, updatePhoto } from './services/photos';
+import { act, addExisting, getRental, myRentals, partners, startRental } from './services/rentals';
+import { agreementsOn } from './services/seal';
 import { tick } from './services/tick';
 import { checkUsage } from './services/usage';
 import { safeEqual } from './util';
@@ -83,7 +87,7 @@ app.post('/auth/logout', (c) => (clearSession(c), c.json({ ok: true })));
 app.get('/auth/dev', async (c) => {
   if (c.env.ENVIRONMENT !== 'development') return c.notFound();
   const email = c.req.query('email') ?? 'dev@example.com';
-  const actor = await upsertUser(c.env, email, 'Dev user');
+  const actor = await upsertUser(c.env, email, c.req.query('name') ?? 'Dev user');
   await setSession(c, c.env, actor.id);
   return c.redirect(safeNext(c.req.query('next')));
 });
@@ -144,7 +148,7 @@ app.get('/sitemap-listings.xml', (c) =>
 app.get('/l/:slug', (c) =>
   edgeCached(c, 60, async () => {
     try {
-      return c.html(listingPage(await L.getPublicListing(c.env, c.req.param('slug')), c.env.BASE_URL));
+      return c.html(listingPage(await L.getPublicListing(c.env, c.req.param('slug')), c.env.BASE_URL, undefined, false, agreementsOn(c.env)));
     } catch (e) {
       if (e instanceof HttpError && e.status === 404) return c.html(notFoundPage(), 404);
       throw e;
@@ -215,6 +219,44 @@ app.get('/api/suggest-rent', async (c) => {
   return c.json(await L.suggestRent(c.env, { city, bedrooms, locality: c.req.query('locality'), furnishing: c.req.query('furnishing') }));
 });
 
+// ---- agreements (web only): the people in a deal, and nobody else ----
+app.use('/api/me/details', async (c, next) => (await next(), c.header('Cache-Control', 'private, no-store')));
+app.use('/api/rentals/*', async (c, next) => (await next(), c.header('Cache-Control', 'private, no-store')));
+app.get('/api/me/details', async (c) => c.json(await myDetails(c.env, await actorOr401(c))));
+app.put('/api/me/details', async (c) => c.json(await saveDetails(c.env, await actorOr401(c), await bodyObject(c))));
+app.delete('/api/me/details', async (c) => c.json(await deleteDetails(c.env, await actorOr401(c))));
+app.get('/api/partners', async (c) => c.json(await partners(c.env, await actorOr401(c))));
+app.get('/api/rentals', async (c) => {
+  const actor = await actorOr401(c);
+  c.executionCtx.waitUntil(sweepClosed(c.env).catch((e) => console.error('sweep', (e as Error).message)));
+  return c.json(await myRentals(c.env, actor));
+});
+app.post('/api/rentals', async (c) => {
+  const actor = await actorOr401(c);
+  return c.json(await startRental(c.env, actor, String((await bodyObject(c)).home ?? '')), 201);
+});
+app.post('/api/rentals/existing', async (c) => {
+  const actor = await actorOr401(c);
+  return c.json(await addExisting(c.env, actor, await bodyObject(c)), 201);
+});
+app.get('/api/rentals/:id', async (c) => c.json(await getRental(c.env, await actorOr401(c), c.req.param('id'))));
+app.post('/api/rentals/:id/papers', async (c) => {
+  const actor = await actorOr401(c);
+  if (Number(c.req.header('content-length') ?? 0) > MAX_PAPER_BYTES + 1024) throw new HttpError(413, 'too_large', `This file is over ${MAX_PAPER_BYTES / 1024 / 1024} MB`);
+  return c.json(await addPaper(c.env, actor, c.req.param('id'), new Uint8Array(await c.req.arrayBuffer()), { kind: c.req.query('kind'), name: c.req.query('name') }), 201);
+});
+app.get('/api/rentals/:id/papers/:paperId', async (c) => {
+  const p = await readPaper(c.env, await actorOr401(c), c.req.param('id'), c.req.param('paperId'));
+  return new Response(p.bytes as unknown as ArrayBuffer, {
+    headers: { 'Content-Type': 'application/pdf', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': `inline; filename="paper.pdf"; filename*=UTF-8''${encodeURIComponent(p.name).replace(/[()]/g, (x) => (x === '(' ? '%28' : '%29'))}` },
+  });
+});
+app.delete('/api/rentals/:id/papers/:paperId', async (c) => c.json(await deletePaper(c.env, await actorOr401(c), c.req.param('id'), c.req.param('paperId'))));
+app.post('/api/rentals/:id/:step', async (c) => {
+  const actor = await actorOr401(c);
+  return c.json(await act(c.env, actor, c.req.param('id'), c.req.param('step'), await bodyObject(c)));
+});
+
 // ---- admin (web only) ----
 const page = (v: string | undefined) => Math.min(1000, Math.max(1, Math.floor(Number(v)) || 1));
 app.get('/api/admin/queue', async (c) => c.json(await L.reviewQueue(c.env, await actorOr401(c))));
@@ -241,7 +283,7 @@ app.post('/api/admin/users/:id/blocked', async (c) => {
 app.post('/api/admin/users/:id/role', async (c) => {
   const actor = await actorOr401(c);
   const b = await bodyObject(c);
-  if (b.role !== 'admin' && b.role !== 'member') throw new HttpError(400, 'invalid_input', 'role must be admin or member');
+  if (b.role !== 'admin' && b.role !== 'broker' && b.role !== 'member') throw new HttpError(400, 'invalid_input', 'role must be admin, broker or member');
   return c.json(await setRole(c.env, actor, c.req.param('id'), b.role));
 });
 app.get('/api/admin/history', async (c) => c.json(await history(c.env, await actorOr401(c), Number(c.req.query('before')) || undefined)));

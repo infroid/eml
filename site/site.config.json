@@ -6,8 +6,8 @@
   "contactEmail": "easemylease@infroid.in",
   "contactWhatsapp": "+917007488735",
   "cities": [
-    { "slug": "pune", "name": "Pune", "categories": ["residential", "commercial", "pg-coliving", "plot-land"] },
-    { "slug": "goa", "name": "Goa", "categories": ["residential", "commercial", "holiday-home", "plot-land"] }
+    { "slug": "pune", "name": "Pune", "state": "Maharashtra", "categories": ["residential", "commercial", "pg-coliving", "plot-land"] },
+    { "slug": "goa", "name": "Goa", "state": "Goa", "categories": ["residential", "commercial", "holiday-home", "plot-land"] }
   ],
   "categories": [
     { "slug": "residential", "name": "Residential", "short": "Homes", "icon": "home", "blurb": "Flats, villas and houses on 11-month lease" },

@@ -176,7 +176,7 @@ export interface HomeView {
   society: { name?: string | null; amenities: string[]; note?: string };
   nearby: { name: string; travelMinutes?: number | null; distanceKm?: number | null }[]; nearbyNote?: string;
   highlights?: string[]; folds?: string; map?: string; after?: string; notice?: string;
-  phone?: string | null; portals: { name: string; url: string }[];
+  phone?: string | null; /** Where a tenant asks for this home. */ ask?: string; portals: { name: string; url: string }[];
   /** false: rented, paused or a preview of something not live. */ open: boolean; state?: string; saveAs?: Card;
 }
 type Terms = Record<string, any>;
@@ -232,13 +232,14 @@ const termFacts = (r: Terms, open: boolean) => facts([
 function act(h: HomeView) {
   const r = h.rental;
   const rate = perSqft(monthlyOf(r), h.unit.carpetWithBalconiesSqft ?? h.unit.carpetAreaSqft);
-  const call = h.phone ? button('Call the owner', { href: `tel:${h.phone.replace(/[^\d+]/g, '')}`, variant: h.open ? 'primary' : undefined, size: 'lg', icon: 'phone' }) : '';
+  const call = h.phone ? button('Call the owner', { href: `tel:${h.phone.replace(/[^\d+]/g, '')}`, variant: h.open && !h.ask ? 'primary' : undefined, size: 'lg', icon: 'phone' }) : '';
+  const ask = h.ask ? button('Visit or rent this home', { href: h.ask, variant: 'primary', size: 'lg' }) : '';
   const saveBtn = h.saveAs ? `<button type="button" class="eml-btn eml-btn-lg" aria-pressed="false" data-save="${saveData(h.saveAs)}" hidden>${icon('heart')}<span>Save</span></button>` : '';
   const also = h.portals.map((x) => link(x.name, x.url, 'rel="noopener"'));
   const portals = also.length ? `${h.phone ? 'Also on' : 'Reach the owner on'} ${also.length > 1 ? `${also.slice(0, -1).join(', ')} and ${also.at(-1)}` : also[0]}.` : h.phone ? '' : 'The owner has not added a way to reach them yet.';
   const money = r.expectedRent == null ? 'Ask the owner about the rent.' : [rate && `That is ${inr(rate)} for each sq ft of carpet a month.`, r.brokerage === 'none' && 'No brokerage.'].filter(Boolean).join(' ');
   const line = h.open ? `${esc(money)} ${portals}` : `${h.state === 'Rented' ? 'This home is already let.' : 'This home is not open to tenants.'} ${h.phone ? '' : esc(money)}`;
-  return `<div class="eml-act"><p class="eml-lead">${line.trim()}</p><div class="eml-row wide">${h.open ? saveBtn + call : call + button('See open homes', { href: '/browse', size: 'lg' })}</div></div>`;
+  return `<div class="eml-act"><p class="eml-lead">${line.trim()}</p><div class="eml-row wide">${h.open ? saveBtn + call + ask : call + button('See open homes', { href: '/browse', size: 'lg' })}</div></div>`;
 }
 export function homeBody(h: HomeView) {
   const u = h.unit, r = h.rental, p = h.project;
@@ -266,9 +267,9 @@ ${h.after ? wrap(h.after) : ''}`;
 }
 /** What a tenant pays a month: the rent, and the maintenance when it is charged on top. */
 export const monthlyOf = (r: Terms): number | null => (r.expectedRent == null ? null : r.expectedRent + (r.maintenanceIncluded ? 0 : (r.maintenanceMonthly ?? 0)));
-/** Phones only: the rent and the call button stay in reach. */
-export const callBar = (rent: number | null | undefined, phone: string) =>
-  `<aside class="eml-callbar eml-phone-only" aria-label="Rent and phone"><span><b>${inr(rent)}</b><span class="eml-small eml-soft">a month</span></span>${button('Call the owner', { href: `tel:${phone.replace(/[^\d+]/g, '')}`, variant: 'primary', icon: 'phone' })}</aside>`;
+/** Phones only: the rent and the call button stay in reach. `quiet` when the page has another filled button. */
+export const callBar = (rent: number | null | undefined, phone: string, quiet = false) =>
+  `<aside class="eml-callbar eml-phone-only" aria-label="Rent and phone"><span><b>${inr(rent)}</b><span class="eml-small eml-soft">a month</span></span>${button('Call the owner', { href: `tel:${phone.replace(/[^\d+]/g, '')}`, variant: quiet ? undefined : 'primary', icon: 'phone' })}</aside>`;
 
 // ---------- the page around it ----------
 export interface PageOptions {

@@ -19,27 +19,29 @@ const HOME_APPROVED = `EXISTS (SELECT 1 FROM listings WHERE id = ?2 AND ${APPROV
 /** KV allows 1,000 writes a day on the free plan, shared with the other apps in the account: cap uploads per owner and overall. */
 export const MAX_UPLOADS_PER_OWNER_PER_DAY = 100;
 export const MAX_UPLOADS_PER_DAY = 600;
+/** Photos and papers share the limit, because they share the storage. */
+const UPLOAD = "action IN ('add_photo', 'rental:add_paper')";
 
 /**
  * Reserve one upload before the KV write. The audit row is the reservation, inserted only if both daily counts are under
  * their caps, in one statement, so two simultaneous uploads cannot both take the last slot. A failed write keeps its
  * reservation (the cap errs on the safe side).
  */
-async function reserveUpload(env: Env, actor: Actor, listingId: string, photoId: string, bytes: number) {
+export async function reserveUpload(env: Env, actor: Actor, action: 'add_photo' | 'rental:add_paper', listingId: string, detail: Record<string, unknown>) {
   const since = new Date(Date.now() - 86_400_000).toISOString();
   const ownerCap = actor.role === 'admin' ? MAX_UPLOADS_PER_DAY : MAX_UPLOADS_PER_OWNER_PER_DAY;
   const res = await env.DB.prepare(
     `INSERT INTO audit (at, actor_id, via, action, listing_id, detail)
-     SELECT ?1, ?2, ?3, 'add_photo', ?4, ?5
-     WHERE (SELECT COUNT(*) FROM audit WHERE action = 'add_photo' AND at > ?6) < ?7
-       AND (SELECT COUNT(*) FROM audit WHERE action = 'add_photo' AND actor_id = ?2 AND at > ?6) < ?8`,
+     SELECT ?1, ?2, ?3, ?9, ?4, ?5
+     WHERE (SELECT COUNT(*) FROM audit WHERE ${UPLOAD} AND at > ?6) < ?7
+       AND (SELECT COUNT(*) FROM audit WHERE ${UPLOAD} AND actor_id = ?2 AND at > ?6) < ?8`,
   )
-    .bind(now(), actor.id, actor.via, listingId, JSON.stringify({ photoId, bytes }), since, MAX_UPLOADS_PER_DAY, ownerCap)
+    .bind(now(), actor.id, actor.via, listingId, JSON.stringify(detail), since, MAX_UPLOADS_PER_DAY, ownerCap, action)
     .run();
   if (res.meta.changes) return;
-  const total = await env.DB.prepare("SELECT COUNT(*) AS n FROM audit WHERE action = 'add_photo' AND at > ?").bind(since).first<{ n: number }>();
-  if ((total?.n ?? 0) >= MAX_UPLOADS_PER_DAY) throw new HttpError(429, 'quota', 'Photo uploads are paused for today (free-plan storage limit). Try again tomorrow.');
-  throw new HttpError(429, 'quota', `Limit of ${MAX_UPLOADS_PER_OWNER_PER_DAY} photo uploads a day`);
+  const total = await env.DB.prepare(`SELECT COUNT(*) AS n FROM audit WHERE ${UPLOAD} AND at > ?`).bind(since).first<{ n: number }>();
+  if ((total?.n ?? 0) >= MAX_UPLOADS_PER_DAY) throw new HttpError(429, 'quota', 'Uploads are paused for today (free-plan storage limit). Try again tomorrow.');
+  throw new HttpError(429, 'quota', `Limit of ${MAX_UPLOADS_PER_OWNER_PER_DAY} uploads a day`);
 }
 
 /** The upload did not end up as a photo. Its reservation still counts for the day; the mark keeps it out of the history. */
@@ -59,7 +61,7 @@ export async function addPhoto(env: Env, actor: Actor, listingId: string, bytes:
   const type = sniffImage(bytes);
   if (!type) throw new HttpError(400, 'invalid_input', 'Only JPEG, PNG or WebP images');
   const id = uuid();
-  await reserveUpload(env, actor, listingId, id, bytes.length);
+  await reserveUpload(env, actor, 'add_photo', listingId, { photoId: id, bytes: bytes.length });
   const key = `media/${listingId}/${id}`;
   let res: D1Result[];
   try {

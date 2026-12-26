@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { type DoorState, door } from '../../design/draw';
 import { areaOf, coinKey, inr, monthlyOf, perSqft, plural, sqft } from '../../design/html';
 import { FairRent } from './FairRent';
+import { YourMove } from './Rentals';
 import { api } from './api';
+import { type RentalLine, joinWords } from './words';
 import { Button, CoinPile, Dialog, Door, DoorsSkeleton, EmptyState, MoneyField, Notice, TextField, Toast, useToast } from './ui';
 
 const MISSING: Record<string, string> = {
@@ -17,7 +19,7 @@ export function missingWords(missing: string[]) {
     const p = /photos \(need (\d+), have (\d+)\)/.exec(m);
     return p ? plural(Number(p[1]) - Number(p[2]), 'more photo') : (MISSING[m] ?? m);
   }))];
-  return words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : (words[0] ?? '');
+  return joinWords(words);
 }
 export const place = (l: any) => [l.location?.society, l.location?.locality, l.location?.city].filter(Boolean).join(', ');
 
@@ -91,7 +93,8 @@ function Terms({ l, onSaved, onError }: { l: any; onSaved: (text: string, undo?:
   );
 }
 
-export function Dashboard() {
+/** `deals` are this person's agreements, `on` says whether that part of the app is switched on. */
+export function Dashboard({ deals, on }: { deals: RentalLine[]; on: boolean }) {
   const [items, setItems] = useState<any[] | null>(null);
   const [err, setErr] = useState('');
   const toast = useToast();
@@ -136,6 +139,14 @@ export function Dashboard() {
     return <>{l.publishedAt && <Button size="sm" disabled={off} onClick={() => move(l, 'available', 'Live again.')}>Open again</Button>}{waits || <>{edit('Edit')}{preview}</>}</>;
   };
 
+  const agreementLine = (l: any) => {
+    const mine = deals.filter((r) => r.part === 'owner' && r.listingId === l.id && r.status !== 'closed');
+    const asks = mine.filter((r) => r.status === 'open' || r.status === 'sent').length, one = mine.find((r) => r.status !== 'open' && r.status !== 'sent');
+    if (one) return <p><a class="eml-link" href={`#/rental/${one.id}`}>{one.status === 'registered' ? 'Its rent agreement' : 'The agreement you are making'}</a></p>;
+    if (asks) return <p><a class="eml-link" href="#/rentals">{plural(asks, 'request')}</a></p>;
+    return l.status === 'rented' && <p><a class="eml-link" href={`#/rentals/add/${l.id}`}>Add its rent agreement</a></p>;
+  };
+
   const cell = (l: any) => {
     const [state, words] = STATE[l.status] ?? STATE.draft;
     const monthly = monthlyOf(l.rental ?? {});
@@ -145,6 +156,7 @@ export function Dashboard() {
         <div class="words"><p class="st">{words}</p><h2 class="eml-subheading">{l.title}</h2>
         <p>{[sqft(areaOf(l.unit ?? {})), monthly ? `${inr(monthly)} a month` : 'Rent not set'].filter(Boolean).join(', ')}</p>
         {line(l) && <p class="eml-soft">{line(l)}</p>}
+        {on && agreementLine(l)}
         {(l.status === 'rejected' || l.edit === 'sent_back') && l.reviewNote && <Notice tone="wrong" title="From the reviewer">{l.reviewNote}</Notice>}
         <div class="do">{actions(l)}</div></div>
       </article>
@@ -157,6 +169,7 @@ export function Dashboard() {
       <div class="eml-head eml-intro"><div class="eml-stack tight"><h1 class="eml-title">{items?.length ? headline(live.length) : 'Your homes'}</h1><p class="eml-lead" role="status">{!items ? (err ? '' : 'Loading') : !items.length ? 'Nothing here yet.' : `${plural(items.length, 'home')}: ${items.length === 1 ? count(items).slice(2) : count(items)}.`}</p></div>{!!items?.length && add}</div>
       <div class="eml-stack">
         {err && <Notice tone="wrong" title="That did not work">{err}</Notice>}
+        <YourMove items={deals} />
         {due.map((l) => (
           <section class="eml-still" key={l.id}><div><h2 class="eml-subheading">Is {l.title} still free?</h2><p>You last told us 30 days ago or more. Tenants count on this.</p></div><div class="eml-row">
             <Button disabled={!!busy} onClick={() => rented(l)}>No, it is rented</Button>
