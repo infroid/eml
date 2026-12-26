@@ -1,6 +1,6 @@
 # Deploy
 
-Status 26 Dec 2026: live on easymylease.in, Google sign-in included. Claude is connected (step 5). Still to do: the daily check (`TICK_SECRET`, steps 2 and 3) and rent agreements (`DATA_KEY`, step 2).
+Status 26 Dec 2026: live on easymylease.in, Google sign-in included. Claude is connected (step 5). Still to do: the daily check (`TICK_SECRET`, steps 2 and 3), rent agreements (`DATA_KEY`, step 2) and the map (`MAPS_KEY`, [steps](#switching-the-map-on)).
 Without the secrets the site still works and sign-in shows "not switched on yet".
 
 ## What is already done (Cloudflare account shared with infroid-foundation)
