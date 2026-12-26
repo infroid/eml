@@ -37,17 +37,17 @@ export interface Law {
 
 /** Where no special authority decides. */
 const COURT = 'the court that has jurisdiction over the premises';
-const DOUBLE = 'double the rent for each day';
+const DOUBLE = 'damages at double the rate of the rent';
 
 export const LAWS: Law[] = [
   {
     state: 'Maharashtra', form: 'licence', act: 'Maharashtra Rent Control Act, 1999', repairShare: 1,
-    staying: 'damages at double the licence fee for each day, as section 24(2) of the Act says', decides: 'the Competent Authority under section 24 of the Act',
+    staying: 'damages at double the rate of the licence fee, as section 24(2) of the Act says', decides: 'the Competent Authority under section 24 of the Act',
     sign: 'online', registerOver: 0,
   },
   {
     state: 'Goa', form: 'licence', act: 'Goa, Daman and Diu Buildings (Lease, Rent and Eviction) Control Act, 1968', over: 2500, repairShare: 1,
-    staying: 'damages at double the licence fee for each day', decides: COURT, sign: 'paper', registerOver: 12, stamp: 500,
+    staying: 'damages at double the rate of the licence fee', decides: COURT, sign: 'paper', registerOver: 12, stamp: 500,
     police: 'The Licensor checks an identity document of each Licensee before letting them in, keeps a record, and gives the details to the police station in Form I within the 5 days that the Goa (Verification of Tenants) Act, 2024 and its Rules of 2026 allow.',
   },
   { state: 'Karnataka', form: 'tenancy', act: 'Karnataka Rent Act, 1999', over: 3500, repairShare: 1, staying: DOUBLE, decides: COURT, sign: 'paper', registerOver: 12 },

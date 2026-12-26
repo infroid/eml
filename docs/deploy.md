@@ -1,6 +1,6 @@
 # Deploy
 
-Status 26 Dec 2026: live on easymylease.in, Google sign-in included. Claude is connected (step 5), and the daily check runs. Still to do: rent agreements (`DATA_KEY`, step 2).
+Status 26 Dec 2026: live on easymylease.in, Google sign-in included. Claude is connected (step 5), the daily check runs, and rent agreements are on (`DATA_KEY`, step 2).
 Without the secrets the site still works and sign-in shows "not switched on yet".
 
 ## What is already done (Cloudflare account shared with infroid-foundation)
@@ -25,10 +25,10 @@ Without the secrets the site still works and sign-in shows "not switched on yet"
    - Authorized redirect URI, exactly: `https://easymylease.in/auth/google/callback`
    - Done 24 Dec: Google Cloud project `easemylease`, app published ("In production"), policy link `https://easymylease.in/privacy/` saved.
    - Keep the Client ID and Client secret for step 2.
-2. **Secrets in Cloudflare Pages.** Dashboard > Workers & Pages > easymylease > Settings > Variables and Secrets > Production > Add (type Secret). A new secret works only after a redeploy (Deployments > Retry deployment). On 26 Dec everything except `DATA_KEY` and the optional pair is set:
+2. **Secrets in Cloudflare Pages.** Dashboard > Workers & Pages > easymylease > Settings > Variables and Secrets > Production > Add (type Secret). A new secret works only after a redeploy (Deployments > Retry deployment). On 26 Dec everything except the optional pair is set:
    - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` from step 1
    - `SESSION_SECRET`: output of `openssl rand -hex 32`
-   - `DATA_KEY`: output of `openssl rand -hex 32`. Switches rent agreements on, and locks the ID details, terms and papers in them. **Keep a copy in a password manager.** If it is lost or changed, everything locked with it is unreadable for good; there is no way back. Not set yet.
+   - `DATA_KEY`: output of `openssl rand -hex 32`. Switches rent agreements on, and locks the ID details, terms and papers in them. **Keep a copy in a password manager.** If it is lost or changed, everything locked with it is unreadable for good; there is no way back.
    - `TICK_SECRET`: output of `openssl rand -hex 24` (step 3 needs the same value). Nobody kept a copy of the one in use: to change it, make a new one, save it in both places and redeploy
    - Optional, for the usage alert: `CF_ACCOUNT_ID` and `CF_API_TOKEN` (create a token with only Account Analytics: Read).
 3. **GitHub, for the daily check.** [Repo settings > Secrets and variables > Actions](https://github.com/infroid/eml/settings/secrets/actions): secret `TICK_SECRET` (same value as step 2), variable `APP_URL` = `https://easymylease.in`.
