@@ -228,7 +228,11 @@ export async function myListings(env: Env, actor: Actor) {
 /** Size and monthly cost of a listing, read from its data for search results: the same rules as design/html.ts. */
 const CARPET = "COALESCE(json_extract(l.data, '$.unit.carpetWithBalconiesSqft'), json_extract(l.data, '$.unit.carpetAreaSqft'))";
 const MONTHLY = "(l.rent + CASE WHEN json_extract(l.data, '$.rental.maintenanceIncluded') THEN 0 ELSE COALESCE(json_extract(l.data, '$.rental.maintenanceMonthly'), 0) END)";
-const ORDER: Record<Search['sort'], string> = { new: '', rent: `${MONTHLY} ASC NULLS LAST, `, size: `${CARPET} DESC NULLS LAST, `, space: `CAST(${CARPET} AS REAL) / NULLIF(${MONTHLY}, 0) DESC NULLS LAST, ` };
+const ORDER: Record<Search['sort'], string> = {
+  new: '', rent: `${MONTHLY} ASC NULLS LAST, `, size: `${CARPET} DESC NULLS LAST, `, space: `CAST(${CARPET} AS REAL) / NULLIF(${MONTHLY}, 0) DESC NULLS LAST, `,
+  ready: "MAX(json_extract(l.data, '$.rental.availableFrom'), date('now')) ASC NULLS LAST, ", // a day gone by means ready now
+  az: ['city', 'locality', 'society'].map((c) => `l.${c} COLLATE NOCASE ASC NULLS LAST, `).join(''),
+};
 
 /** The WHERE of a search: live homes that fit. */
 function fitting(f: Search) {

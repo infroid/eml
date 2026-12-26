@@ -100,7 +100,7 @@ export function buildMcpServer(env: Env, actor: Actor | null, scopes: string[], 
       city: z.string().optional(), category: z.enum(CATEGORIES).optional(), bedrooms: z.number().int().optional(),
       furnishing: z.enum(FURNISHING).optional(), min_rent: z.number().int().optional().describe('Rupees a month'), max_rent: z.number().int().optional().describe('Rupees a month'),
       q: z.string().optional().describe('An area, a society or words from the title'),
-      sort: z.enum(SORTS).optional().describe('new = newest first, rent = lowest monthly cost, size = largest carpet area, space = most carpet area for the money'), page: z.number().int().optional(),
+      sort: z.enum(SORTS).optional().describe('new = newest first, rent = lowest monthly cost, size = largest carpet area, space = most carpet area for the money, ready = free soonest, az = city, area and society from A to Z'), page: z.number().int().optional(),
     }, read, async (args) => {
       const r = await searchPublic(env, SearchFilters.parse(args));
       return { ...r, results: r.results.map((h) => ({ ...h, url: link(`/l/${h.slug}`), cover: h.cover && link(h.cover) })) };

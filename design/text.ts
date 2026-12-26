@@ -99,7 +99,7 @@ export function siteText(base: string, homes: HomeLine[], more: boolean) {
 ## For AI apps
 
 - [How to connect an AI app](${base}/ai/): the MCP server is ${base}/mcp (streamable HTTP). Searching, opening a home and checking a rent need no account. Listing a home asks the person to sign in.
-- [Search by address](${base}/browse): add any of city, category (residential, commercial, pg-coliving, holiday-home, plot-land), bedrooms, max_rent, q and sort (new, rent, size, space), such as ${base}/browse?city=Pune&bedrooms=2&max_rent=30000
+- [Search by address](${base}/browse): add any of city, category (residential, commercial, pg-coliving, holiday-home, plot-land), bedrooms, max_rent, q and sort (new, rent, size, space, ready, az), such as ${base}/browse?city=Pune&bedrooms=2&max_rent=30000
 - Every home has a text copy: add .md to the address of its page.
 
 ## Homes open now

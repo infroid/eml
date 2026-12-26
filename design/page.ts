@@ -238,6 +238,8 @@ for (const f of $$<HTMLFormElement>('form.eml-search')) {
   f.addEventListener('submit', () => { for (const el of fields) el.disabled = blank(el); setTimeout(() => { for (const el of fields) el.disabled = false; }); });
   if (f.classList.contains('bar')) f.addEventListener('change', (e) => { if ((e.target as Element).tagName === 'SELECT') f.requestSubmit(); });
 }
+// Phones: the orders of a list slide sideways, so start at the chosen one.
+for (const on of document.querySelectorAll<HTMLElement>('.eml-head .eml-pills [aria-current]')) on.parentElement!.scrollLeft = on.offsetLeft - (on.parentElement!.clientWidth - on.offsetWidth) / 2;
 addEventListener('eml-homes', () => drawSaved()); // the map looked up other homes
 addEventListener('pageshow', () => drawSaved()); // also when coming back with the Back button
 
