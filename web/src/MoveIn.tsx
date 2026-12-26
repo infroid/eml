@@ -23,7 +23,7 @@ const DUE = [-14, -7, -3, 0, 3, 7, 14, 30];
 /** Steps most homes need. They hold no names and no addresses: the owner adds what is true for this home. */
 const IDEAS: Typed[] = [
   { title: 'Register in the society’s app', by: 'each', due: 3, note: 'Install the app the society uses, such as NoBrokerHood or MyGate. Pick the society and the flat, and register as a tenant.' },
-  { title: 'Tell the society office who moves in', by: 'owner', due: 3, mail: { to: '', copyTenants: true, subject: 'Tenant details for flat {flat}, {building} ({first day} to {last day})', body: 'Dear Sir or Madam,\n\nI am the owner of flat {flat}, {building}. I have rented it out, and these tenants will live there from {first day} to {last day} ({months}):\n\n{tenants}\n\nThe leave and licence agreement was registered on {registered on}. Its registration number is {registration number}.\n\nPlease update the society’s records. If you need a form or a document from me or from the tenants, please let me know.\n\nRegards,\n{owner}' } },
+  { title: 'Tell the society office who moves in', by: 'owner', due: 3, mail: { to: '', copyTenants: true, subject: 'Tenant details for flat {flat}, {building} ({first day} to {last day})', body: 'Dear Sir or Madam,\n\nI am the owner of flat {flat}, {building}. I have rented it out, and these tenants will live there from {first day} to {last day} ({months}):\n\n{tenants}\n\nWe completed the rent agreement on {registered on}. Its number is {registration number}.\n\nPlease update the society’s records. If you need a form or a document from me or from the tenants, please let me know.\n\nRegards,\n{owner}' } },
   { title: 'Book a slot for moving day', by: 'one', due: -3, note: 'Ask the society office whether the lift or the gate needs a slot, a form or a charge.' },
   { title: 'Hand over the keys', by: 'owner', due: 0, note: 'Count the keys and access cards together. Take a photo of the electricity and gas meters.' },
   { title: 'Report what does not work', by: 'one', due: 7, note: 'Try the taps, lights, geyser and appliances. Send the owner photos of anything broken or marked, so that nobody argues about it when you move out.' },
@@ -175,7 +175,7 @@ export function NextSteps({ home }: { home: string }) {
   const [n, setN] = useState<number | null>(null);
   useEffect(() => void plan(home).then((p) => setN(p.steps.length)).catch(() => {}), [home]);
   if (n == null) return null;
-  return <Notice title={n ? `${plural(n, 'move-in step')} ${n === 1 ? 'comes' : 'come'} next` : 'What happens after that?'} action={<Button size="sm" href={`#/move-in/${home}`}>{n ? 'Look at them' : 'Write the steps'}</Button>}>{n ? 'You and your tenants see them here as soon as it is registered.' : 'Write down the steps for moving in, and your tenants see them here as soon as it is registered.'}</Notice>;
+  return <Notice title={n ? `${plural(n, 'move-in step')} ${n === 1 ? 'comes' : 'come'} next` : 'What happens after that?'} action={<Button size="sm" href={`#/move-in/${home}`}>{n ? 'Look at them' : 'Write the steps'}</Button>}>{n ? 'You and your tenants see them here as soon as this is done.' : 'Write down the steps for moving in, and your tenants see them here as soon as this is done.'}</Notice>;
 }
 
 // ---------- for a home ----------
