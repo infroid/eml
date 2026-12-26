@@ -75,10 +75,12 @@ export function LastDay({ r, step, busy }: Props) {
   const yes = (label: string) => <Button variant="primary" busy={busy === 'noticeAnswer'} disabled={!!busy} onClick={() => void step('noticeAnswer', { id: n!.id, say: 'yes' }, `Agreed. The last day is ${day(n!.lastDay)}.`)}>{label}</Button>;
   const back = <Button size="sm" disabled={!!busy} onClick={() => void step('noticeBack', { id: n!.id }, 'Taken back. It stays readable below.')}>Take it back</Button>;
   const remarks = n && <Remarks rules={rules} side={n.side} lastDay={n.lastDay} on={inIndia(n.at)} />;
+  const stood = <p class="eml-copy">{x.last.day < today || x.ended ? 'The last day was' : 'The last day is'} <b>{day(x.last.day)}</b>.{x.last.agreed && (x.notices.some((k: Said) => k.state === 'yes') ? ' Both sides agreed to it.' : ' That is the end of the agreement.')}</p>;
+  if (x.ended) return <section class="eml-stack tight"><h2 class="eml-heading">The last day</h2>{stood}{x.notices.length > 0 && <History list={x.notices} />}</section>;
   return (
     <section class="eml-stack tight"><h2 class="eml-heading">{x.leaving ? 'The last day' : 'Leaving'}</h2>
       {!x.leaving && <p class="eml-copy">The agreement ends by itself on {day(rules.ends)}. {!known ? '' : first === rules.ends || !first ? `With its notice and lock-in, that is also the earliest day the tenants can leave without the owner’s yes.` : `With ${noticeWords(rules.notice!)} of notice, the tenants can leave from ${day(first)}.`} Another day needs a yes from both sides. Either side names it here.</p>}
-      {x.last.agreed && x.leaving && <p class="eml-copy">{x.last.day < today ? 'The last day was' : 'The last day is'} <b>{day(x.last.day)}</b>. {x.notices.some((k: Said) => k.state === 'yes') ? 'Both sides agreed to it.' : 'That is the end of the agreement.'}</p>}
+      {x.last.agreed && x.leaving && stood}
       {n && (n.mine
         ? <Notice title={n.state === 'no' ? `${n.answerWho ?? Other(r)} said no to ${day(n.lastDay)}` : `You named ${day(n.lastDay)}`}>{n.state === 'no' ? `“${n.answerNote}” Name another day, or talk to them. A no can still become a yes.` : `${Other(r)} ${verb(r, 'have')} not answered yet. An agreement asks for a notice in writing, so send them the one below too.`}</Notice>
         : n.state === 'no' ? <Notice title={`You said no to ${day(n.lastDay)}`} action={yes('Yes after all')}>{`${Other(r)} ${verb(r, 'see')} your reason: “${n.answerNote}”`}</Notice>
@@ -106,7 +108,7 @@ export function Reopen({ r, reload }: Pick<Props, 'r' | 'reload'>) {
 
 /** What is still open, in the words of a warning, before somebody says that nothing is. */
 function openPoints(r: any): string[] {
-  const a = r.record?.account, x = r.exit, owed = a ? Math.max(0, a.left) : 0;
+  const a = r.record?.account, x = r.exit, owed = a ? Math.max(0, a.left - a.open.kept) : 0;
   return [
     owed > 0 && `${inr(owed)} of the deposit ${a.open.back ? 'is not confirmed as returned' : 'is not written down as returned'}`,
     a && a.left < 0 && a.held < a.kept && `the tenants still owe ${inr(-a.left)}`,

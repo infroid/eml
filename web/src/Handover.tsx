@@ -59,15 +59,17 @@ function Photos({ r, kind, open, reload }: { r: any; kind: Kind; open: boolean; 
 }
 
 const readings = (f?: Facts3 | null) => (f?.meters ?? []).map((m) => `${m.name} ${m.reading}`).join(', ');
+/** Three narrow columns on a phone. */
+const short = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 /** Both days side by side. A meter or a line that only one of them has shows as an empty place in the other. */
 function Compare({ first, last }: { first: Rec; last: Rec }) {
   const names = [...new Set([...first.meters, ...last.meters].map((m) => m.name))], of = (f: Rec, name: string) => f.meters.find((m) => m.name === name)?.reading ?? 'Not written down';
   return <Table caption="The first day and the last day" columns={['What', 'First day', 'Last day']} rows={[
-    { key: 'on', cells: ['Day', day(first.on), day(last.on)] }, { key: 'keys', cells: ['Keys and cards', first.keys ?? 'Not written down', last.keys ?? 'Not written down'] },
+    { key: 'on', cells: ['Day', short(first.on), short(last.on)] }, { key: 'keys', cells: ['Keys and cards', first.keys ?? 'Not written down', last.keys ?? 'Not written down'] },
     ...names.map((name) => ({ key: `m-${name}`, cells: [name, of(first, name), of(last, name)] })),
   ]} />;
 }
-const Notes = ({ r, rec }: { r: any; rec: Rec }) => <>{(['owner', 'tenant'] as const).map((side) => rec.notes[side] && <div key={side}><h3 class="eml-subheading">{side === 'owner' ? (r.part === 'owner' ? 'What you say' : 'What the owner says') : r.part === 'tenant' ? 'What the tenants say' : 'What the tenants say'}</h3><p class="eml-copy eml-words">{rec.notes[side]}</p></div>)}</>;
+const Notes = ({ r, rec }: { r: any; rec: Rec }) => <>{(['owner', 'tenant'] as const).map((side) => rec.notes[side] && <div key={side}><h3 class="eml-subheading">{side === 'owner' ? (r.part === 'owner' ? 'What you say' : 'What the owner says') : 'What the tenants say'}</h3><p class="eml-copy eml-words">{rec.notes[side]}</p></div>)}</>;
 
 function RecordForm({ r, kind, rec, first, busy, step, onClose }: Omit<Props, 'reload'> & { kind: Kind; rec: Rec | null; first: Rec | null; onClose: () => void }) {
   const start: Facts3 = rec ?? { on: kind === 'in' ? r.exit.start : todayIn(), keys: kind === 'out' ? first?.keys : '', meters: first?.meters.map((m) => ({ name: m.name, reading: '' })) ?? [{ name: 'Electricity', reading: '' }, { name: 'Gas', reading: '' }] };

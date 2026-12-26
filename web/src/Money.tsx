@@ -35,13 +35,14 @@ interface Account { held: number; kept: number; back: number; open: { held: numb
 function Balance({ a, r }: { a: Account; r: any }) {
   const back = r.exit?.refund, over = a.left < 0 && a.held < a.kept, owner = r.part === 'owner';
   const early = !!r.exit && !r.exit.handover.out && todayIn() < r.exit.last.day, when = early ? 'after the last day' : 'now';
-  const by = !back || a.due <= 0 ? '' : back.late ? `It was due by ${day(back.by)}.${back.interest ? ` The agreement adds ${back.percent}% a year for late money: ${inr(back.interest)} so far.` : ''}` : `Due by ${day(back.by)}, by the agreement.`;
+  const by = !back || a.due <= 0 || r.exit.ended ? '' : back.late ? `It was due by ${day(back.by)}.${back.interest ? ` The agreement adds ${back.percent}% a year for late money: ${inr(back.interest)} so far.` : ''}` : `Due by ${day(back.by)}, by the agreement.`;
   return (
     <><Facts rows={[['Deposit paid', inr(a.held)], ['Paid, not agreed yet', a.open.held > 0 && inr(a.open.held)], ['Kept back, agreed', a.kept > 0 && inr(a.kept)], ['Kept back, not agreed', a.open.kept > 0 && inr(a.open.kept)], ['Returned', a.back > 0 && inr(a.back)], ['Returned, not confirmed yet', a.open.back > 0 && inr(a.open.back)],
-        over ? ['The tenants still owe', inr(-a.left)] : [`To ${owner ? 'return' : 'come back'} ${when}`, a.due > 0 ? inr(a.due) : a.left > 0 ? 'Nothing more until you agree' : a.held > 0 ? 'Nothing' : 'Write down the deposit first']]} />
-      {(by || a.open.kept > 0) && <p class="eml-soft">{by}{a.open.kept > 0 && a.due > 0 && ` You do not have to agree on the ${inr(a.open.kept)} first: the rest can go back now.`}</p>}</>
+        over ? ['The tenants still owe', inr(-a.left)] : r.exit?.ended ? ['Not returned', a.left > 0 && inr(a.left)] : [`To ${owner ? 'return' : 'come back'} ${when}`, a.due > 0 ? inr(a.due) : a.left > 0 ? 'Nothing more until you agree' : a.held > 0 ? 'Nothing' : 'Write down the deposit first']]} />
+      {(by || (a.open.kept > 0 && a.due > 0)) && <p class="eml-soft">{by}{a.open.kept > 0 && a.due > 0 && ` You do not have to agree on the ${inr(a.open.kept)} first: the rest can go back now.`}</p>}</>
   );
 }
+const paper = (l: Line) => (l.what === 'refund' ? 'Receipt' : 'Bill');
 
 export function Money({ r, busy, step, reload }: Props) {
   const [adding, setAdding] = useState<Form | null>(null);
@@ -60,9 +61,9 @@ export function Money({ r, busy, step, reload }: Props) {
         <>{l.state === 'struck' ? <s class="eml-soft">{what}</s> : what}<span class="eml-hint">{how}{l.ref && `, ${l.ref}`}</span>{l.note && <span class="eml-hint">{l.note}</span>}
           <span class="eml-hint">Written by {l.who ?? 'somebody'}{l.at && `, ${dayAt(l.at)}`}</span>
           {l.marks.map((k, i) => <span class="eml-hint" key={i}>{k.who ?? 'Somebody'} {markWords(k)}{k.note ? `: “${k.note}”` : ''}</span>)}
-          {proofs(l).map((p, i) => <a class="eml-link eml-hint" key={p.id} href={`/api/rentals/${r.id}/proofs/${p.id}`} target="_blank" rel="noopener">{p.type === 'application/pdf' ? 'Bill' : 'Photo'} {i + 1}, from {p.who ?? 'somebody'}</a>)}</>,
+          {proofs(l).map((p, i) => <a class="eml-link eml-hint" key={p.id} href={`/api/rentals/${r.id}/proofs/${p.id}`} target="_blank" rel="noopener">{p.type === 'application/pdf' ? paper(l) : 'Photo'} {i + 1}, from {p.who ?? 'somebody'}</a>)}</>,
         stateWords(l, them),
-        (l.can.length > 0 || mayProve(l)) && <div class="eml-row end">{mayProve(l) && <AddFiles id={r.id} about={l.id} pdf label={<>Add a bill<span class="eml-sr">: {inr(l.amount)}, {day(l.on)}</span></>} disabled={!!busy} onDone={reload} onError={setErr} />}{l.can.map((say) => <Button key={say} size="sm" disabled={!!busy} onClick={() => (say === 'yes' ? answer(l, say) : ask({ line: l, say }))}>{LABEL[say]}<span class="eml-sr">: {inr(l.amount)}, {day(l.on)}</span></Button>)}</div>] };
+        (l.can.length > 0 || mayProve(l)) && <div class="eml-row end">{mayProve(l) && <AddFiles id={r.id} about={l.id} pdf label={<>Add a {paper(l).toLowerCase()}<span class="eml-sr">: {inr(l.amount)}, {day(l.on)}</span></>} disabled={!!busy} onDone={reload} onError={setErr} />}{l.can.map((say) => <Button key={say} size="sm" disabled={!!busy} onClick={() => (say === 'yes' ? answer(l, say) : ask({ line: l, say }))}>{LABEL[say]}<span class="eml-sr">: {inr(l.amount)}, {day(l.on)}</span></Button>)}</div>] };
     })} />
   );
   const add = (form: Form, label: string) => <Button size="sm" icon="plus" onClick={() => setAdding(form)}>{label}</Button>;
@@ -83,7 +84,7 @@ export function Money({ r, busy, step, reload }: Props) {
 
 function AskWhy({ line: l, say, them, onClose, onSend }: { line: Line; say: Say; them: string; onClose: () => void; onSend: (note: string) => void }) {
   const sum = `${inr(l.amount)}, ${day(l.on)}`, They = them === 'the owner' ? 'The owner sees' : 'The tenants see';
-  if (say === 'no') return <NoteDialog title="What is wrong with it?" text={`${sum}. ${They} your words. The payment stays on the list, marked as not agreed.`} label="What is wrong" empty="Write a line first." action="Say no" onClose={onClose} onSend={onSend} />;
+  if (say === 'no') return <NoteDialog title="What is wrong with it?" text={`${sum}. ${They} your words. It stays on the list, marked as not agreed.`} label="What is wrong" empty="Write a line first." action="Say no" onClose={onClose} onSend={onSend} />;
   if (say === 'keep') return <NoteDialog title="Keep it on the list?" text={`${sum}. ${They} that you stand by it.`} label="A line for them" empty="" optional action="Keep it" onClose={onClose} onSend={onSend} />;
   const text = !l.mine ? 'It does not count any more, and stays readable. This cannot be taken back.' : l.state === 'agreed' ? `Both sides agreed on this one, so it counts until ${them} say${them === 'the owner' ? 's' : ''} yes.` : 'It does not count any more, and both sides can still read it. This cannot be taken back.';
   return <NoteDialog title={`Strike out ${inr(l.amount)}?`} text={text} label={l.mine ? 'Why' : 'A line for them'} empty="Write a line first." optional={!l.mine} action="Strike it out" onClose={onClose} onSend={onSend} />;

@@ -231,7 +231,7 @@ function Registered(p: Part) {
   return (
     <><Head r={r} title={r.home.title} lead={lead} steps={going ? { items: OUT, current: stageOut(x) } : true} />
       <div class="eml-stack wide">
-        {going && !over && last}<Reopen r={r} reload={reload} />
+        {going && last}<Reopen r={r} reload={reload} />
         {!over && !(going && r.police.state === 'none') && <Police r={r} step={step} busy={busy} />}{r.moveIn && <Moving key={r.moveIn.phase} r={r} step={step} busy={busy} />}
         {going ? <>{record}<Money {...p} />{!over && <Closing {...p} />}<Agreed r={r} /></> : <><Agreed r={r} />{record}<Money {...p} /></>}
         <section class="eml-stack tight"><h2 class="eml-heading">Papers</h2><Papers id={r.id} papers={r.papers} mayAdd={owner && !over} owner={owner} trace onChange={reload} /></section>
@@ -247,7 +247,7 @@ function Agreed({ r }: { r: R }) {
   const gone = Array.from({ length: l.months }, (_, i) => endOf(l.start, i + 1)).filter((d) => d < today).length;
   return (
     <div class="eml-split form"><section class="eml-stack tight"><h2 class="eml-heading">The agreement</h2>
-        <Facts rows={[['First day', day(l.start)], ['Last day', day(endOf(l.start, l.months))], ['Months', gone ? `${l.months}, ${gone} of them over` : String(l.months)], ['Rent', `${inr(l.rent)} a month${l.yearlyRise ? `, ${l.yearlyRise}% more after each 12 months` : ''}`], ['Deposit', l.deposit ? inr(l.deposit) : 'None'], ['Number of the agreement', l.registration?.number], ['Signed or registered on', day(l.registration?.on)], [owner ? '' : 'The owner’s number', !owner && r.ownerPhone && phoneLink(r.ownerPhone)]]} /></section>
+        <Facts rows={[['First day', day(l.start)], [r.exit.leaving || r.exit.ended ? 'Ends by itself on' : 'Last day', day(endOf(l.start, l.months))], ['Months', gone ? `${l.months}, ${gone} of them over` : String(l.months)], ['Rent', `${inr(l.rent)} a month${l.yearlyRise ? `, ${l.yearlyRise}% more after each 12 months` : ''}`], ['Deposit', l.deposit ? inr(l.deposit) : 'None'], ['Number of the agreement', l.registration?.number], ['Signed or registered on', day(l.registration?.on)], [owner ? '' : 'The owner’s number', !owner && r.ownerPhone && phoneLink(r.ownerPhone)]]} /></section>
       <Figure svg={months(l.months, gone)} /></div>
   );
 }
