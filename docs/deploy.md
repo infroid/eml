@@ -1,6 +1,6 @@
 # Deploy
 
-Status 24 Dec 2026: live on easymylease.in, Google sign-in included. Still to do: the daily check (`TICK_SECRET`, steps 2 and 3) and connecting Claude (step 5).
+Status 26 Dec 2026: live on easymylease.in, Google sign-in included. Claude is connected (step 5). Still to do: the daily check (`TICK_SECRET`, steps 2 and 3) and rent agreements (`DATA_KEY`, step 2).
 Without the secrets the site still works and sign-in shows "not switched on yet".
 
 ## What is already done (Cloudflare account shared with infroid-foundation)
@@ -32,7 +32,7 @@ Without the secrets the site still works and sign-in shows "not switched on yet"
    - Optional, for the usage alert: `CF_ACCOUNT_ID` and `CF_API_TOKEN` (create a token with only Account Analytics: Read).
 3. **GitHub, for the daily check.** [Repo settings > Secrets and variables > Actions](https://github.com/infroid/eml/settings/secrets/actions): secret `TICK_SECRET` (same value as step 2), variable `APP_URL` = `https://easymylease.in`.
 4. **Check:** `https://easymylease.in/api/health` says `ready: true` when sign-in is set up.
-5. **Connect Claude:** Customize > Connectors > Add custom connector > `https://easymylease.in/mcp`. See `docs/mcp.md` and [/ai/](https://easymylease.in/ai/). A connector added before the tools got their new names may need to be opened once, or removed and added again, to show them.
+5. **Connect Claude:** [Connectors page](https://claude.ai/customize/connectors) > + Add > Add custom connector > `https://easymylease.in/mcp`. Sign-in is OAuth; if Claude asks when to sign in, pick "Sign in when needed" ([Claude docs](https://claude.com/docs/connectors/custom/remote-mcp)), so search works before it. See `docs/mcp.md` and [/ai/](https://easymylease.in/ai/). A connector added before the tools got their new names may need to be opened once, or removed and added again, to show them.
 
 ## Who can do what
 
@@ -41,7 +41,7 @@ Everybody who signs in is a member and may list homes; an admin reads each one b
 ## Rollback and backups
 
 - Bad deploy: Pages > Deployments > pick the last good one > Rollback. This does not touch the database.
-- **Going back to a build from before `0002_three_roles.sql`:** that build cannot sign anybody in on the new database (public pages keep working). So also restore the database to the minute before the deploy, with Time Travel below. Changes made since then are lost.
+- **Going back to a build from before `0002_three_roles.sql`:** that build cannot sign anybody in on the new database (public pages keep working). So also restore the database to the minute before it changed, `2026-12-26T07:20:00Z` in production, with Time Travel below. Changes made since then are lost.
 - Data: D1 Time Travel keeps 7 days of point-in-time restore on the Free plan (30 on Paid) (`wrangler d1 time-travel restore eml --timestamp=...`).
 
 ## Limits that protect the shared free plan
