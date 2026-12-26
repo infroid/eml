@@ -11,7 +11,7 @@ export const PAID_BY: [string, string][] = [['upi', 'UPI'], ['bank', 'Bank trans
 export const STAGES = ['Ask and choose', 'Agree on the draft', 'Sign and register'];
 export const stageOf = (status: string) => ({ open: 0, sent: 0, chosen: 1, reading: 1, filing: 2, registered: 3 } as Record<string, number>)[status] ?? 0;
 
-export interface RentalLine { id: string; status: string; part: 'owner' | 'tenant' | 'invited' | 'partner'; yourMove: boolean; /** Move-in steps that wait for this person. */ todo: number; /** Their turn in the police verification. */ police: 'do' | 'allow' | 'returned' | null; listingId: string; title: string; first: string; people: number; visitOn: string | null; visitOk: boolean | null; /** Payments that wait for this person's answer. */ lines: number }
+export interface RentalLine { id: string; status: string; part: 'owner' | 'tenant' | 'invited' | 'partner'; /** Something waits for this person. */ yourMove: boolean; /** The next step itself does, not only a payment. */ turn: boolean; /** Move-in steps that wait for this person. */ todo: number; /** Their turn in the police verification. */ police: 'do' | 'allow' | 'returned' | null; listingId: string; title: string; first: string; people: number; visitOn: string | null; visitOk: boolean | null; /** Payments that wait for this person's answer. */ lines: number }
 /** Where it stands, said to the person who reads it. */
 export const lineOf = (r: RentalLine) => `${standsAt(r)}${r.lines ? ` ${plural(r.lines, 'payment waits', 'payments wait')} for your answer.` : ''}`;
 function standsAt(r: RentalLine): string {
@@ -27,11 +27,11 @@ function standsAt(r: RentalLine): string {
   if (r.part === 'owner') {
     if (r.status === 'open') return r.visitOk == null ? `${r.first} would like to visit on ${day}.` : r.visitOk ? `${r.first} visits on ${day}.` : `You said no to a visit by ${r.first} on ${day}.`;
     if (r.status === 'sent') return `${who} would like to rent it.`;
-    return r.status === 'chosen' ? `You chose ${who}. The draft is yours to write.` : r.yourMove ? `${who} read the draft and answered.` : `${who} ${r.people > 1 ? 'are' : 'is'} reading the draft.`;
+    return r.status === 'chosen' ? `You chose ${who}. The draft is yours to write.` : r.turn ? `${who} read the draft and answered.` : `${who} ${r.people > 1 ? 'are' : 'is'} reading the draft.`;
   }
   if (r.status === 'open') return !day ? 'You have not sent your request yet.' : r.visitOk == null ? `You asked to visit on ${day}.` : r.visitOk ? `You visit on ${day}.` : `The owner cannot do ${day}. Pick another day.`;
   if (r.status === 'sent') return 'Sent. The owner has not chosen yet.';
-  return r.status === 'chosen' ? 'The owner chose you and is writing the draft.' : r.yourMove ? 'The draft is ready for you to read.' : 'You agreed. The others are still reading.';
+  return r.status === 'chosen' ? 'The owner chose you and is writing the draft.' : r.turn ? 'The draft is ready for you to read.' : 'You agreed. The others are still reading.';
 }
 
 /** What an agreement still needs, by the field names the server uses. */

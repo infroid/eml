@@ -57,7 +57,7 @@ describe('0002, on a database that has rows', () => {
 
   it('0007 keeps every agreement, person, payment and paper that is live, byte for byte', async () => {
     await oldDatabase();
-    await applyMigrations(E.DB, __MIGRATIONS__.filter((m) => m.name < '0005'));
+    await applyMigrations(E.DB, __MIGRATIONS__.filter((m) => m.name < '0007'));
     const at = '2026-12-26T20:28:00.000Z';
     await E.DB.batch([
       E.DB.prepare("INSERT INTO rentals (id, listing_id, status, terms, created_at, updated_at, registered_at) VALUES ('r-1', 'h-rented', 'registered', 'sealed-terms-with-payments', ?1, ?1, ?1)").bind(at),

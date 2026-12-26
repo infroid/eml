@@ -235,10 +235,10 @@ export async function myRentals(env: Env, actor: Actor) {
       const part = partIn(actor, { ownerId: r.owner_id, ...brokersOf(r) }, r.state ? { state: r.state } : undefined)!;
       const todo = r.status === 'registered' && movesIn(part) ? openSteps(await stepsOf(env, r), JSON.parse(r.ticks), actor.id, part === 'owner') : 0;
       const police = r.status === 'registered' ? policeTurn(part, r) : null;
-      const lines: number = part === 'owner' || part === 'tenant' ? r.lines : 0;
-      const move = todo > 0 || lines > 0 || !!police || (part === 'owner' ? r.status === 'sent' || r.status === 'chosen' || (r.status === 'open' && r.visit_ok == null) || (r.status === 'reading' && (!r.unread || r.asks > 0)) || (r.status === 'filing' && !r.partner_id)
+      const move = todo > 0 || !!police || (part === 'owner' ? r.status === 'sent' || r.status === 'chosen' || (r.status === 'open' && r.visit_ok == null) || (r.status === 'reading' && (!r.unread || r.asks > 0)) || (r.status === 'filing' && !r.partner_id)
         : part === 'partner' ? true : part === 'invited' ? TO_ANSWER.includes(r.status) : (r.status === 'open' && !!r.lead) || (r.status === 'reading' && !r.agreed));
-      return { id: r.id, status: r.status as Status, part, yourMove: move, todo, police, lines, listingId: r.listing_id, title: r.title, first: r.first, people: r.people, visitOn: r.visit_on, visitOk: r.visit_ok == null ? null : !!r.visit_ok, updatedAt: r.updated_at };
+      const lines: number = part === 'owner' || part === 'tenant' ? r.lines : 0;
+      return { id: r.id, status: r.status as Status, part, turn: move, yourMove: move || lines > 0, todo, police, lines, listingId: r.listing_id, title: r.title, first: r.first, people: r.people, visitOn: r.visit_on, visitOk: r.visit_ok == null ? null : !!r.visit_ok, updatedAt: r.updated_at };
     })),
   };
 }
