@@ -98,6 +98,8 @@ const isAadhaar = (n: string) => [...n].reverse().reduce((c, d, i) => Number(D[c
 const hasAadhaar = (s: string) => [...s.matchAll(/(?<!\d|\+)([2-9]\d{3})[\s-]?(\d{4})[\s-]?(\d{4})(?!\d)/g)].some((m) => isAadhaar(m[1] + m[2] + m[3]));
 /** Free text about people. We promise never to keep an Aadhaar number, so one that is typed here is refused. */
 const words = (max: number) => str(max).refine((s) => !hasAadhaar(s), 'Leave out Aadhaar numbers. Nobody needs them here.');
+/** The number on a payment receipt. One in ten UPI references would pass for an Aadhaar number, so these are not checked for one. */
+const reference = str(80);
 
 export const Address = z.strictObject({
   line: words(200).min(5),
@@ -143,7 +145,7 @@ export const Terms = z.strictObject({
   dueDay: z.number().int().min(1).max(28),
   deposit: money,
   depositBy: z.enum(DEPOSIT_BY),
-  depositRef: words(80),
+  depositRef: reference,
   depositOn: day,
   maintenanceBy: z.enum(['owner', 'tenant']),
   lockIn: z.number().int().min(0).max(60),
@@ -155,6 +157,10 @@ export const Terms = z.strictObject({
   place: str(60),
 }).partial();
 export type Terms = z.infer<typeof Terms>;
+export const PAID_BY = ['upi', 'bank', 'cheque', 'cash'] as const;
+export const PAID_FOR = ['deposit', 'rent', 'other'] as const;
+export const Payment = z.strictObject({ what: z.enum(PAID_FOR), amount: money.min(1), on: day, by: z.enum(PAID_BY), ref: reference.optional(), note: words(200).optional() });
+export type Payment = z.infer<typeof Payment>;
 export const Registration = z.strictObject({ number: str(60).min(3), on: day });
 export const Email = z.string().trim().toLowerCase().pipe(z.email().max(120));
 export const PAPER_KINDS = ['agreement', 'index2', 'police', 'other'] as const;

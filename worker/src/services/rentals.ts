@@ -9,7 +9,7 @@
 import SITE from '../../../site/site.config.json';
 import { type Actor, type Env, HttpError } from '../env';
 import { type Part, assertInPerson, partIn } from '../permissions';
-import { type Details, Email, Registration, Terms, Visit, Wish } from '../schemas';
+import { type Details, Email, Payment, Registration, Terms, Visit, Wish } from '../schemas';
 import { b64url, now, uuid } from '../util';
 import { openDetails, readDetails } from './details';
 import { type Deal, buildDraft, costs, filingSheet, gapsIn, gapsInTerms } from './draft';
@@ -30,8 +30,9 @@ interface Row {
   created_at: string; updated_at: string; sent_at: string | null; registered_at: string | null; partner_name: string | null;
 }
 interface Person { email: string; lead: number; state: 'invited' | 'joined'; agreed: string | null; note: string | null; user_id: string | null; name: string | null; sealed: string | null }
-/** The terms as stored, with what was written down when it was registered. */
-type Stored = Terms & { registration?: { number: string; on: string } };
+/** The terms as stored, with what was written down when it was registered and since. */
+type Stored = Terms & { registration?: { number: string; on: string }; payments?: (Payment & { id: string })[] };
+export const MAX_PAYMENTS = 200;
 /** What went to whoever files it: kept only while they do. */
 interface Frozen { deal: Deal }
 interface Ctx { r: Row; home: ListingRow; owner: { id: string; name: string | null }; people: Person[]; part: Part; me?: Person }
@@ -67,7 +68,7 @@ const detailsOf = (env: Env, p: Person): Promise<Details | null> => (p.sealed &&
 
 /** The deal as it stands now, from what each person typed about themselves. */
 async function dealNow(env: Env, c: Ctx, terms: Stored): Promise<Deal> {
-  const { registration: _, ...agreed } = terms;
+  const { registration: _, payments: __, ...agreed } = terms;
   const [owner, ...tenants] = await Promise.all([readDetails(env, c.owner.id), ...c.people.map((p) => detailsOf(env, p))]);
   return { terms: agreed, owner: owner ?? {}, tenants: tenants.map((d) => d ?? {}) };
 }
@@ -126,7 +127,7 @@ export async function getRental(env: Env, actor: Actor, id: string) {
     // The owner's number is theirs to give: by saying yes to a visit, or by choosing these tenants.
     ownerPhone: part === 'tenant' && (r.visit_ok || drafting || r.status === 'registered') ? (deal.owner.phone ?? parse(home.private).contact?.phone ?? null) : null,
     terms: part === 'owner' && (drafting || r.status === 'registered') ? terms : null,
-    lease: r.status === 'registered' ? { start: terms.start, months: terms.months, rent: terms.rent, deposit: terms.deposit, registration: terms.registration ?? null } : null,
+    lease: r.status === 'registered' ? { start: terms.start, months: terms.months, rent: terms.rent, deposit: terms.deposit, registration: terms.registration ?? null, payments: terms.payments ?? [] } : null,
     gaps: part === 'owner' ? gaps : null, costs: part === 'owner' && drafting ? costs(terms) : null,
     draft: readable ? buildDraft(deal, mayFile) : null,
     sheet: mayFile ? filingSheet(deal) : null,
@@ -287,6 +288,8 @@ const letHome = (env: Env, actor: Actor, r: Row, t: string) => [
   env.DB.prepare("INSERT INTO audit (at, actor_id, via, action, listing_id) SELECT ?, ?, ?, 'availability:rented', ? WHERE changes() > 0").bind(t, actor.id, actor.via, r.listing_id),
 ];
 
+/** The day it is in India. */
+const today = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 const text = (v: unknown, max = 600) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 type Body = Record<string, any>;
 type Step = (env: Env, actor: Actor, c: Ctx, b: Body) => Promise<unknown>;
@@ -297,8 +300,7 @@ const steps: Record<string, Step> = {
     needLead(c, ['open']);
     const v = Visit.safeParse({ on: b.on, slot: b.slot });
     if (!v.success) throw invalid(v.error.issues);
-    const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10); // in India
-    if (v.data.on < today) throw new HttpError(400, 'invalid_input', 'Pick a day that is still to come');
+    if (v.data.on < today()) throw new HttpError(400, 'invalid_input', 'Pick a day that is still to come');
     const d = await readDetails(env, actor.id);
     if (!d?.name || !d.phone) throw new HttpError(400, 'incomplete', 'Add your name and mobile number first, so the owner can reach you', { gaps: ['name', 'phone'] });
     await move(env, actor, c.r, 'visit', { visit_on: v.data.on, visit_slot: v.data.slot, visit_ok: null });
@@ -412,6 +414,24 @@ const steps: Record<string, Step> = {
   async takeback(env, actor, c) {
     need(c, 'owner', ['filing']);
     await move(env, actor, c.r, 'takeback', { status: 'chosen', frozen: null, note: null }, [readAgain(env, c.r.id)]);
+  },
+
+  /** What was paid under a registered agreement: a record both sides can look at, not a receipt. */
+  async pay(env, actor, c, b) {
+    need(c, 'owner', ['registered']);
+    const p = Payment.safeParse(b);
+    if (!p.success) throw invalid(p.error.issues);
+    if (p.data.on > today()) throw new HttpError(400, 'invalid_input', 'This day is still to come. Write a payment down once it is made.');
+    const terms = await termsOf(env, c.r), before = terms.payments ?? [];
+    if (before.length >= MAX_PAYMENTS) throw new HttpError(429, 'quota', `Up to ${MAX_PAYMENTS} payments for each agreement`);
+    const payments = [...before, { id: uuid(), ...p.data }].sort((x, y) => x.on.localeCompare(y.on));
+    await move(env, actor, c.r, 'pay', { terms: await seal(env, { ...terms, payments }, inTerms(c.r.id)) });
+  },
+  async unpay(env, actor, c, b) {
+    need(c, 'owner', ['registered']);
+    const terms = await termsOf(env, c.r), payments = (terms.payments ?? []).filter((p) => p.id !== b.id);
+    if (payments.length === (terms.payments ?? []).length) throw new HttpError(404, 'not_found', 'This payment is not on the list');
+    await move(env, actor, c.r, 'unpay', { terms: await seal(env, { ...terms, payments }, inTerms(c.r.id)) });
   },
 
   // ---- whoever files it ----

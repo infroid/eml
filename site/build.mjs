@@ -309,7 +309,7 @@ function privacyPage() {
       'The owner sees your name and mobile number when you ask to visit, and your age and work once you send a request. The owner and the tenants of one agreement read each other’s name, age, gender, address and mobile number in the draft, with most of the PAN hidden.',
       'The person who registers the agreement, a partner broker or the owner, sees all of it, the PAN too, until it is registered or handed back. Our admin pages and AI apps cannot open it.',
       'If somebody adds your email address as a tenant, only that address is kept with the request until you say yes or no.',
-      'The registered agreement and its papers can be opened by the owner and the tenants who said yes. We note who opened a paper and when.',
+      'The registered agreement, its papers and the payments the owner writes down can be opened by the owner and the tenants who said yes. We note who opened a paper and when.',
       'A request that comes to nothing is deleted after 30 days. A registered agreement stays for its owner and tenants. The owner can delete its papers, and to have the rest deleted you can write to us.',
     ]],
     ['Connecting an AI app', ['If you connect an app such as Claude, it can read or draft your listings within the access you approve. That app then handles the data under its own policy.']],

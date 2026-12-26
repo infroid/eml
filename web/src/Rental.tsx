@@ -6,6 +6,7 @@ import { endOf } from '../../worker/src/services/draft';
 import { AgreementForm } from './AgreementForm';
 import { Draft, FilingSheet } from './Draft';
 import { Papers } from './Papers';
+import { Payments } from './Payments';
 import { NoteDialog } from './Review';
 import { api } from './api';
 import { Button, Dialog, DoorsSkeleton, EmptyState, Facts, Figure, Notice, NumberField, SelectField, Steps, Table, TextField, Toast, useToast } from './ui';
@@ -215,6 +216,7 @@ function Registered(p: Part) {
       <div class="eml-stack wide"><div class="eml-split form"><section class="eml-stack tight"><h2 class="eml-heading">The agreement</h2>
           <Facts rows={[['First day', day(l.start)], ['Last day', day(endOf(l.start, l.months))], ['Months', gone ? `${l.months}, ${gone} of them over` : String(l.months)], ['Rent', `${inr(l.rent)} a month`], ['Deposit', l.deposit ? inr(l.deposit) : 'None'], ['Registration number', l.registration?.number], ['Registered on', day(l.registration?.on)], [owner ? '' : 'The owner’s number', !owner && r.ownerPhone && phoneLink(r.ownerPhone)]]} /></section>
           <Figure svg={months(l.months, gone)} /></div>
+        <Payments id={r.id} payments={l.payments} deposit={l.deposit} owner={owner} onChange={reload} />
         <section class="eml-stack tight"><h2 class="eml-heading">Papers</h2><Papers id={r.id} papers={r.papers} mayAdd={owner} owner={owner} onChange={reload} /></section>
         <People {...p} edit={owner} title={owner ? 'Who can open them' : 'Who lives here'} note={owner ? 'Add only the people who are in the agreement.' : undefined} />
         {owner && <p class="eml-soft">For the next agreement on this home, we start from the terms of this one.</p>}</div></>

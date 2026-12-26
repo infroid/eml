@@ -358,6 +358,24 @@ describe('an agreement that exists already', () => {
     expect((await E.MEDIA.list({ prefix: `papers/${id}` })).keys).toEqual([]);
   });
 
+  it('keeps a list of payments that the owner writes and the tenants read', async () => {
+    const p = await people();
+    const { id } = (await post(p.owner, '/api/rentals/existing', { home: p.home, ...lease, emails: ['ravi@example.com'] })).json;
+    await step(p.co, id, 'join');
+    const upi = { what: 'deposit', amount: 55000, on: '2026-11-28', by: 'upi', ref: '234567890124', note: 'Paid by Ravi' }; // a reference that would pass for an Aadhaar number
+    expect((await step(p.owner, id, 'pay', upi)).status).toBe(200);
+    const { json } = await step(p.owner, id, 'pay', { what: 'deposit', amount: 15000, on: '2026-11-20', by: 'upi', ref: 'UPI 1, app T2' });
+    expect(json.lease.payments).toMatchObject([{ amount: 15000 }, upi]);
+    expect((await see(p.co, id)).lease.payments).toEqual(json.lease.payments);
+    for (const bad of [{ amount: 0 }, { on: '2126-01-01' }, { on: '2026-02-30' }, { by: 'gold' }, { what: 'gift' }, { note: 'Aadhaar 2345 6789 0124' }, { extra: 1 }]) expect((await step(p.owner, id, 'pay', { ...upi, ...bad })).status, JSON.stringify(bad)).toBe(400);
+    expect((await step(p.co, id, 'pay', upi)).status).toBe(403);
+    expect((await step(p.co, id, 'unpay', { id: json.lease.payments[0].id })).status).toBe(403);
+    expect((await step(p.owner, id, 'unpay', { id: 'nothing' })).status).toBe(404);
+    expect((await step(p.owner, id, 'unpay', { id: json.lease.payments[0].id })).json.lease).toMatchObject({ rent: 35000, payments: [upi] });
+    const row = (await E.DB.prepare('SELECT terms FROM rentals WHERE id = ?').bind(id).first()) as any;
+    expect(row.terms).not.toContain('234567890124');
+  });
+
   it('takes PDF files only, of a sensible size and number', async () => {
     const p = await people();
     const { id } = (await post(p.owner, '/api/rentals/existing', { home: p.home, ...lease, emails: ['ravi@example.com'] })).json;

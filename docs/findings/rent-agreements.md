@@ -12,7 +12,7 @@ Checked 26 December 2026. Not legal advice: a Maharashtra property lawyer should
 | Write | Owner | Gets the agreement filled in from the home, the last agreement on it and everybody's details, and corrects what is off |
 | Agree | Tenants | Read the draft and agree, or ask for a change. Any change to the words means that everybody reads it again |
 | Register | Partner broker, or the owner | Gets the draft and a field sheet for the state's form, then adds the registered papers with their number |
-| Keep | Owner and tenants | Open the papers here. The home is marked rented, and the other requests end |
+| Keep | Owner and tenants | Open the papers here. The owner writes down payments with their transaction IDs, and the tenants see the same list. The home is marked rented, and the other requests end |
 
 An agreement made elsewhere can be added too (Agreements > Add one you already have). Its tenants open the papers once they have signed in and said yes.
 
@@ -25,7 +25,7 @@ Code: `worker/src/services/` (`rentals.ts` the steps, `draft.ts` the words and t
 - UIDAI tells those who verify offline not to collect, use or store the number afterwards, and to keep only masked copies ([UIDAI do's and don'ts](https://www.uidai.gov.in/images/DosandDon_ts_for_Offline_Verification_Seeking_entities.pdf)).
 - Those who verify offline now have to register with UIDAI ([Mondaq on the December 2025 amendment](https://www.mondaq.com/india/compliance/1721358/aadhaar-authentication-and-offline-verification-amendment-regulations-2025-strengthening-indias-digital-identity-framework)), and it plans to stop photocopies being taken ([Biometric Update](https://www.biometricupdate.com/202512/india-to-ban-aadhaar-photocopying-as-uidai-moves-to-regulate-private-sector-verification)).
 - The registered agreement does not need it from us: each person types their number on the state's site and signs there. The printed agreement shows only verification references.
-- So the app asks for the mobile number linked to Aadhaar and the PAN, and refuses an Aadhaar number typed into any text field (check digit included, so other long numbers pass).
+- So the app asks for the mobile number linked to Aadhaar and the PAN, and refuses an Aadhaar number typed into a text field, by its check digit. Transaction IDs are the one exception: one in ten UPI references would pass for an Aadhaar number.
 
 ## Personal data
 
