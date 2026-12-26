@@ -5,11 +5,13 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { z } from 'zod';
 import { type Actor, type Env, HttpError } from './env';
-import { ListingInput, ListingPatch, SearchFilters, CATEGORIES, FURNISHING, SORTS } from './schemas';
+import { MAIL_WORDS } from './mail-words';
+import { ListingInput, ListingPatch, MovePlan, SearchFilters, CATEGORIES, FURNISHING, SORTS } from './schemas';
 import {
   archiveListing, confirmStillAvailable, createListing, getListingForActor, myListings, searchPublic, setAvailability, submitListing,
   suggestRent, updateListing, waitingHomes, MAX_PHOTO_BYTES,
 } from './services/listings';
+import { planOf, setPlan } from './services/move-in';
 import { addPhoto, deletePhoto } from './services/photos';
 import { fromB64url, readUpTo } from './util';
 
@@ -56,6 +58,7 @@ const NEEDS = {
   search_homes: null, get_home: null, fair_rent: null,
   my_homes: READ, waiting: READ,
   create_home: WRITE, update_home: WRITE, add_photo: WRITE, remove_photo: WRITE, send_for_review: WRITE, set_status: WRITE, remove_home: WRITE,
+  set_move_in_steps: WRITE,
 } as const;
 type Tool = keyof typeof NEEDS;
 /** The permission a call needs. A tool that does not exist needs none: the server says so by itself. */
@@ -71,7 +74,7 @@ export function buildMcpServer(env: Env, actor: Actor | null, scopes: string[], 
     {
       instructions:
         'EaseMyLease lists homes for rent in India, straight from the people who own them, free for both sides. ' +
-        'search_homes, get_home and fair_rent need no account. The other tools act for the signed-in person, on their own homes only: draft, edit, add photos, send for review. ' +
+        'search_homes, get_home and fair_rent need no account. The other tools act for the signed-in person, on their own homes only: draft, edit, add photos, send for review, and write down the steps that follow a registered rent agreement. ' +
         'No tool publishes a home, posts it elsewhere or contacts anyone: a person approves every home in the web app. ' +
         'A value the owner has not given stays empty; rent, area and RERA numbers are never guessed. The owner\'s phone and flat number are private unless the owner publishes the phone.',
     },
@@ -107,10 +110,10 @@ export function buildMcpServer(env: Env, actor: Actor | null, scopes: string[], 
     });
 
   tool('get_home', 'Open a home',
-    'Everything about one home: size, rent, deposit, terms, amenities, photos and how to reach the owner. For your own home, in any state, also its private fields and what is still missing.',
+    'Everything about one home: size, rent, deposit, terms, amenities, photos and how to reach the owner. For your own home, in any state, also its private fields, what is still missing, and its move-in steps with their revision.',
     { home: z.string().describe('The slug, the id or the address of its page') }, read, async ({ home }) => {
       const { scope, listing } = await getListingForActor(env, actor, homeKey(home));
-      return { scope, listing: { ...listing, url: link(`/l/${listing.slug}${scope === 'owner' && (listing.status !== 'published' || listing.edit) ? '/preview' : ''}`), photos: listing.photos.map((p) => ({ ...p, url: link(p.url) })) } };
+      return { scope, ...(scope === 'owner' ? { move_in: await planOf(env, listing.id) } : {}), listing: { ...listing, url: link(`/l/${listing.slug}${scope === 'owner' && (listing.status !== 'published' || listing.edit) ? '/preview' : ''}`), photos: listing.photos.map((p) => ({ ...p, url: link(p.url) })) } };
     });
 
   tool('fair_rent', 'Check a fair rent',
@@ -162,6 +165,15 @@ export function buildMcpServer(env: Env, actor: Actor | null, scopes: string[], 
     'Works at once on a home that was approved before: paused, rented, or available to open it again. "still_free" answers the 30-day question on a live home (confirmDue) and never opens a closed one. Never publishes something new.',
     { home_id: z.string(), to: z.enum(['available', 'still_free', 'paused', 'rented']) }, mutate,
     ({ home_id, to }) => (to === 'still_free' ? confirmStillAvailable(env, me(), home_id) : setAvailability(env, me(), home_id, to)));
+
+  tool('set_move_in_steps', 'Set the move-in steps',
+    'Writes down what has to happen for this home once a rent agreement is registered, in order: who does it, by when and how. For example, every tenant registers in the society\'s app, and the owner emails the society office. ' +
+    'Replaces the whole list, so read it with get_home first (move_in) and give back its revision; leave the revision out only when there is no list yet. The next agreement takes a copy. One that is registered already keeps its own steps, which only its owner changes, in the web app. ' +
+    `In an email, never write names or dates of tenants: ${MAIL_WORDS.map((w) => `{${w}}`).join(', ')} are filled in from the agreement, and {tenants} on a line of its own becomes a numbered list. The owner sends it from their own mail app; nothing is sent from here. Ask the owner for an address or a link you do not know.`,
+    { home_id: z.string(), steps: MovePlan, revision: z.string().optional() }, mutate, async ({ home_id, steps, revision }) => {
+      const { title, ...plan } = await setPlan(env, me(), home_id, steps, revision);
+      return { home: title, ...plan, see_at: link(`/app/#/move-in/${home_id}`) };
+    });
 
   tool('remove_home', 'Remove a home',
     'Takes the home off your list and off the site.',

@@ -231,7 +231,7 @@ ${D.address(MCP)}</div>
     ].join('')}</div></div></section>
 <div class="eml-wrap eml-section"><div class="eml-columns">${[
       can('Without an account', ['Search the homes that are open', 'Open a home: size, rent, terms and photos', 'Check what similar homes ask']),
-      can('Once you sign in', ['Draft a home and change it', 'Send it for review', 'Pause it, open it again or mark it as let', 'Remove it']),
+      can('Once you sign in', ['Draft a home and change it', 'Send it for review', 'Pause it, open it again or mark it as let', 'Write down the steps for moving in', 'Remove it']),
       can('Never', ['Put a home on the site: a person reads each one first', 'Call or write to anybody', 'See another owner’s private phone or flat number', 'Open agreements, papers or personal details']),
     ].join('')}</div></div>
 <div class="eml-wrap eml-section"><div class="eml-still"><div><h2 class="eml-heading">Photos are quicker by hand</h2><p>Let your AI write the words, then add the photos from your phone in My homes.</p></div>${D.button('My homes', { href: '/app/', size: 'lg' })}</div></div>`,
@@ -344,11 +344,13 @@ function privacyPage() {
       'The person who registers the agreement, a partner broker or the owner, sees all of it, the PAN too, until it is registered or handed back. Our admin pages and AI apps cannot open it.',
       'If somebody adds your email address as a tenant, only that address is kept with the request until you say yes or no.',
       'The registered agreement, its papers and the payments you and the other side write down can be opened by the owner and the tenants who said yes. We note who opened a paper and when.',
+      'Once it is registered, the owner and the tenants see the same list of steps for moving in, and who has done which.',
+      'One step can be an email from the owner to the society’s office. We fill in the flat, the dates, the tenants’ names and the registration number. The owner reads it and sends it from their own mail app; we do not send it. The tenants see where it goes and what it says about them.',
       'A payment that was written down stays readable for both sides, with the name of who wrote it and who agreed. A mistake is struck out, not deleted.', 'A request that comes to nothing is deleted after 30 days, unless a payment was written down in it. A registered agreement stays for its owner and tenants. If the owner removes one of its papers, the file is deleted, and a line stays that says who removed it, when and why. To have the rest deleted you can write to us.',
     ]],
     ['Using an AI app', [
       'An AI app can search the open homes without an account. We do not store what it looks for.',
-      'If you sign in from an app such as Claude, it can read, draft and change your own listings within the access you approve. That app then handles the data under its own policy.',
+      'If you sign in from an app such as Claude, it can read, draft and change your own listings and their steps for moving in, within the access you approve. It cannot open an agreement. That app then handles the data under its own policy.',
       'An admin’s AI app can also read homes that wait for review, as they would look on the site. It is not told who owns them.',
     ]],
     ['Cookies', ['We use one cookie to keep you signed in, for up to 30 days, and a short-lived one while you sign in.']],
