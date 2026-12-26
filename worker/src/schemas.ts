@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 const str = (max: number) => z.string().trim().max(max);
 const money = z.number().int().min(0).max(100_000_000);
+const percent = (max: number) => z.number().min(0).max(max);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD');
 const phone = z.string().regex(/^\+?[0-9]{10,15}$/, 'digits only, 10-15, optional leading +');
 
@@ -122,14 +123,17 @@ export const Address = z.strictObject({
   pincode: z.string().regex(/^[1-9]\d{5}$/, 'six digits'),
   policeStation: words(80),
 }).partial();
+export const Email = z.string().trim().toLowerCase().pipe(z.email().max(120));
+const pan = z.string().trim().toUpperCase().regex(/^[A-Z]{5}\d{4}[A-Z]$/, 'like ABCDE1234F');
 /** What an agreement needs to know about one person. Typed by that person. */
 export const Details = z.strictObject({
   name: words(80).min(2),
   age: z.number().int().min(18).max(110),
   gender: z.enum(['female', 'male', 'other']),
   phone: z.string().regex(/^[6-9]\d{9}$/, 'ten digits'),
-  pan: z.string().trim().toUpperCase().regex(/^[A-Z]{5}\d{4}[A-Z]$/, 'like ABCDE1234F'),
+  pan,
   noPan: z.boolean(),
+  email: Email, // where notices under an agreement go
   home: Address,
   now: Address.nullable(), // where they live today, when that is another place
   work: words(120),
@@ -141,40 +145,53 @@ export type Details = z.infer<typeof Details>;
 const day = date.refine((d) => new Date(`${d}T00:00:00Z`).getTime() > 0 && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d), 'no such day');
 
 export const SLOTS = ['morning', 'afternoon', 'evening'] as const;
-export const Wish = z.strictObject({ moveIn: day, months: z.number().int().min(1).max(60), note: words(600) }).partial();
+/** People who will live there and do not sign: "Anaya Kale, daughter". */
+const residents = z.array(words(80).min(2)).max(10);
+export const Wish = z.strictObject({ moveIn: day, months: z.number().int().min(1).max(60), note: words(600), others: residents }).partial();
 export type Wish = z.infer<typeof Wish>;
 
 export const DEPOSIT_BY = ['bank', 'cheque', 'cash'] as const;
+export const PAID_BY = ['upi', 'bank', 'cheque', 'cash'] as const;
+/** Another owner, or the person who signs for the owner. Typed by the owner, who asks them first. */
+const Side = Details.pick({ name: true, age: true, gender: true, phone: true, pan: true, noPan: true, home: true }).extend({ as: z.enum(['owner', 'attorney']), deed: words(120).optional() });
+export type Side = z.infer<typeof Side>;
 export const Terms = z.strictObject({
   premises: z.strictObject({
-    flat: str(40), floor: z.number().int().min(-5).max(150), building: str(80), areaSqft: z.number().min(50).max(100_000),
+    parking: str(80), flat: str(40), floor: z.number().int().min(-5).max(150), building: str(80), areaSqft: z.number().min(50).max(100_000),
     road: str(120), address: str(200), surveyNumber: str(40), village: str(60), taluka: str(60), district: str(60), state: str(40),
     pincode: z.string().regex(/^[1-9]\d{5}$/, 'six digits'), policeStation: str(80), municipal: z.boolean(),
   }).partial(),
   start: day,
   months: z.number().int().min(1).max(60),
   rent: money.min(1),
+  yearlyRise: percent(50), // after each 12 months, inside the period
   dueDay: z.number().int().min(1).max(28),
+  lateInterest: percent(24), // a year, on money that either side pays late
   deposit: money,
-  depositBy: z.enum(DEPOSIT_BY),
-  depositRef: reference,
-  depositOn: day,
+  depositPaid: z.array(z.strictObject({ amount: money.min(1), on: day, by: z.enum(PAID_BY), ref: reference.optional() })).max(6), // before the draft was written
+  depositBy: z.enum(DEPOSIT_BY), // how the rest is paid
+  refundDays: z.number().int().min(0).max(60),
   maintenanceBy: z.enum(['owner', 'tenant']),
+  maintenance: money, // a month, if the tenants pay it
+  repairLimit: money.max(100_000), // small repairs up to this are for the tenants
+  others: residents,
+  pets: z.boolean(),
+  ownerAbroad: z.boolean(), // not resident in India for income tax
+  side: z.array(Side).max(4),
+  witnesses: z.array(z.strictObject({ name: words(80).min(2), address: words(200).min(5) })).max(2),
   lockIn: z.number().int().min(0).max(60),
   notice: z.number().int().min(0).max(6),
-  renewalPercent: z.number().min(0).max(50),
+  renewalPercent: percent(50),
   items: z.array(words(160)).max(60),
   extra: z.array(words(800)).max(15),
   costsBy: z.enum(['owner', 'tenant', 'both']),
   place: str(60),
 }).partial();
 export type Terms = z.infer<typeof Terms>;
-export const PAID_BY = ['upi', 'bank', 'cheque', 'cash'] as const;
 export const PAID_FOR = ['deposit', 'rent', 'other'] as const;
 export const Payment = z.strictObject({ what: z.enum(PAID_FOR), amount: money.min(1), on: day, by: z.enum(PAID_BY), ref: reference.optional(), note: words(200).optional() });
 export type Payment = z.infer<typeof Payment>;
 export const Registration = z.strictObject({ number: str(60).min(3), on: day });
-export const Email = z.string().trim().toLowerCase().pipe(z.email().max(120));
 export const PAPER_KINDS = ['agreement', 'index2', 'police', 'other'] as const;
 export type PaperKind = (typeof PAPER_KINDS)[number];
 export const Visit = z.strictObject({ on: day, slot: z.enum(SLOTS) });

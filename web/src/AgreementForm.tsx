@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
-import { MAHARASHTRA, costs as costsOf, endOf } from '../../worker/src/services/draft';
+import { cautionsIn, costs as costsOf, endOf, paidOf, problemsIn } from '../../worker/src/services/draft';
+import { LAWS, lawOf } from '../../worker/src/services/law';
+import { DepositPaid, OwnersSide, Witnesses } from './AgreementRows';
 import { filled } from './Details';
 import { Costs } from './Draft';
 import { api } from './api';
@@ -7,21 +9,30 @@ import { Button, Choice, MoneyField, Notice, NumberField, SelectField, TextField
 import { day, gapWords, joinWords, wrongFields } from './words';
 
 type F = Record<string, any>;
-const NUMBERS = ['floor', 'areaSqft', 'months', 'rent', 'dueDay', 'deposit', 'lockIn', 'notice', 'renewalPercent'];
-const CASH_LIMIT = 20_000;
+const NUMBERS = ['floor', 'areaSqft', 'months', 'rent', 'yearlyRise', 'dueDay', 'lateInterest', 'deposit', 'refundDays', 'maintenance', 'repairLimit', 'lockIn', 'notice', 'renewalPercent', 'amount', 'age'];
+const TEXTS = ['start', 'depositBy', 'maintenanceBy', 'costsBy', 'place', ...NUMBERS.slice(2, -2)];
 const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean);
+const STATES = LAWS.map((l) => l.state);
 
 const toForm = (t: F, partner: string | null): F => ({
-  ...Object.fromEntries(['start', 'depositBy', 'depositRef', 'depositOn', 'maintenanceBy', 'costsBy', 'place', ...NUMBERS.slice(2)].map((k) => [k, t[k] ?? ''])),
+  ...Object.fromEntries(TEXTS.map((k) => [k, t[k] ?? ''])),
   premises: { ...t.premises, floor: t.premises?.floor ?? '', municipal: t.premises?.municipal === undefined ? '' : t.premises.municipal ? 'yes' : 'no' },
-  items: (t.items ?? []).join('\n'), extra: (t.extra ?? []).join('\n'), partner: partner ?? '',
+  pets: t.pets ? 'yes' : 'no', ownerAbroad: t.ownerAbroad ? 'yes' : 'no', depositPaid: t.depositPaid ?? [], side: t.side ?? [], witnesses: t.witnesses ?? [],
+  others: (t.others ?? []).join('\n'), items: (t.items ?? []).join('\n'), extra: (t.extra ?? []).join('\n'), partner: partner ?? '',
 });
-/** The terms as the server takes them. */
+/** The terms as the server takes them. What does not apply any more is left out. */
 function toTerms(f: F) {
-  const { items, extra, partner: _, premises: { municipal, ...premises }, ...rest } = f;
-  if (!Number(rest.deposit)) for (const k of ['depositBy', 'depositRef', 'depositOn']) delete rest[k];
+  const { others, items, extra, partner: _, premises: { municipal, ...premises }, depositPaid, side, witnesses, pets, ownerAbroad, ...rest } = f;
+  if (!Number(rest.deposit)) for (const k of ['depositBy', 'refundDays']) delete rest[k];
+  if (!(Number(rest.months) > 12)) delete rest.yearlyRise;
+  if (rest.maintenanceBy !== 'tenant') delete rest.maintenance;
+  const rows = (list: F[]) => list.map((x) => filled(x, NUMBERS) ?? {});
   const t = filled({ ...rest, premises }, NUMBERS) ?? {};
-  return { ...t, premises: { ...t.premises, ...(municipal ? { municipal: municipal === 'yes' } : {}) }, items: lines(items), extra: lines(extra) };
+  return {
+    ...t, premises: { ...t.premises, ...(municipal ? { municipal: municipal === 'yes' } : {}) }, pets: pets === 'yes', ownerAbroad: ownerAbroad === 'yes',
+    depositPaid: Number(rest.deposit) ? rows(depositPaid) : [], side: rows(side.map(({ pan, deed, ...x }: F) => ({ ...x, ...(x.noPan ? {} : { pan }), ...(x.as === 'attorney' ? { deed } : {}) }))), witnesses: rows(witnesses),
+    others: lines(others), items: lines(items), extra: lines(extra),
+  };
 }
 
 interface Props { r: any; onStep: (step: string, body?: unknown) => Promise<any>; onChanged: (r: any) => void; onDirty: (dirty: boolean) => void }
@@ -58,7 +69,7 @@ export function AgreementForm({ r, onStep, onChanged, onDirty }: Props) {
       return next;
     } catch (e: any) {
       const w = wrongFields(e), at = Object.keys(w);
-      setWrong(Object.fromEntries(at.map((k) => [k.replace(/^terms\./, ''), w[k]])));
+      setWrong({ ...w, ...wrongFields(e, true) });
       bad('Not saved yet', at.length ? `Check the ${gapWords(at)}.` : e.message);
     }
   }
@@ -67,48 +78,64 @@ export function AgreementForm({ r, onStep, onChanged, onDirty }: Props) {
   const send = run('send', async () => {
     const now = dirty || r.status === 'reading' ? await save() : r;
     if (!now) return;
-    const gaps = now.gaps ?? { terms: [], owner: [], tenants: [] };
+    const gaps = now.gaps ?? { terms: [], problems: [], owner: [], tenants: [] };
+    if (gaps.problems.length) return bad('Something has to change first', gaps.problems.join(' '));
     if (gaps.terms.length) setWrong(Object.fromEntries(gaps.terms.map((k: string) => [k, 'Still missing.'])));
-    if (gaps.terms.length) return bad('Something is still missing', `The state’s form also needs the ${gapWords(gaps.terms)}.`);
+    if (gaps.terms.length) return bad('Something is still missing', `The agreement also needs the ${gapWords(gaps.terms)}.`);
     if (gaps.owner.length) return bad('Your own details are missing', `The agreement needs your ${gapWords(gaps.owner)}. There is a link at the top of this page.`);
     if (gaps.tenants.length) return bad('Not everybody is ready', `We still wait for ${joinWords(gaps.tenants)}.`);
     if (now.status === 'chosen') await onStep('share');
   });
 
-  const months = Number(f.months), start = f.start as string;
+  const now = toTerms(f) as any, law = lawOf(f.premises.state), online = law?.sign === 'online';
+  const months = Number(f.months), start = f.start as string, deposit = Number(f.deposit) || 0;
   const end = start && months > 0 && months <= 60 ? endOf(start, months) : null;
-  const cost = costsOf({ rent: Number(f.rent) || undefined, months: months > 0 && months <= 60 ? months : undefined, deposit: Number(f.deposit) || 0, premises: { municipal: f.premises.municipal === 'yes' } } as any);
-  const cash = f.depositBy === 'cash' && Number(f.deposit) >= CASH_LIMIT;
+  const sums = { ...now, deposit, ...(end ? {} : { months: undefined }) };
+  const cost = costsOf(sums), look = [...problemsIn(sums), ...cautionsIn(sums)];
   const group = (title: string, note: preact.ComponentChildren, body: preact.ComponentChildren) => <section><div><h3 class="eml-heading">{title}</h3>{note && <p class="eml-soft">{note}</p>}</div>{body}</section>;
   return (
     <form class="eml-add" id="terms-top" noValidate onSubmit={(e) => (e.preventDefault(), void send())}>
       {msg && <Notice tone="wrong" title={msg.title}>{msg.text}</Notice>}
-      {f.premises.state !== MAHARASHTRA && <Notice title="Drafts work for homes in Maharashtra only">Other states have their own rules and forms. If this home is in Maharashtra, pick the state below.</Notice>}
+      {!law && <Notice title={f.premises.state ? `We cannot write a draft for ${f.premises.state} yet` : 'Which state is the home in?'}>Each state has its own rules for letting a home. Drafts work in {joinWords(STATES)}.</Notice>}
       <div class="eml-split form"><div class="eml-parts">
         {group('The terms', '', <>
           <div class="eml-form pair"><TextField label="First day" type="date" {...text('start')} /><NumberField label="Months" hint={end ? `The last day is ${day(end)}.` : 'Most agreements run for 11 months.'} {...text('months')} />
-            <MoneyField label="Monthly rent" {...text('rent')} /><NumberField label="Rent is due by day" hint="Of each month" {...text('dueDay')} /></div>
-          <div class="eml-form pair"><MoneyField label="Deposit" {...text('deposit')} />{Number(f.deposit) > 0 && <SelectField label="Paid by" options={[['', 'Pick one'], ['bank', 'Bank transfer or UPI'], ['cheque', 'Cheque'], ['cash', 'Cash']]} {...text('depositBy')} />}
-            {Number(f.deposit) > 0 && <><TextField label="Reference" note="If paid" {...text('depositRef')} /><TextField label="Paid on" note="If paid" type="date" {...text('depositOn')} /></>}</div>
-          {cash && <Notice title="Think twice about cash">Tax law does not allow a loan or deposit of ₹20,000 or more in cash. Whether that covers a rent deposit is a question for your accountant. A bank transfer avoids it.</Notice>}
+            <MoneyField label="Monthly rent" {...text('rent')} /><NumberField label="Rent is due by day" hint="Of each month" {...text('dueDay')} />
+            {months > 12 && <TextField label="Rise after each 12 months" note="Optional" suffix="%" inputMode="decimal" {...text('yearlyRise')} />}
+            <TextField label="Interest on late payments" note="Optional" suffix="% a year" inputMode="decimal" hint="For both sides, the deposit too." {...text('lateInterest')} /></div>
           <div class="eml-form pair"><NumberField label="Lock-in" suffix="months" hint="Nobody ends it before. 0 for none." {...text('lockIn')} /><NumberField label="Notice" suffix="months" {...text('notice')} /><TextField label="Rise on renewal" note="Optional" suffix="%" inputMode="decimal" {...text('renewalPercent')} /></div>
           <Choice label="Society maintenance is paid by" options={[['owner', 'Me'], ['tenant', 'The tenants']]} value={f.maintenanceBy} onValue={put('maintenanceBy')} />
-          <Choice label="Stamp duty and registration are paid by" options={[['owner', 'Me'], ['tenant', 'The tenants'], ['both', 'Both, half each']]} value={f.costsBy} onValue={put('costsBy')} /></>)}
-        {group('The home', 'The state’s form asks for all of this. Survey number, village and taluka are in your purchase agreement and on its Index II.', <>
+          <div class="eml-form pair">{f.maintenanceBy === 'tenant' && <MoneyField label="Maintenance a month" note="Optional" {...text('maintenance')} />}<MoneyField label="Small repairs the tenants pay" hint="Up to this much each. Everything above is yours." {...text('repairLimit')} /></div>
+          <Choice label="Stamp duty and registration are paid by" options={[['owner', 'Me'], ['tenant', 'The tenants'], ['both', 'Both, half each']]} value={f.costsBy} onValue={put('costsBy')} />
+          {look.length > 0 && <Notice title="Look at this again"><>{look.map((x) => <span key={x} class="eml-line">{x}</span>)}</></Notice>}</>)}
+        {group('The deposit', 'Write down payments as they were made. In a dispute, what stands here counts.', <>
+          <div class="eml-form pair"><MoneyField label="Deposit" {...text('deposit')} />{deposit > 0 && !law?.refundAtOnce && <NumberField label="Returned within" suffix="days" hint="After they hand back the home. 0 for the same day." {...text('refundDays')} />}</div>
+          {deposit > 0 && law?.refundAtOnce && <p class="eml-soft">In {law.state} it goes back on the day they hand back the home.</p>}
+          {deposit > 0 && <DepositPaid rows={f.depositPaid} onRows={put('depositPaid')} wrong={wrong} deposit={deposit} />}
+          {deposit > paidOf(now) && <div class="eml-form pair"><SelectField label={f.depositPaid.length ? 'The rest is paid by' : 'Paid by'} options={[['', 'Pick one'], ['bank', 'Bank transfer or UPI'], ['cheque', 'Cheque'], ['cash', 'Cash']]} {...text('depositBy')} /></div>}</>)}
+        {group('The home', online ? 'The state’s form asks for all of this. Survey number, village and taluka are in your purchase agreement and on its Index II.' : 'As it stands in your purchase agreement.', <>
           <div class="eml-form pair"><TextField label="Flat number" {...home('flat')} /><NumberField label="Floor" {...home('floor')} /></div>
           <div class="eml-form"><TextField label="Building and society" {...home('building')} /><NumberField label="Carpet area" suffix="sq ft" {...home('areaSqft')} />
-            <div class="full"><TextField label="Address" {...home('address')} /></div><TextField label="Road" note="Optional" {...home('road')} /><TextField label="Survey number" {...home('surveyNumber')} />
-            <TextField label="Village" {...home('village')} /><TextField label="Taluka" {...home('taluka')} /><TextField label="District" {...home('district')} />
-            <SelectField label="State" options={[...(f.premises.state === MAHARASHTRA ? [] : [[f.premises.state ?? '', f.premises.state || 'Pick one'] as [string, string]]), MAHARASHTRA]} {...home('state')} />
-            <TextField label="Pin code" inputMode="numeric" maxLength={6} {...home('pincode')} /><TextField label="Police station" hint="The one this home belongs to" {...home('policeStation')} /></div>
-          <Choice label="Is it inside a municipal corporation?" options={[['yes', 'Yes'], ['no', 'No, a village or council']]} {...home('municipal')} /></>)}
-        {group('What stays in the home', 'One thing on each line, with its number: “Four ceiling fans”.', <TextField label="Fittings and furniture" multiline {...text('items')} />)}
-        {group('Also agreed', 'Anything else you both agreed on. Each line becomes a clause of its own.', <TextField label="Extra clauses" note="Optional" multiline placeholder="One cat may live in the home." {...text('extra')} />)}
-        {group('Who registers it', people.length ? 'A partner types the agreement into the state’s form and helps everybody sign. They get it only after all tenants have agreed.' : 'You type it into the state’s form. After the tenants agree, you get every field in the right order.', <div class="eml-form">
-          {people.length > 0 && <SelectField label="Registered by" options={[['', 'I do it myself'], ...people.map((p) => [p.id, p.name] as [string, string])]} {...text('partner')} />}<TextField label="Place of signing" placeholder="Pune" {...text('place')} /></div>)}
+            <div class="full"><TextField label="Address" {...home('address')} /></div><TextField label="Road" note="Optional" {...home('road')} /><TextField label="Parking" note="Optional" hint="The number of the place" {...home('parking')} />
+            {online && <><TextField label="Survey number" {...home('surveyNumber')} /><TextField label="Village" {...home('village')} /><TextField label="Taluka" {...home('taluka')} /></>}<TextField label="District" {...home('district')} />
+            <SelectField label="State" options={[...(law ? [] : [[f.premises.state ?? '', f.premises.state || 'Pick one'] as [string, string]]), ...STATES]} {...home('state')} />
+            <TextField label="Pin code" inputMode="numeric" maxLength={6} {...home('pincode')} />{online && <TextField label="Police station" hint="The one this home belongs to" {...home('policeStation')} />}</div>
+          {online && <Choice label="Is it inside a municipal corporation?" options={[['yes', 'Yes'], ['no', 'No, a village or council']]} {...home('municipal')} />}</>)}
+        {group('Living there', '', <>
+          <TextField label="Who lives there without signing" note="Optional" hint="One person on each line: “Anaya, daughter”." multiline {...text('others')} />
+          <Choice label="Pets" options={[['yes', 'Welcome'], ['no', 'Only if I agree']]} value={f.pets} onValue={put('pets')} />
+          <TextField label="Fittings and furniture that stay" hint="One thing on each line, with its number: “Four ceiling fans”." multiline {...text('items')} /></>)}
+        {group('Your side', 'Everybody who owns the home signs. Ask them before you type their details.', <>
+          <OwnersSide rows={f.side} onRows={put('side')} wrong={wrong} />{wrong.side && <p class="eml-error">{wrong.side}</p>}
+          <Choice label="Where do you live, for income tax?" options={[['no', 'In India'], ['yes', 'Outside India']]} value={f.ownerAbroad} onValue={put('ownerAbroad')} /></>)}
+        {group('Also agreed', 'Anything else you both agreed on. Each line becomes a clause of its own.', <TextField label="Extra clauses" note="Optional" multiline placeholder="The balcony plants stay and are watered." {...text('extra')} />)}
+        {group('Signing', online ? (people.length ? 'A partner types the agreement into the state’s form and helps everybody sign. They get it only after all tenants have agreed.' : 'You type it into the state’s form. After the tenants agree, you get every field in the right order.') : 'It is signed on stamp paper. After the tenants agree, you get the text to print and what to do, step by step.', <>
+          <div class="eml-form">{people.length > 0 && <SelectField label={online ? 'Registered by' : 'Arranged by'} options={[['', 'I do it myself'], ...people.map((p) => [p.id, p.name] as [string, string])]} {...text('partner')} />}<TextField label="Place of signing" placeholder="Pune" {...text('place')} /></div>
+          <div><h4 class="eml-subheading">Two witnesses</h4><p class="eml-soft">You can add them now or find them later. {online ? 'Each needs an Aadhaar card.' : 'Any two adults who are not in the agreement.'}</p></div>
+          <Witnesses rows={f.witnesses} onRows={put('witnesses')} wrong={wrong} /></>)}
       </div>
-        <aside class="eml-stick eml-box eml-stack tight"><h3 class="eml-subheading">What registering costs</h3>{cost ? <Costs costs={cost} /> : <p class="eml-soft">Fill in the rent and the months to see it.</p>}
-          <p class="eml-hint">The law makes the owner responsible for registering it.</p></aside></div>
+        <aside class="eml-stick eml-box eml-stack tight"><h3 class="eml-subheading">What registering costs</h3>{cost ? <Costs costs={cost} /> : <p class="eml-soft">{law && !online ? 'The stamp vendor or the state’s stamp office tells you the amount.' : 'Fill in the rent and the months to see it.'}</p>}
+          <p class="eml-hint">{online ? 'The law makes the owner responsible for registering it.' : law ? `This draft follows the law of ${law.state} as we read it in December 2026.` : ''}</p></aside></div>
       <div class="eml-dock"><p class="eml-soft eml-wide-only" role="status">{dirty ? 'Not saved yet' : 'Saved'}</p><div class="eml-row">
         <Button size="lg" variant="plain" busy={busy === 'save'} disabled={!dirty || !!busy} onClick={() => void keep()}>Save</Button>
         <Button type="submit" variant="primary" size="lg" busy={busy === 'send'} disabled={!!busy || (r.status === 'reading' && !dirty)}>{r.status === 'reading' ? 'Save and ask them again' : 'Send to the tenants'}</Button></div></div>

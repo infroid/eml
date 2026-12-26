@@ -323,6 +323,58 @@ describe('choosing and agreeing', () => {
   });
 });
 
+describe('the terms from start to end', () => {
+  it('carries who lives there, the deposit as it was paid and the listing’s own terms through to the finished agreement', async () => {
+    const p = await people();
+    await api(p.owner.cookie, 'PATCH', `/api/listings/${p.home}`, { rental: { expectedRent: 30000, securityDeposit: 90000, maintenanceIncluded: false, maintenanceMonthly: 2500, petsAllowed: true } });
+    await approve(p.admin.cookie, p.home);
+    await tell(p.owner, OWNER); await tell(p.lead, { ...TENANT, email: 'Meera@Example.com' });
+    const { id } = (await post(p.lead, '/api/rentals', { home: p.slug })).json;
+    expect((await step(p.lead, id, 'send', { ...WISH, others: ['Id 2345 6789 0124'] })).status).toBe(400);
+    await step(p.lead, id, 'send', { ...WISH, others: ['Anaya, daughter'] });
+    const v = (await step(p.owner, id, 'choose')).json;
+    expect(v.terms).toMatchObject({ others: ['Anaya, daughter'], maintenanceBy: 'tenant', maintenance: 2500, pets: true, place: 'Pune', refundDays: 7 });
+    expect(v.differences).toEqual([]);
+
+    const paid = [{ amount: 20000, on: '2026-12-20', by: 'upi', ref: 'UPI 77' }, { amount: 70000, on: '2026-12-24', by: 'bank' }];
+    const terms = { ...v.terms, ...TERMS, rent: 31000, depositPaid: paid };
+    // More paid than the deposit: said plainly, and the draft does not go out.
+    await step(p.owner, id, 'terms', { terms: { ...terms, deposit: 80000 } });
+    expect((await step(p.owner, id, 'share')).json).toMatchObject({ error: 'incomplete', detail: { gaps: { terms: [], problems: [expect.stringContaining('₹90,000')] } } });
+    await step(p.owner, id, 'terms', { terms });
+    expect((await step(p.owner, id, 'share')).json.status).toBe('reading');
+    const read = await see(p.lead, id);
+    expect(read.differences).toEqual(expect.arrayContaining([['Rent', '₹30,000', '₹31,000'], ['Maintenance is paid by', 'The tenants', 'The owner']]));
+    expect(JSON.stringify(read.draft)).toMatch(/All of it is paid.*UPI 77.*Anaya, daughter/);
+    expect(JSON.stringify(read.draft)).toContain('email meera@example.com');
+    expect(read.cautions).toEqual([]); // the owner's own notes
+    await step(p.lead, id, 'agree', { version: read.version });
+    expect((await step(p.owner, id, 'file')).json).toMatchObject({ status: 'filing', how: { number: 'Registration number' } });
+    await paper(p.owner, id);
+    const { lease } = (await step(p.owner, id, 'done', { number: 'TST-4', on: '2026-12-26' })).json;
+    expect(lease.payments).toMatchObject(paid.map((x) => ({ what: 'deposit', ...x })));
+  });
+
+  it('works in Goa, on stamp paper, and the words that were agreed to stay as they were', async () => {
+    const p = await people();
+    const id = await sent(p);
+    await step(p.owner, id, 'choose');
+    const { surveyNumber: _, village: __, taluka: ___, policeStation: ____, municipal: _____, ...premises } = TERMS.premises!;
+    await step(p.owner, id, 'terms', { terms: { ...TERMS, premises: { ...premises, state: 'Goa' } }, partner: p.partner.actor.id });
+    expect((await step(p.owner, id, 'share')).json.status).toBe('reading');
+    const agreed = await see(p.lead, id);
+    expect(agreed.draft).toMatchObject({ sign: 'paper', title: 'Leave and licence agreement' });
+    for (const who of [p.lead, p.co]) await step(who, id, 'agree', { version: agreed.version });
+    await step(p.owner, id, 'file');
+    await tell(p.lead, { ...TENANT, phone: '9800000099' }); // later changes stay out of what was agreed
+    expect((await see(p.co, id)).draft).toEqual(agreed.draft);
+    const filer = await see(p.partner, id);
+    expect(filer.how.steps.join(' ')).toContain('₹500');
+    expect(JSON.stringify(filer.draft)).toContain('KLMPR9876Z');
+    expect(filer.draft.signers.map(([n]: string[]) => n)).toEqual(['Asha Rao', 'Meera Kale', 'Ravi Kale', '', '']);
+  });
+});
+
 describe('an agreement that exists already', () => {
   const lease = { start: '2026-12-01', months: 11, rent: 35000, deposit: 70000 };
   it('is added by the owner, and the tenants open it once each has said that it is theirs', async () => {

@@ -469,6 +469,9 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
 .eml-paper > * { max-width: 74ch; overflow-wrap: anywhere; }
 .eml-paper .mark { justify-self: start; border: var(--rule) solid var(--ink); border-radius: 8px; padding: 4px 13px; font-weight: 600; }
 .eml .eml-paper ol { list-style: decimal; padding-left: 30px; display: grid; gap: 12px; } .eml .eml-paper .who { gap: 4px; margin-top: 4px; }
+.eml .eml-paper .signs { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 32px; } .eml-paper .signs li { display: grid; gap: 2px; break-inside: avoid; } .eml-paper .signs span:last-child { margin-top: 56px; padding-top: 6px; border-top: 1px solid var(--ink); color: var(--soft); }
+.eml-line { display: block; } .eml-line + .eml-line { margin-top: 8px; }
+.eml-rows { display: grid; gap: var(--s5); } .eml-rows fieldset { min-width: 0; margin: 0; padding: 0 0 var(--s5); border: 0; border-bottom: 1px solid var(--line); display: grid; gap: var(--s4); } .eml-rows legend { padding: 0 0 10px; font-weight: 600; }
 .eml-paper .clauses > li::marker { font-weight: 600; } .eml-paper .eml-items { margin-top: 6px; }
 
 /* ---------- dialog, menu ---------- */
