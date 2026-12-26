@@ -163,7 +163,7 @@ describe('MCP server', () => {
     const admin = await user('admin@example.com');
     const t = await mcpToken(admin.cookie, 'mcp:read mcp:write');
     expect((await rpc(t, 'tools/list')).json.result.tools.map((x: any) => x.name).sort()).toEqual([
-      'add_photo', 'create_home', 'fair_rent', 'get_home', 'my_homes', 'remove_home', 'remove_photo', 'search_homes', 'send_for_review', 'set_status', 'update_home', 'waiting',
+      'add_photo', 'create_home', 'fair_rent', 'get_home', 'my_homes', 'remove_home', 'remove_photo', 'search_homes', 'send_for_review', 'set_move_in_steps', 'set_status', 'update_home', 'waiting',
     ]);
     const ai = { ...admin.actor, via: 'mcp' as const };
     for (const [name, act] of Object.entries({
@@ -171,6 +171,23 @@ describe('MCP server', () => {
       allHomes: () => allHomes(E, ai, {}), dailyCheck: () => dailyCheck(E, ai), history: () => history(E, ai), listUsers: () => listUsers(E, ai, {}),
       setBlocked: () => setBlocked(E, ai, f.actor.id, true), setRole: () => setRole(E, ai, f.actor.id, 'admin'),
     })) await expect(act(), name).rejects.toMatchObject({ code: 'web_only' });
+  });
+
+  it('writes the move-in steps of the person\'s own home, and only over a version it has read', async () => {
+    const f = await user('friend@example.com');
+    const id = await completeListing(f.cookie);
+    const t = await mcpToken(f.cookie, 'mcp:read mcp:write');
+    const steps = [{ title: 'Register in the society app', by: 'each', due: 3 }, { title: 'Email the society', by: 'owner', mail: { to: 'office@example.com', subject: 'Tenants of {flat}', body: 'They are:\n{tenants}' } }];
+    expect((await call(t, 'get_home', { home: id })).data.move_in).toEqual({ steps: [], revision: null });
+    const saved = await call(t, 'set_move_in_steps', { home_id: id, steps });
+    expect(saved.data).toMatchObject({ steps, see_at: `${BASE}/app/#/move-in/${id}` });
+    expect(await call(t, 'set_move_in_steps', { home_id: id, steps: [] })).toMatchObject({ error: true, data: { error: 'conflict', detail: { steps, revision: saved.data.revision } } });
+    expect((await call(t, 'set_move_in_steps', { home_id: id, steps: steps.slice(1), revision: saved.data.revision })).data.steps).toHaveLength(1);
+    // A made-up word in braces is refused with the list of the real ones.
+    const wrong = await call(t, 'set_move_in_steps', { home_id: id, steps: [{ ...steps[1], mail: { to: 'office@example.com', subject: 'Hello', body: 'PAN of all: {pan}' } }] });
+    expect([wrong.error, String(wrong.data)]).toEqual([true, expect.stringContaining('{registration number}')]);
+    const other = await mcpToken((await user('other@example.com')).cookie, 'mcp:read mcp:write');
+    expect((await call(other, 'set_move_in_steps', { home_id: id, steps: [] })).error).toBe(true);
   });
 
   it('stops at once when the person is blocked', async () => {

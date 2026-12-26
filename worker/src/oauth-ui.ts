@@ -11,7 +11,7 @@ import { esc } from './util';
 
 export const SCOPE_TEXT: Record<string, string> = {
   'mcp:read': 'Read your homes and search the open ones',
-  'mcp:write': 'Draft and change your homes, add photos, send them for review, pause, reopen or remove them',
+  'mcp:write': 'Draft and change your homes and their move-in steps, add photos, send them for review, pause, reopen or remove them',
 };
 
 const tick = (name: string, value: string, text: string, hint: string) =>

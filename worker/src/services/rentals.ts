@@ -16,6 +16,7 @@ import { type Deal, type Draft, buildDraft, cautionsIn, costs, differencesFrom, 
 import { parse, workingRow } from './edits';
 import { stateOfPin } from './law';
 import type { ListingRow } from './listings';
+import { type Tick, copyPlan, editSteps, listVersion, moveInFor, openSteps, ownStep, stepsOf, tickIfStands } from './move-in';
 import { agreementsOn, seal, unseal } from './seal';
 
 export type Status = 'open' | 'sent' | 'chosen' | 'reading' | 'filing' | 'registered' | 'closed';
@@ -27,7 +28,7 @@ export const closedBefore = () => new Date(Date.now() - 30 * 86_400_000).toISOSt
 
 interface Row {
   id: string; listing_id: string; status: Status; visit_on: string | null; visit_slot: string | null; visit_ok: number | null;
-  wish: string; terms: string | null; partner_id: string | null; frozen: string | null; note: string | null;
+  wish: string; terms: string | null; partner_id: string | null; frozen: string | null; note: string | null; move_in: string | null;
   created_at: string; updated_at: string; sent_at: string | null; registered_at: string | null; partner_name: string | null;
 }
 interface Person { email: string; lead: number; state: 'invited' | 'joined'; agreed: string | null; note: string | null; user_id: string | null; name: string | null; sealed: string | null }
@@ -123,6 +124,7 @@ export async function getRental(env: Env, actor: Actor, id: string) {
   const readable = r.status === 'filing' || (gaps && complete(gaps) && (r.status === 'reading' || part === 'owner'));
   if (mayFile) await log(env, actor, 'rental:open_sheet', r);
   const running = r.status !== 'closed' && r.status !== 'registered';
+  const moveIn = r.status === 'registered' && movesIn(part) ? await moveInOf(env, actor, c, deal, terms) : null;
   const asked = r.status !== 'open'; // before that the owner knows who would like to visit, and no more
   return {
     ...base, papers, partnerName: r.partner_name, partnerId: part === 'owner' ? r.partner_id : undefined, mayFile, version,
@@ -137,11 +139,22 @@ export async function getRental(env: Env, actor: Actor, id: string) {
     ownerPhone: part === 'tenant' && (r.visit_ok || drafting || r.status === 'registered') ? (deal.owner.phone ?? parse(home.private).contact?.phone ?? null) : null,
     terms: part === 'owner' && (drafting || r.status === 'registered') ? terms : null,
     lease: r.status === 'registered' ? { start: terms.start, months: terms.months, rent: terms.rent, yearlyRise: terms.yearlyRise ?? null, deposit: terms.deposit, registration: terms.registration ?? null, payments: terms.payments ?? [] } : null,
-    gaps: part === 'owner' ? gaps : null, costs: part === 'owner' && drafting ? costs(terms) : null,
+    moveIn, gaps: part === 'owner' ? gaps : null, costs: part === 'owner' && drafting ? costs(terms) : null,
     differences: readable || (part === 'owner' && drafting) ? differences(home, deal.terms) : [], cautions: part === 'owner' && drafting ? cautionsIn(deal.terms) : [],
     draft: frozen ? (mayFile ? frozen.words.full : frozen.words.hidden) : readable ? buildDraft(deal, false) : null,
     sheet: mayFile ? filingSheet(deal) : null, how: mayFile ? filingSteps(deal.terms) : null,
   };
+}
+
+/** The steps for moving in are between the owner and the tenants. A broker has no part in them, even one who still works on the papers. */
+const movesIn = (part: Part) => part === 'owner' || part === 'tenant';
+/** The steps after the registration, for the owner or a tenant. The owner also gets them as typed, to change them. */
+async function moveInOf(env: Env, actor: Actor, c: Ctx, deal: Deal, terms: Stored) {
+  const owner = c.part === 'owner', steps = await stepsOf(env, c.r);
+  const ticks = steps.length ? (await env.DB.prepare('SELECT step_id, user_id, at FROM move_ticks WHERE rental_id = ?').bind(c.r.id).all<Tick>()).results : [];
+  const movers = c.people.map((p, i) => ({ id: p.user_id, email: p.email, joined: p.state === 'joined', name: deal.tenants[i]?.name ?? (p.state === 'joined' ? p.name : null) ?? p.email }));
+  const facts = { terms, flat: parse(c.home.private).flatNumber, building: c.home.society, owner: deal.owner.name ?? c.owner.name, movers };
+  return { steps: moveInFor(steps, ticks, { id: actor.id, owner }, facts), ...(owner ? { typed: steps, revision: listVersion(c.r) } : {}) };
 }
 
 /** Every deal this person has a part in, with whose move it is. */
@@ -149,9 +162,10 @@ export async function myRentals(env: Env, actor: Actor) {
   assertInPerson(actor);
   if (!agreementsOn(env)) return { on: false, owns: false, results: [] };
   const { results } = await env.DB.prepare(
-    `SELECT r.id, r.status, r.visit_on, r.visit_ok, r.partner_id, r.note, r.updated_at, r.registered_at, l.id AS listing_id, l.title, l.slug, l.owner_id, me.state, me.lead, me.agreed,
+    `SELECT r.id, r.status, r.visit_on, r.visit_ok, r.partner_id, r.note, r.updated_at, r.registered_at, r.move_in, l.id AS listing_id, l.title, l.slug, l.owner_id, me.state, me.lead, me.agreed,
        (SELECT COUNT(*) FROM rental_people x WHERE x.rental_id = r.id) AS people, (SELECT COUNT(*) FROM rental_people x WHERE x.rental_id = r.id AND x.agreed IS NULL) AS unread, (SELECT COUNT(*) FROM rental_people x WHERE x.rental_id = r.id AND x.note IS NOT NULL) AS asks,
-       (SELECT COALESCE(CASE x.state WHEN 'joined' THEN u.name END, x.email) FROM rental_people x LEFT JOIN users u ON u.email = x.email WHERE x.rental_id = r.id ORDER BY x.lead DESC, x.created_at LIMIT 1) AS first
+       (SELECT COALESCE(CASE x.state WHEN 'joined' THEN u.name END, x.email) FROM rental_people x LEFT JOIN users u ON u.email = x.email WHERE x.rental_id = r.id ORDER BY x.lead DESC, x.created_at LIMIT 1) AS first,
+       (SELECT json_group_array(json_object('step_id', t.step_id, 'user_id', t.user_id)) FROM move_ticks t WHERE t.rental_id = r.id) AS ticks
      FROM rentals r JOIN listings l ON l.id = r.listing_id LEFT JOIN rental_people me ON me.rental_id = r.id AND me.email = ?1
      WHERE (me.email IS NOT NULL OR (l.owner_id = ?2 AND (r.status != 'open' OR r.visit_on IS NOT NULL)) OR (r.partner_id = ?2 AND r.status = 'filing' AND ?3 = 'broker'))
        AND (r.status != 'closed' OR r.updated_at > ?4)
@@ -160,12 +174,13 @@ export async function myRentals(env: Env, actor: Actor) {
   const owns = await env.DB.prepare("SELECT 1 AS x FROM listings WHERE owner_id = ? AND status != 'archived' LIMIT 1").bind(actor.id).first();
   return {
     on: true, owns: !!owns,
-    results: results.map((r) => {
+    results: await Promise.all(results.map(async (r) => {
       const part = partIn(actor, { ownerId: r.owner_id, partnerId: r.partner_id, status: r.status }, r.state ? { state: r.state } : undefined)!;
-      const move = part === 'owner' ? r.status === 'sent' || r.status === 'chosen' || (r.status === 'open' && r.visit_ok == null) || (r.status === 'reading' && (!r.unread || r.asks > 0)) || (r.status === 'filing' && !r.partner_id)
-        : part === 'partner' ? true : part === 'invited' ? TO_ANSWER.includes(r.status) : (r.status === 'open' && !!r.lead) || (r.status === 'reading' && !r.agreed);
-      return { id: r.id, status: r.status as Status, part, yourMove: move, listingId: r.listing_id, title: r.title, first: r.first, people: r.people, visitOn: r.visit_on, visitOk: r.visit_ok == null ? null : !!r.visit_ok, updatedAt: r.updated_at };
-    }),
+      const todo = r.status === 'registered' && movesIn(part) ? openSteps(await stepsOf(env, r), JSON.parse(r.ticks), actor.id, part === 'owner') : 0;
+      const move = todo > 0 || (part === 'owner' ? r.status === 'sent' || r.status === 'chosen' || (r.status === 'open' && r.visit_ok == null) || (r.status === 'reading' && (!r.unread || r.asks > 0)) || (r.status === 'filing' && !r.partner_id)
+        : part === 'partner' ? true : part === 'invited' ? TO_ANSWER.includes(r.status) : (r.status === 'open' && !!r.lead) || (r.status === 'reading' && !r.agreed));
+      return { id: r.id, status: r.status as Status, part, yourMove: move, todo, listingId: r.listing_id, title: r.title, first: r.first, people: r.people, visitOn: r.visit_on, visitOk: r.visit_ok == null ? null : !!r.visit_ok, updatedAt: r.updated_at };
+    })),
   };
 }
 
@@ -186,7 +201,7 @@ const logIfChanged = (env: Env, a: Actor, action: string, r: { id: string; listi
 const conflict = () => new HttpError(409, 'conflict', 'This changed in the meantime. Here is how it stands now.');
 const laterThan = (t: string) => (now() > t ? now() : new Date(Date.parse(t) + 1).toISOString());
 
-type Set = Partial<Record<'status' | 'visit_on' | 'visit_slot' | 'visit_ok' | 'wish' | 'terms' | 'partner_id' | 'frozen' | 'note' | 'sent_at' | 'registered_at', string | number | null>>;
+type Set = Partial<Record<'status' | 'visit_on' | 'visit_slot' | 'visit_ok' | 'wish' | 'terms' | 'partner_id' | 'frozen' | 'note' | 'sent_at' | 'registered_at' | 'move_in', string | number | null>>;
 /** Moves the deal on from exactly the version that was read. What goes with it lands in the same batch, or not at all. */
 async function move(env: Env, actor: Actor, r: Row, action: string, set: Set, also: D1PreparedStatement[] = []) {
   const t = laterThan(r.updated_at), keys = Object.keys(set) as (keyof Set)[];
@@ -258,8 +273,10 @@ export async function addExisting(env: Env, actor: Actor, body: Record<string, a
   const people = [...new Set(emails.data)];
   if (people.includes(actor.email)) throw new HttpError(400, 'invalid_input', 'That is your own address. Add the tenants only.');
   const id = uuid(), t = now();
+  // Tenants who live there already are not asked to move in. The owner can still add the steps by hand.
+  const moveIn = terms.data.start >= today() ? await copyPlan(env, home.id, id) : null;
   await env.DB.batch([
-    env.DB.prepare("INSERT INTO rentals (id, listing_id, status, terms, created_at, updated_at, registered_at) VALUES (?, ?, 'registered', ?, ?, ?, ?)").bind(id, home.id, await seal(env, { ...terms.data, ...(registration ? { registration: registration.data } : {}) }, inTerms(id)), t, t, t),
+    env.DB.prepare("INSERT INTO rentals (id, listing_id, status, terms, move_in, created_at, updated_at, registered_at) VALUES (?, ?, 'registered', ?, ?, ?, ?, ?)").bind(id, home.id, await seal(env, { ...terms.data, ...(registration ? { registration: registration.data } : {}) }, inTerms(id)), moveIn, t, t, t),
     logIfChanged(env, actor, 'rental:add_existing', { id, listing_id: home.id }),
     ...people.map((e) => env.DB.prepare("INSERT INTO rental_people (rental_id, email, state, created_at) VALUES (?, ?, 'invited', ?)").bind(id, e, t)),
   ]);
@@ -445,6 +462,32 @@ const steps: Record<string, Step> = {
     await move(env, actor, c.r, 'unpay', { terms: await seal(env, { ...terms, payments }, inTerms(c.r.id)) });
   },
 
+  // ---- moving in ----
+  /** The owner's list for this agreement alone. Every save replaces it, and a step that stays keeps its ticks. */
+  async movein(env, actor, c, b) {
+    need(c, 'owner', ['registered']);
+    if ((b.revision ?? null) !== listVersion(c.r)) throw new HttpError(409, 'conflict', 'These steps changed after you opened them, maybe in another tab. Press Cancel, look at the newer list, and change that one.');
+    const { sealed, ids } = await editSteps(env, c.r, b.steps);
+    await move(env, actor, c.r, 'move_in', { move_in: sealed }, [env.DB.prepare('DELETE FROM move_ticks WHERE rental_id = ? AND step_id NOT IN (SELECT value FROM json_each(?)) AND changes() > 0').bind(c.r.id, JSON.stringify(ids))]);
+  },
+  /** Not through move(): two people may tick in the same second. */
+  async tick(env, actor, c, b) {
+    need(c, ['owner', 'tenant'], ['registered']);
+    const step = ownStep(await stepsOf(env, c.r), b.id, c.part === 'owner');
+    const [wrote] = await env.DB.batch([tickIfStands(env, c.r, step.id, actor.id, c.part === 'owner'), logIfChanged(env, actor, 'rental:tick', c.r)]);
+    // Nothing written: either it was ticked before, which is fine, or the list or the people changed meanwhile.
+    if (!wrote.meta.changes && !(await env.DB.prepare('SELECT 1 AS x FROM move_ticks WHERE rental_id = ? AND step_id = ? AND user_id = ?').bind(c.r.id, step.id, actor.id).first())) throw conflict();
+  },
+  /** Each person takes back only their own tick. */
+  async untick(env, actor, c, b) {
+    need(c, ['owner', 'tenant'], ['registered']);
+    const step = ownStep(await stepsOf(env, c.r), b.id, c.part === 'owner');
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM move_ticks WHERE rental_id = ? AND step_id = ? AND user_id = ?').bind(c.r.id, step.id, actor.id),
+      logIfChanged(env, actor, 'rental:untick', c.r),
+    ]);
+  },
+
   // ---- whoever files it ----
   async return(env, actor, c, b) {
     need(c, 'partner', ['filing']);
@@ -462,7 +505,7 @@ const steps: Record<string, Step> = {
     const agreed = await termsOf(env, c.r);
     // What was paid of the deposit before the draft opens the list of payments.
     const terms: Stored = { ...agreed, registration: reg.data, payments: (agreed.depositPaid ?? []).map((p) => ({ id: uuid(), what: 'deposit', ...p })) };
-    await move(env, actor, c.r, 'done', { status: 'registered', terms: await seal(env, terms, inTerms(c.r.id)), frozen: null, note: null, registered_at: now() }, letHome(env, actor, c.r, now()));
+    await move(env, actor, c.r, 'done', { status: 'registered', terms: await seal(env, terms, inTerms(c.r.id)), move_in: await copyPlan(env, c.r.listing_id, c.r.id), frozen: null, note: null, registered_at: now() }, letHome(env, actor, c.r, now()));
     return c.part === 'partner' ? { left: true } : undefined;
   },
 };

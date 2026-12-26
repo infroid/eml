@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAIL_WORDS, bracesIn, isMailWord } from './mail-words';
 
 const str = (max: number) => z.string().trim().max(max);
 const money = z.number().int().min(0).max(100_000_000);
@@ -195,3 +196,24 @@ export const Registration = z.strictObject({ number: str(60).min(3), on: day });
 export const PAPER_KINDS = ['agreement', 'index2', 'police', 'other'] as const;
 export type PaperKind = (typeof PAPER_KINDS)[number];
 export const Visit = z.strictObject({ on: day, slot: z.enum(SLOTS) });
+
+// ---------- move-in steps (services/move-in.ts) ----------
+
+/** Whose step it is: the owner's, every tenant's for themselves, or one tenant's for all of them. */
+export const MOVE_BY = ['owner', 'each', 'one'] as const;
+const template = (min: number, max: number) => words(max).min(min).refine((s) => bracesIn(s).every(isMailWord), `Braces can hold only these: ${MAIL_WORDS.map((w) => `{${w}}`).join(', ')}`);
+export const MoveStep = z.strictObject({
+  title: words(100).min(3).describe('What has to be done, like "Register in the society\'s app"'),
+  by: z.enum(MOVE_BY).describe('owner = the owner, each = every tenant for themselves, one = any one tenant for all of them'),
+  due: z.number().int().min(-90).max(90).optional().describe('Days from the first day of the agreement: -3 is three days before it, 0 the day itself. Leave it out when there is no date'),
+  note: words(600).optional().describe('How to do it, in a few plain sentences'),
+  link: z.url({ protocol: /^https$/ }).max(300).optional(),
+  mail: z.strictObject({
+    to: Email, copyTenants: z.boolean().optional().describe('Put the tenants in copy'), subject: template(3, 200), body: template(10, 3000),
+  }).optional().describe('Only on a step of the owner: an email they send from their own mail app. We never send it. Words in braces are filled in from each agreement'),
+}).refine((s) => !s.mail || s.by === 'owner', { path: ['mail'], message: 'Only a step of the owner can hold an email' });
+export type MoveStep = z.infer<typeof MoveStep>;
+export const MAX_MOVE_STEPS = 20;
+export const MovePlan = z.array(MoveStep).max(MAX_MOVE_STEPS);
+/** The same in an agreement, where a step that stays keeps its id. */
+export const DealPlan = z.array(MoveStep.safeExtend({ id: z.string().max(40).optional() })).max(MAX_MOVE_STEPS);
