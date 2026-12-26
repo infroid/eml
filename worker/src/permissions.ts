@@ -28,3 +28,24 @@ export function assertHumanAdmin(a: Actor) {
 export function assertAdmin(a: Actor) {
   if (a.role !== 'admin') throw new HttpError(403, 'admin_only', 'Admin only');
 }
+
+// ---------- agreements ----------
+
+/** ID details, drafts and papers are for people, in the web app. An AI assistant gets none of them, whoever connected it. */
+export function assertInPerson(a: Actor) {
+  if (a.via !== 'web') throw new HttpError(403, 'web_only', 'Agreements and personal details are only in the web app.');
+}
+
+/** Which part somebody has in a deal. */
+export type Part = 'owner' | 'tenant' | 'invited' | 'partner';
+/**
+ * The owner of the home, its tenants, and the partner while they file it. Nobody else, and that includes admins.
+ * Somebody who was only invited sees who asked them, and nothing more until they accept.
+ */
+export function partIn(a: Actor, r: { ownerId: string; partnerId: string | null; status: string }, person?: { state: string }): Part | null {
+  if (a.via !== 'web') return null;
+  if (a.id === r.ownerId) return 'owner';
+  if (person) return person.state === 'joined' ? 'tenant' : 'invited';
+  if (a.id === r.partnerId && a.role === 'broker' && r.status === 'filing') return 'partner';
+  return null;
+}

@@ -49,8 +49,9 @@ const PREVIEW_NOTE: Record<string, string> = {
   draft: 'a draft', submitted: 'waiting for review', rejected: 'sent back for changes', paused: 'paused', rented: 'marked rented', archived: 'archived', published: 'live',
 };
 
-/** `previewStatus` is set only on the owner's private preview; `edited` when it shows a change that tenants do not see yet. */
-export function listingPage(l: Public, baseUrl: string, previewStatus?: string, edited = false) {
+/** `previewStatus` is set only on the owner's private preview; `edited` when it shows a change that tenants do not see yet.
+ *  `canAsk`: tenants can ask for a visit, or for the home, in the app. */
+export function listingPage(l: Public, baseUrl: string, previewStatus?: string, edited = false, canAsk = false) {
   const open = !previewStatus || previewStatus === 'published';
   const { city, locality, society } = l.location;
   const amenities = l.amenities as { unit?: string[]; society?: string[] };
@@ -86,6 +87,7 @@ export function listingPage(l: Public, baseUrl: string, previewStatus?: string, 
       notice,
       phone, portals: (l.portalLinks as { platform: string; url: string }[]).map((p) => ({ name: D.PORTALS[p.platform] ?? 'another site', url: p.url })),
       open, state: open ? undefined : 'Not live',
+      ask: canAsk && l.category === 'residential' ? `/app/#/rent/${l.slug}` : undefined,
       saveAs: previewStatus ? undefined : { url, slug: l.slug, photo: l.photos[0]?.url ?? null, name: l.title, detail: where, rent: rent ?? null },
     }),
   });

@@ -562,7 +562,7 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
   .eml-measures .eml-cell { padding: 18px 16px 20px; } .eml-measures .eml-cell > .art { height: 118px; margin-bottom: 14px; }
   .eml-cell .n { font-size: 22px; }
   .eml-act { padding-top: 24px; } .eml-act .eml-row { width: 100%; } .eml-act .eml-btn { flex: 1 1 auto; }
-  .eml-page:has(.eml-callbar) .eml-act .eml-btn-primary { display: none; }
+  .eml-page:has(.eml-callbar) .eml-act [href^="tel:"] { display: none; }
   .eml-pair, .eml-society, .eml-split, .eml-split.form, .eml-terms, .eml-offer, .eml-empty { grid-template-columns: minmax(0, 1fr); }
   .eml-map { height: 320px; }
   .eml-split { gap: 34px; } .eml-stick { position: static; }
