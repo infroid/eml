@@ -56,7 +56,7 @@ Without the secrets the site still works and sign-in shows "not switched on yet"
 
 ## Who can do what
 
-Everybody who signs in is a member and may list homes; an admin reads each one before it goes live. Admins are named and removed under Waiting > People. So are partner brokers, who see an agreement only while they register it; an admin sees none ([rent agreements](findings/rent-agreements.md)). `ADMIN_EMAILS` in `wrangler.jsonc` is the way back in: whoever it names is an admin again, and unblocked, at their next sign-in.
+Everybody who signs in is a member and may list homes; an admin reads each one before it goes live. Admins are named and removed under Waiting > People. So are partner brokers, with their services and fees. They see an agreement only while they register it or do its police verification; an admin sees none ([rent agreements](findings/rent-agreements.md)). `ADMIN_EMAILS` in `wrangler.jsonc` is the way back in: whoever it names is an admin again, and unblocked, at their next sign-in.
 
 ## Rollback and backups
 

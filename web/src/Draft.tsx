@@ -2,9 +2,9 @@ import type { Costs as Sums, Draft as Words, SheetPart } from '../../worker/src/
 import { inr } from '../../design/html';
 import { Button, Facts } from './ui';
 
-/** What it costs to register, as far as it can be known before the state's form says so. */
-export const Costs = ({ costs }: { costs: Sums }) => (
-  <div><Facts rows={[...costs.rows.map(([what, n]): [string, string] => [what, inr(n)]), ...(costs.rows.length > 1 ? [['Together', inr(costs.total)] as [string, string]] : [])]} />
+/** What it costs to register, as far as it can be known before the state's form says so. `part`: a broker pays this out of their fee. */
+export const Costs = ({ costs, part }: { costs: Sums; part?: boolean }) => (
+  <div><Facts rows={[...costs.rows.map(([what, n]): [string, string] => [what, inr(n)]), ...(costs.rows.length > 1 ? [[part ? 'Together, in the fee' : 'Together', inr(costs.total)] as [string, string]] : [])]} />
     <p class="eml-hint eml-gap">Our estimate from the rules of December 2026. The state’s office has the last word.</p></div>
 );
 
@@ -35,8 +35,13 @@ export const Differences = ({ rows }: { rows: [string, string, string][] }) => (
     <Facts rows={rows.map(([what, listing, draft]): [string, string] => [what, `${draft} here, ${listing} in the listing`])} /></section>
 );
 
-/** Every field in the order of the state's form, for whoever types it in there. */
-export const FilingSheet = ({ parts, online }: { parts: SheetPart[]; online: boolean }) => (
-  <section class="eml-stack"><div><h2 class="eml-heading">{online ? 'What to type into the state’s form' : 'Every detail in one place'}</h2><p class="eml-soft">{online ? 'In the order the form asks. Type nothing of this anywhere else, and keep no copy when you are done.' : 'For the stamp paper, the Sub-Registrar and the police form. Keep no copy when you are done.'}</p></div>
-    <div class="eml-columns">{parts.map((p) => <section key={p.title}><h3 class="eml-subheading">{p.title}</h3><Facts rows={p.rows} /></section>)}</div></section>
+const SHEETS = {
+  online: ['What to type into the state’s form', 'In the order the form asks. Type nothing of this anywhere else, and keep no copy when you are done.'],
+  paper: ['Every detail in one place', 'For the stamp paper, the Sub-Registrar and the offices named above. Keep no copy when you are done.'],
+  police: ['What the police ask for', 'Type nothing of this anywhere else, and keep no copy when you are done.'],
+};
+export const SheetRows = ({ parts }: { parts: SheetPart[] }) => <div class="eml-columns">{parts.map((p) => <section key={p.title}><h3 class="eml-subheading">{p.title}</h3><Facts rows={p.rows} /></section>)}</div>;
+/** Every detail that one job needs: registering the agreement on the state's site or on paper, or telling the police. */
+export const FilingSheet = ({ parts, use }: { parts: SheetPart[]; use: keyof typeof SHEETS }) => (
+  <section class="eml-stack"><div><h2 class="eml-heading">{SHEETS[use][0]}</h2><p class="eml-soft">{SHEETS[use][1]}</p></div><SheetRows parts={parts} /></section>
 );

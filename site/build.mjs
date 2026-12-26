@@ -342,6 +342,7 @@ function privacyPage() {
       'You type your own details, and we keep them only after you tick the box. You can change or delete them under My details at any time.',
       'The owner sees your name and mobile number when you ask to visit, and your age and work once you send a request. The owner and the tenants of one agreement read each other’s name, age, gender, address, mobile number and email address in the draft, with most of the PAN hidden.',
       'The person who registers the agreement, a partner broker or the owner, sees all of it, the PAN too, until it is registered or handed back. Our admin pages and AI apps cannot open it.',
+      'The person who does the police verification, a partner broker or the owner, sees what the police ask for, until their report is here: the details of the owner and the tenants without the PAN, and not the rent or the deposit. Tenants say yes to that person first.',
       'If somebody adds your email address as a tenant, only that address is kept with the request until you say yes or no.',
       'The registered agreement, its papers and the payments you and the other side write down can be opened by the owner and the tenants who said yes. We note who opened a paper and when.',
       'A payment that was written down stays readable for both sides, with the name of who wrote it and who agreed. A mistake is struck out, not deleted.',

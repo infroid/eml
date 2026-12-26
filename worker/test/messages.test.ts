@@ -51,7 +51,7 @@ type P = Awaited<ReturnType<typeof people>>;
 const ask = async (who: Who, slug: string) => (await post(who, '/api/rentals', { home: slug })).json.id as string;
 const agree = async (who: Who, id: string) => step(who, id, 'agree', { version: (await api(who.cookie, 'GET', `/api/rentals/${id}`)).json.version });
 /** The whole way. `after` runs after each step with its name. */
-async function wholeDeal(p: P, after: (name: string) => Promise<void> = async () => {}) {
+async function wholeDeal(p: P, after: (name: string) => Promise<void> = async () => {}, police?: Who) {
   const id = await ask(p.lead, p.slug);
   const go = async (who: Who, name: string, body?: unknown) => { await step(who, id, name, body); await after(name); };
   await go(p.lead, 'visit', { on: '2099-01-10', slot: 'morning' });
@@ -60,7 +60,7 @@ async function wholeDeal(p: P, after: (name: string) => Promise<void> = async ()
   await go(p.co, 'join');
   await go(p.lead, 'send', { moveIn: '2027-02-01', months: 11 });
   await go(p.owner, 'choose');
-  await go(p.owner, 'terms', { terms: TERMS, partner: p.partner.actor.id });
+  await go(p.owner, 'terms', { terms: TERMS, partner: p.partner.actor.id, police: police?.actor.id ?? null });
   await go(p.owner, 'share');
   await agree(p.lead, id); await after('agree');
   await agree(p.co, id); await after('agree by the last');
@@ -159,6 +159,40 @@ describe('emails', () => {
     emailsOn();
     await wholeDeal(p, async (name) => { last = await told(name === 'done' ? 4 : 0); });
     expect(last).toContain('other@example.com: A request has ended');
+  });
+
+  it('follow the police verification: whoever does it, the tenants who are asked, and the end', async () => {
+    const p = await people(), rupa = await user('rupa@example.com', 'Rupa Station');
+    await post(p.admin, `/api/admin/users/${rupa.actor.id}/role`, { role: 'broker' });
+    emailsOn();
+    let last: string[] = [];
+    const count: Record<string, number> = { visit: 1, answer: 1, invite: 1, send: 1, choose: 2, share: 2, 'agree by the last': 1, file: 1, done: 4 };
+    const id = await wholeDeal(p, async (name) => { last = await told(count[name] ?? 0); }, rupa);
+    expect(last).toContain('rupa@example.com: A police verification is yours to do');
+    await step(rupa, id, 'policeReturn', { note: 'A photo of Asha is missing' });
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(JSON.stringify(sent[0].body)).not.toMatch(/photo|Asha|Rupa/);
+    expect(await told(1)).toEqual(['owner@example.com: The police verification came back to you']);
+    // Somebody the tenants never said yes to: they are asked, and that person hears of it after the last yes.
+    await step(p.owner, id, 'police', { who: p.partner.actor.id });
+    expect(await told(2)).toEqual(['meera@example.com: Who may have your details for the police?', 'ravi@example.com: Who may have your details for the police?']);
+    await step(p.lead, id, 'allow', { who: p.partner.actor.id });
+    expect(await told(0)).toEqual([]);
+    await step(p.co, id, 'allow', { who: p.partner.actor.id });
+    expect(await told(1)).toEqual(['partner@example.com: A police verification is yours to do']);
+    expect((await api(p.partner.cookie, 'POST', `/api/rentals/${id}/papers?kind=police&name=report.pdf`, new TextEncoder().encode(`%PDF-1.4\n${'made up '.repeat(40)}`))).status).toBe(201);
+    await step(p.partner, id, 'policeDone');
+    expect(await told(3)).toEqual(['meera@example.com: The police verification is done', 'owner@example.com: The police verification is done', 'ravi@example.com: The police verification is done']);
+  });
+
+  it('ask the tenants for the owner too, and tell the owner after the last yes', async () => {
+    const p = await people(), { id } = (await post(p.owner, '/api/rentals/existing', { home: p.home, start: '2026-12-01', months: 11, rent: 30000, deposit: 0, emails: ['meera@example.com'] })).json;
+    await step(p.lead, id, 'join');
+    emailsOn();
+    await step(p.owner, id, 'police', { who: null });
+    expect(await told(1)).toEqual(['meera@example.com: Who may have your details for the police?']);
+    await step(p.lead, id, 'allow', { who: p.owner.actor.id });
+    expect(await told(1)).toEqual(['owner@example.com: A police verification is yours to do']);
   });
 
   it('tell the tenants about a changed move-in list, only those with a step to do and once a day', async () => {

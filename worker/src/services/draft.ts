@@ -264,8 +264,8 @@ export function buildDraft({ terms: t, owner, tenants }: Deal, full: boolean) {
 export type Draft = ReturnType<typeof buildDraft>;
 
 // ---------- for whoever files it ----------
-/** What to do once everybody agreed, in order. */
-export function filingSteps(t: Terms): { steps: string[]; link?: [string, string]; number: string } {
+/** What to do once everybody agreed, in order. `police`: whoever does it also tells the police. */
+export function filingSteps(t: Terms, police: boolean): { steps: string[]; link?: [string, string]; number: string } {
   const law = lawOf(t.premises?.state)!;
   if (law.sign === 'online') return {
     link: ['https://igrmaharashtra.gov.in/Home/eregistration_about', 'e-registration on the state’s site'], number: 'Registration number',
@@ -277,29 +277,38 @@ export function filingSteps(t: Terms): { steps: string[]; link?: [string, string
       `Get stamp paper or an e-Stamp certificate in the names of the owner and the tenants. ${law.stamp ? `The stamp duty is ${inr(law.stamp)}.` : 'The stamp vendor or the state’s stamp office tells you the amount for this rent, deposit and period.'}`,
       'Print the agreement from this page and put it together with the stamp paper.', 'The owner and each tenant sign every page in front of two witnesses. The witnesses sign on the last page.',
       ...(needsRegistrar(t, law) ? ['Take it to the Sub-Registrar within four months of signing. Everybody who signed comes along, with an identity document.'] : []), ...(reports(t, law) ? [law.report!.how] : []),
-      ...(law.police ? ['Give the tenants’ details to the police station in Form I within 5 days.'] : []), 'Scan everything as a PDF and add it here, with the number and the date.',
+      ...(law.police && police ? ['Give the tenants’ details to the police station in Form I within 5 days.'] : []), 'Scan everything as a PDF and add it here, with the number and the date.',
     ],
   };
 }
 
-/** Every field in the order the state's form and its police sheet ask for them. PAN in full. */
-export function filingSheet({ terms: t, owner, tenants }: Deal): SheetPart[] {
-  const p = t.premises!, law = lawOf(p.state)!, online = law.sign === 'online', rest = (t.deposit ?? 0) - paidOf(t);
-  const rows = (list: [string, unknown][]): [string, string][] => list.filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => [k, String(v)]);
-  const who = (d: Party): [string, unknown][] => [['Name', d.name], ['PAN', d.pan ?? 'Has none'], ['Age', d.age], ['Gender', cap(d.gender)], ['Mobile linked to Aadhaar', d.phone], ['Email', d.email]];
-  const at = (a: Party['home'], what: string): [string, unknown][] => [[what, a?.line], [`${what}: city or village`, a?.city], [`${what}: taluka`, a?.taluka], [`${what}: district`, a?.district], [`${what}: state`, a?.state], [`${what}: pin code`, a?.pincode], [`${what}: police station`, a?.policeStation]];
+type Rows = [string, unknown][];
+/** Leaves out what nobody filled in. */
+export const rowsOf = (list: Rows): [string, string][] => list.filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => [k, String(v)]);
+/** `full`: with the PAN, for the person who registers. */
+export const personRows = (d: Party, full = false): Rows => [['Name', d.name], ...(full ? [['PAN', d.pan ?? 'Has none'] as [string, unknown]] : []), ['Age', d.age], ['Gender', cap(d.gender)], [full ? 'Mobile linked to Aadhaar' : 'Mobile', d.phone], ['Email', d.email]];
+export const placeRows = (a: Party['home'], what: string, station = true): Rows => [[what, a?.line], [`${what}: city or village`, a?.city], [`${what}: taluka`, a?.taluka], [`${what}: district`, a?.district], [`${what}: state`, a?.state], [`${what}: pin code`, a?.pincode], [`${what}: police station`, station ? a?.policeStation : null]];
+/** What only the police want to know about a tenant. */
+export const policeRows = (d: Party): Rows => [['Work', d.work], ...(d.now ? placeRows(d.now, 'Previous address') : [['Previous address', d.home && 'Same as permanent'] as [string, unknown]]), ['Family member', d.kin && `${d.kin.name}, ${d.kin.age}, ${d.kin.relation}`]];
+
+/**
+ * Every field in the order the state's form asks for them. PAN in full. What the police want to know is on it for a broker who
+ * also tells the police, and in Maharashtra always: the state's site asks for it as well, and passes it on.
+ */
+export function filingSheet({ terms: t, owner, tenants }: Deal, police: boolean): SheetPart[] {
+  const p = t.premises!, law = lawOf(p.state)!, online = law.sign === 'online', rest = (t.deposit ?? 0) - paidOf(t), all = online || police;
   const [o, l] = law.form === 'licence' ? ['licensor', 'licensee'] : ['landlord', 'tenant'];
   const called = (who: string, role: string) => (who.toLowerCase() === role ? who : `${who} (${role})`);
   return [
-    { title: 'Property', rows: rows([['State', online ? null : law.state], ['District', p.district], ['Taluka', p.taluka], ['Village', p.village], ['Limits', p.municipal === undefined ? null : p.municipal ? 'Municipal corporation (urban)' : 'Outside a municipal corporation (rural)'], ['Type of unit', 'Apartment or flat'], ['Area', `${p.areaSqft} sq ft`], ['Flat number', p.flat], ['Floor', p.floor], ['Building', p.building], ['Road', p.road], ['Address', p.address], ['Parking', p.parking], ['Survey number', p.surveyNumber], ['Pin code', p.pincode], ['Police station', p.policeStation]]) },
-    { title: 'Terms', rows: rows([['Starts', longDate(t.start!)], ['Ends', longDate(endOf(t.start!, t.months!))], ['Months', t.months], ...yearsOf(t).map((y, i, all): [string, unknown] => [all.length > 1 && t.yearlyRise ? `Monthly ${law.form === 'licence' ? 'licence fee' : 'rent'} from ${longDate(y.from)}` : `Monthly ${law.form === 'licence' ? 'licence fee' : 'rent'}`, i && !t.yearlyRise ? null : inr(y.rent)]),
+    { title: 'Property', rows: rowsOf([['State', online ? null : law.state], ['District', p.district], ['Taluka', p.taluka], ['Village', p.village], ['Limits', p.municipal === undefined ? null : p.municipal ? 'Municipal corporation (urban)' : 'Outside a municipal corporation (rural)'], ['Type of unit', 'Apartment or flat'], ['Area', `${p.areaSqft} sq ft`], ['Flat number', p.flat], ['Floor', p.floor], ['Building', p.building], ['Road', p.road], ['Address', p.address], ['Parking', p.parking], ['Survey number', p.surveyNumber], ['Pin code', p.pincode], ['Police station', p.policeStation]]) },
+    { title: 'Terms', rows: rowsOf([['Starts', longDate(t.start!)], ['Ends', longDate(endOf(t.start!, t.months!))], ['Months', t.months], ...yearsOf(t).map((y, i, all): [string, unknown] => [all.length > 1 && t.yearlyRise ? `Monthly ${law.form === 'licence' ? 'licence fee' : 'rent'} from ${longDate(y.from)}` : `Monthly ${law.form === 'licence' ? 'licence fee' : 'rent'}`, i && !t.yearlyRise ? null : inr(y.rent)]),
       ['Refundable deposit', inr(t.deposit)], ...(t.depositPaid ?? []).map((x, i): [string, unknown] => [`Deposit payment ${i + 1}`, `${inr(x.amount)} by ${x.by === 'bank' ? 'bank transfer' : PAID[x.by]}, ${longDate(x.on)}${x.ref ? `, reference ${x.ref}` : ''}`]), [(t.depositPaid?.length ? 'Deposit still to pay' : 'Deposit paid by'), rest > 0 ? (t.depositPaid?.length ? `${inr(rest)} by ${PAID[t.depositBy!]}` : PAID[t.depositBy!]) : null],
       ['Lock-in', t.lockIn ? monthsOf(t.lockIn) : 'None'], ['Notice', t.notice ? monthsOf(t.notice) : `${CURE} days`], ['Also living there', t.others?.join('; ')]]) },
-    { title: called('Owner', o), rows: rows([...who(owner), ...at(owner.home, 'Address')]) },
-    ...(t.side ?? []).map((s) => ({ title: s.as === 'owner' ? called('Joint owner', o) : 'Signs for the owner', rows: rows([...who(s), ...at(s.home, 'Address'), ['Power of attorney', s.deed]]) })),
+    { title: called('Owner', o), rows: rowsOf([...personRows(owner, true), ...placeRows(owner.home, 'Address')]) },
+    ...(t.side ?? []).map((s) => ({ title: s.as === 'owner' ? called('Joint owner', o) : 'Signs for the owner', rows: rowsOf([...personRows(s, true), ...placeRows(s.home, 'Address'), ['Power of attorney', s.deed]]) })),
     ...tenants.map((d, i) => ({
       title: called(tenants.length > 1 ? `Tenant ${i + 1}` : 'Tenant', l),
-      rows: rows([...who(d), ['Work', d.work], ...at(d.home, 'Permanent address'), ...(d.now ? at(d.now, 'Previous address') : [['Previous address', 'Same as permanent'] as [string, unknown]]), ['Family member', d.kin && `${d.kin.name}, ${d.kin.age}, ${d.kin.relation}`]]),
+      rows: rowsOf([...personRows(d, true), ...placeRows(d.home, 'Permanent address', all), ...(all ? policeRows(d) : [])]),
     })),
     { title: 'Witnesses', rows: [0, 1].map((i): [string, string] => [`Witness ${i + 1}`, t.witnesses?.[i] ? `${t.witnesses[i].name}, ${t.witnesses[i].address}` : `Still open. ${online ? 'Has to have an Aadhaar card.' : 'Any adult who is not in the agreement.'}`]) },
   ];

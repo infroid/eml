@@ -192,6 +192,14 @@ export type Terms = z.infer<typeof Terms>;
 export const PAID_FOR = ['deposit', 'rent', 'other'] as const;
 export const Payment = z.strictObject({ what: z.enum(PAID_FOR), amount: money.min(1), on: day, by: z.enum(PAID_BY), ref: reference.optional(), note: words(200).optional() });
 export type Payment = z.infer<typeof Payment>;
+const fee = money.nullable().default(null);
+/** What a partner broker does and asks for. An admin writes it down as the broker said it. */
+export const Offer = z.strictObject({
+  registers: z.boolean(), police: z.boolean(),
+  fees: z.strictObject({ registration: fee, police: fee, both: fee }),
+  charges: z.boolean().default(false),
+  includes: words(200).nullable().default(null),
+}).refine((o) => o.registers || o.police, { path: ['registers'], message: 'Pick at least one service' });
 /** What somebody says to a line of the record of payments (services/deposit.ts). */
 export const Answer = z.strictObject({ id: z.string().min(1).max(100), say: z.enum(['yes', 'no', 'keep', 'strike']), note: words(300).optional() });
 export type Answer = z.infer<typeof Answer>;

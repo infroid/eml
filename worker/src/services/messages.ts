@@ -12,6 +12,7 @@ import { WAITS_FOR } from './deposit';
 import { readDetails } from './details';
 import { type Kind, TEMPLATE_LANGUAGE, TEXTS, templateName } from './message-texts';
 import { type Tick, openSteps, stepsOf } from './move-in';
+import { POLICE, type PoliceRow, allowed, policeState } from './police';
 import { agreementsOn } from './seal';
 
 type Way = 'email' | 'whatsapp';
@@ -102,6 +103,7 @@ const PERSON = 'u.id, u.email, u.email_off, u.whatsapp_since';
 
 interface Deal {
   status: string; asked: boolean; owner: Person[]; partner: Person[]; tenants: Person[]; lead: Person[]; invited: Person[]; allAgreed: boolean; toDo: Person[];
+  /** Who tells the police, once it is theirs to do. */ police: Person[]; /** Tenants who are asked whether that person may have their details. */ asks: Person[];
 }
 type Telling = [Kind, Person[]][];
 /** After each step of a deal (services/rentals.ts), seen as it stands afterwards. A step that is not here tells nobody. */
@@ -120,7 +122,11 @@ const AFTER: Record<string, (d: Deal) => Telling> = {
   leave: (d) => (d.status === 'chosen' ? [['tenant_left', d.owner]] : []),
   file: (d) => [['to_register', d.partner]],
   return: (d) => [['sent_back', d.owner]],
-  done: (d) => [['registered', [...d.owner, ...d.tenants]]],
+  done: (d) => [['registered', [...d.owner, ...d.tenants]], ['police_to_do', d.police.filter((p) => !d.owner.includes(p))]], // one message is enough for the owner
+  police: (d) => [['police_allow', d.asks], ['police_to_do', d.police]],
+  allow: (d) => [['police_to_do', d.police]], // open after the last yes
+  policeReturn: (d) => [['police_back', d.owner]],
+  policeDone: (d) => [['police_done', [...d.owner, ...d.tenants]]],
   movein: (d) => [['steps_waiting', d.toDo]], // the list that comes with `done` needs no message of its own
   pay: (d) => [['payment_waits', d.toDo]],
   line: (d) => [['payment_waits', d.toDo]], // not after a yes, unless something else there waits
@@ -133,19 +139,21 @@ const AFTER: Record<string, (d: Deal) => Telling> = {
 export async function tellDeal(env: Env, actor: Actor, id: string, step: string): Promise<void> {
   if (!Object.hasOwn(AFTER, step)) return;
   const r = await env.DB.prepare(
-    'SELECT r.id, r.move_in, r.listing_id, r.status, r.visit_on, r.sent_at, r.partner_id, r.registered_at, r.updated_at, l.owner_id, l.title, l.published_at FROM rentals r JOIN listings l ON l.id = r.listing_id WHERE r.id = ?',
-  ).bind(id).first<Record<'id' | 'listing_id' | 'status' | 'updated_at' | 'owner_id' | 'title', string> & Record<'visit_on' | 'sent_at' | 'partner_id' | 'registered_at' | 'published_at' | 'move_in', string | null>>();
+    `SELECT r.id, r.move_in, r.listing_id, r.status, r.visit_on, r.sent_at, r.partner_id, r.registered_at, r.updated_at, l.owner_id, l.title, l.published_at, ${POLICE} FROM rentals r JOIN listings l ON l.id = r.listing_id LEFT JOIN police v ON v.rental_id = r.id LEFT JOIN users q ON q.id = v.who_id WHERE r.id = ?`,
+  ).bind(id).first<Record<'id' | 'listing_id' | 'status' | 'updated_at' | 'owner_id' | 'title', string> & Record<'visit_on' | 'sent_at' | 'partner_id' | 'registered_at' | 'published_at' | 'move_in', string | null> & PoliceRow>();
   if (!r) return;
   const [members, tenants] = await env.DB.batch([
-    env.DB.prepare(`SELECT ${PERSON} FROM users u WHERE u.id IN (?, ?) AND u.disabled = 0`).bind(r.owner_id, r.partner_id),
-    env.DB.prepare(`SELECT ${PERSON.replace('u.email,', 'p.email,')}, p.lead, p.state, p.agreed, u.disabled FROM rental_people p LEFT JOIN users u ON u.email = p.email WHERE p.rental_id = ?`).bind(id),
+    env.DB.prepare(`SELECT ${PERSON} FROM users u WHERE u.id IN (?, ?, ?) AND u.disabled = 0`).bind(r.owner_id, r.partner_id, r.police_id),
+    env.DB.prepare(`SELECT ${PERSON.replace('u.email,', 'p.email,')}, p.lead, p.state, p.agreed, p.police_ok, u.disabled FROM rental_people p LEFT JOIN users u ON u.email = p.email WHERE p.rental_id = ?`).bind(id),
   ]);
-  const known = members.results as unknown as Person[], everybody = tenants.results as unknown as (Person & { lead: number; state: string; agreed: string | null; disabled: number | null })[];
+  const known = members.results as unknown as Person[], everybody = tenants.results as unknown as (Person & { lead: number; state: string; agreed: string | null; police_ok: string | null; disabled: number | null })[];
   const people = everybody.filter((p) => !p.disabled), joined = people.filter((p) => p.state === 'joined');
   const owner = known.filter((p) => p.id === r.owner_id), inList = await waitsInList(env, step, r, actor.id === r.owner_id ? 'tenant' : 'owner', owner, joined);
+  const police = policeState(r, r.owner_id, false);
   const deal: Deal = {
     status: r.status, asked: !!(r.visit_on || r.sent_at), owner, partner: known.filter((p) => p.id === r.partner_id),
     tenants: joined, lead: joined.filter((p) => p.lead), invited: people.filter((p) => p.state === 'invited'), allAgreed: everybody.every((p) => p.agreed), toDo: inList?.who ?? [],
+    police: police === 'open' ? known.filter((p) => p.id === r.police_id) : [], asks: police === 'picked' ? joined.filter((p) => !allowed(p.police_ok, r.police_id)) : [],
   };
   // Its title was read by an admin before anybody else sees it. The title of a home that never went live could say anything.
   const home = r.published_at ? oneLine(r.title) : undefined;

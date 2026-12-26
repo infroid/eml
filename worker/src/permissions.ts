@@ -44,14 +44,27 @@ export function assertInPerson(a: Actor) {
 
 /** Which part somebody has in a deal. */
 export type Part = 'owner' | 'tenant' | 'invited' | 'partner';
+/** What a partner broker can do for a deal: register it, and tell the police. One broker may do both, or two do one each. */
+export type Service = 'registration' | 'police';
+/** What a deal says about its brokers. `policeId` is who tells the police, and `policeState` how far that is (services/police.ts). */
+export interface Brokers { partnerId: string | null; status: string; policeId?: string | null; policeState?: string | null }
 /**
- * The owner of the home, its tenants, and the partner while they file it. Nobody else, and that includes admins.
+ * The service that is a broker's to do right now, and with it what they see. The registration comes first and ends their
+ * access. The police verification opens after it, for whoever was named for it, and ends when their report is in.
+ */
+export function serviceOf(a: Actor, r: Brokers): Service | null {
+  if (a.via !== 'web' || a.role !== 'broker') return null;
+  if (r.status === 'filing' && a.id === r.partnerId) return 'registration';
+  if (r.status === 'registered' && a.id === r.policeId && r.policeState === 'open') return 'police';
+  return null;
+}
+/**
+ * The owner of the home, its tenants, and a partner while a service is theirs to do. Nobody else, and that includes admins.
  * Somebody who was only invited sees who asked them, and nothing more until they accept.
  */
-export function partIn(a: Actor, r: { ownerId: string; partnerId: string | null; status: string }, person?: { state: string }): Part | null {
+export function partIn(a: Actor, r: { ownerId: string } & Brokers, person?: { state: string }): Part | null {
   if (a.via !== 'web') return null;
   if (a.id === r.ownerId) return 'owner';
   if (person) return person.state === 'joined' ? 'tenant' : 'invited';
-  if (a.id === r.partnerId && a.role === 'broker' && r.status === 'filing') return 'partner';
-  return null;
+  return serviceOf(a, r) && 'partner';
 }

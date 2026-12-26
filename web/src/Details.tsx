@@ -97,7 +97,7 @@ export function MyDetails({ as, back, name }: { as?: 'owner' | 'tenant'; back?: 
         <section><Checkbox label="Keep these details to make my agreements" hint="Encrypted, and only until you delete them." checked={yes} onValue={setYes} /></section></div>
         <aside class="eml-stick eml-box eml-stack tight"><h2 class="eml-subheading">Who sees this</h2>
           {(as ? [as] : ['tenant', 'owner']).map((k) => <p key={k}>{!as && <b>{k === 'tenant' ? 'When you rent. ' : 'When you let. '}</b>}{TOLD[k]}</p>)}
-          <p>Only the person who registers the agreement sees all of it, while they do that. The admin pages and AI assistants cannot open it.</p>
+          <p>Only the person who registers the agreement sees all of it, while they do that. {as !== 'owner' && 'Whoever does the police verification sees it without the PAN, and only if you said yes to that person. '}The admin pages and AI assistants cannot open it.</p>
           <p><a class="eml-link" href="/privacy/" target="_blank" rel="noopener">How we handle it</a></p>
           {had && <div><Button size="sm" icon="trash" disabled={busy} onClick={() => setAsking(true)}>Delete my details</Button></div>}</aside></div>
       <div class="eml-dock"><div /><div class="eml-row"><Button type="submit" variant="primary" size="lg" busy={busy}>{back ? 'Save and go back' : 'Save my details'}</Button></div></div>

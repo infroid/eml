@@ -6,5 +6,5 @@ import { beforeEach } from 'vitest';
 
 // Storage is shared between tests in a file, so start each test from an empty database.
 beforeEach(async () => {
-  await env.DB.batch(['messages', 'move_ticks', 'move_plans', 'money_marks', 'money_lines', 'papers', 'rental_people', 'rentals', 'details', 'audit', 'photos', 'listings', 'users'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(['messages', 'police', 'partners', 'move_ticks', 'move_plans', 'money_marks', 'money_lines', 'papers', 'rental_people', 'rentals', 'details', 'audit', 'photos', 'listings', 'users'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });

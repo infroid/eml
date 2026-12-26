@@ -8,6 +8,7 @@ import { Differences, Draft, FilingSheet } from './Draft';
 import { Money } from './Money';
 import { MovingIn, NextSteps } from './MoveIn';
 import { Papers } from './Papers';
+import { Police, PolicePage, WhoDoes, myFee } from './Police';
 import { NoteDialog } from './Review';
 import { api } from './api';
 import { Button, Dialog, DoorsSkeleton, EmptyState, Facts, Figure, Notice, NumberField, SelectField, Steps, Table, TextField, Toast, useToast } from './ui';
@@ -15,20 +16,20 @@ import { SLOTS, STAGES, day, gapWords, joinWords, stageOf, visitWords, wrongFiel
 
 type R = any; // what getRental gives this person (worker/src/services/rentals.ts)
 type Step = (step: string, body?: unknown, said?: string) => Promise<R | null>;
-interface Part { r: R; busy: string; step: Step; reload: () => Promise<unknown>; fail: (m: string) => void }
-interface Question { title: string; text: string; action: string; note?: { label: string; empty: string }; run: (note: string) => void }
+export interface Part { r: R; busy: string; step: Step; reload: () => Promise<unknown>; fail: (m: string) => void }
+export interface Question { title: string; text: string; action: string; note?: { label: string; empty: string }; run: (note: string) => void }
 
-const phoneLink = (n: string) => <a class="eml-link" href={`tel:${/^\d{10}$/.test(n) ? `+91${n}` : n}`}>{n}</a>;
+export const phoneLink = (n: string) => <a class="eml-link" href={`tel:${/^\d{10}$/.test(n) ? `+91${n}` : n}`}>{n}</a>;
 const names = (r: R) => joinWords(r.people.map((p: any) => p.name ?? p.email));
 const todayIn = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 
 /** The page's first lines: what this is, where it stands, and what comes next. */
-const Head = ({ r, title, lead, children }: { r: R; title: string; lead: ComponentChildren; children?: ComponentChildren }) => (
+export const Head = ({ r, title, lead, steps = true, children }: { r: R; title: string; lead: ComponentChildren; steps?: boolean; children?: ComponentChildren }) => (
   <div class="eml-stack eml-intro"><div class="eml-stack tight"><a class="eml-link eml-back" href="#/rentals">All agreements</a><h1 class="eml-title">{title}</h1><p class="eml-lead">{lead}</p></div>
-    {r.status !== 'closed' && <Steps items={STAGES} current={stageOf(r.status)} />}{children}</div>
+    {steps && r.status !== 'closed' && <Steps items={STAGES} current={stageOf(r.status)} />}{children}</div>
 );
 /** The home by its title, and where it is unless the title says so. */
-const HomeLine = ({ r: { home } }: { r: R }) => <>{home.live ? <a class="eml-link" href={`/l/${home.slug}`}>{home.title}</a> : <b>{home.title}</b>}{!home.place.split(', ').some((x: string) => home.title.includes(x)) && `, ${home.place}`}</>;
+export const HomeLine = ({ r: { home } }: { r: R }) => <>{home.live ? <a class="eml-link" href={`/l/${home.slug}`}>{home.title}</a> : <b>{home.title}</b>}{!home.place.split(', ').some((x: string) => home.title.includes(x)) && `, ${home.place}`}</>;
 
 /** Who is in it. With `onAsk`, the one who may can add people by email and take them off. */
 function People({ r, step, busy, edit, title = 'Who is moving in', note }: Pick<Part, 'r' | 'step' | 'busy'> & { edit: boolean; title?: string; note?: string }) {
@@ -124,6 +125,7 @@ function Waiting(p: Part & { ask: (q: Question) => void }) {
         {r.differences?.length > 0 && r.status === 'reading' && <Differences rows={r.differences} />}
         {r.draft && <Draft draft={r.draft} />}
         {reading && !r.draft && <Notice title="The draft waits for details">Somebody’s details are not complete any more. It shows again once they are.</Notice>}
+        {r.draft && <WhoDoes r={r} note={reading ? 'Your yes to the draft is a yes to this too.' : undefined} />}
         {reading && r.draft && !me.agreed && <section class="eml-still"><div><h2 class="eml-subheading">Is this what you agreed on?</h2><p>Your yes counts for this version only. If one word changes, we ask you again. You sign later{r.draft.sign === 'paper' ? ', on stamp paper' : ', on the state’s website'}.</p></div>
           <div class="eml-row"><Button disabled={!!busy} onClick={() => ask({ title: 'Ask for a change', text: `${owner} reads this and changes the draft, or calls you.`, action: 'Send it', note: { label: 'What should change?', empty: 'Write a line first.' }, run: (note) => void step('ask', { note }, 'Sent to the owner.') })}>Ask for a change</Button>
             <Button variant="primary" busy={busy === 'agree'} disabled={!!busy || !me.ready} onClick={() => void step('agree', { version: r.version }, 'You agreed to this version.')}>Yes, I agree</Button></div></section>}
@@ -167,7 +169,7 @@ function Writing({ ask, onChanged, ...p }: Part & { ask: (q: Question) => void; 
   const reading = r.status === 'reading', left = r.people.filter((x: any) => !x.agreed), asks = r.people.filter((x: any) => x.wants);
   const other = <Button size="sm" disabled={!!busy} onClick={() => ask({ title: 'Go back to choosing?', text: `${names(r)} go back to your list of requests, and you can pick somebody else. What you wrote stays with them.`, action: 'Go back', run: () => void step('unchoose', {}, 'Back on the list.') })}>Choose somebody else</Button>;
   const who = r.partnerName ?? 'you';
-  const file = <Button size="lg" variant="primary" busy={busy === 'file'} disabled={!!busy || left.length > 0 || dirty} onClick={() => (r.partnerName ? ask({ title: `Hand it to ${who}?`, text: `${who} sees every detail of you and the tenants, PAN included, until it is registered. You can take it back.`, action: 'Hand it over', run: () => void step('file', {}, `${who} has it now.`) }) : void step('file', {}, 'Now have it signed. The steps are below.'))}>{r.partnerName ? `Hand it to ${who}` : 'Start registering'}</Button>;
+  const file = <Button size="lg" variant="primary" busy={busy === 'file'} disabled={!!busy || left.length > 0 || dirty} onClick={() => (r.partnerName ? ask({ title: `Hand it to ${who}?`, text: `${who} sees every detail of you and the tenants, PAN included, until it is registered. You can take it back.${r.police.name && !r.police.both ? ` After that, ${r.police.name} sees what the police ask for.` : ''}`, action: 'Hand it over', run: () => void step('file', {}, `${who} has it now.`) }) : void step('file', {}, 'Now have it signed. The steps are below.'))}>{r.partnerName ? `Hand it to ${who}` : 'Start registering'}</Button>;
   const own = r.gaps.owner.length > 0 && <Notice title="Your own details are missing" action={<Button href={`#/me/owner/${r.id}`}>Fill them in</Button>}>The agreement needs your {gapWords(r.gaps.owner)}.{dirty && ' Save the terms below first.'}</Notice>;
   const theirs = r.gaps.tenants.length > 0 && <Notice title={`Waiting for ${joinWords(r.gaps.tenants)}`}>They have to accept here and fill in their details. You can write the terms meanwhile.</Notice>;
   return (
@@ -180,6 +182,7 @@ function Writing({ ask, onChanged, ...p }: Part & { ask: (q: Question) => void; 
         {reading && edit && <Notice title="A change asks everybody again" action={<Button size="sm" onClick={() => (setEdit(false), setDirty(false))}>Leave it as it is</Button>}>Everybody who agreed reads the new version.</Notice>}
         <Money {...p} />
         {(!reading || edit) && <AgreementForm key={r.id} r={r} onDirty={setDirty} onChanged={(next) => { onChanged(next); if (reading) setEdit(false); }} onStep={(s, b) => step(s, b, 'Sent. The tenants can read it now.')} />}
+        {reading && !edit && (r.partnerName || r.police.name) && <WhoDoes r={r} note="You pay them yourself. No money goes through this site." />}
         {r.differences.length > 0 && !edit && <Differences rows={r.differences} />}
         {r.draft && !edit && <Draft draft={r.draft} />}
         {!reading && <People {...p} edit={false} title="The tenants" />}<div>{other}</div></div></>
@@ -192,26 +195,26 @@ function Filing({ ask, ...p }: Part & { ask: (q: Question) => void }) {
   const partner = r.part === 'partner', paper = r.draft?.sign === 'paper', has = r.papers.some((x: any) => x.kind === 'agreement');
   const [f, setF] = useState({ number: '', on: '' });
   const [tried, setTried] = useState(false);
-  const done = (e: Event) => { e.preventDefault(); setTried(true); if (f.number.trim() && f.on && has) void step('done', { number: f.number, on: f.on }, 'Registered. The papers are here for everybody.'); };
+  const done = (e: Event) => { e.preventDefault(); setTried(true); if (f.number.trim() && f.on && has) void step('done', { number: f.number, on: f.on }, r.both ? 'Registered. The police verification is next.' : 'Registered. The papers are here for everybody.'); };
   const back = partner
     ? <Button disabled={!!busy} onClick={() => ask({ title: 'Send it back?', text: 'The owner reads your note, fixes the draft and asks the tenants again. Until then you do not see it.', action: 'Send it back', note: { label: 'What needs fixing?', empty: 'Write a line first.' }, run: (note) => void step('return', { note }) })}>Something is wrong</Button>
     : <Button disabled={!!busy} onClick={() => ask({ title: 'Take it back?', text: `${r.partnerName ? `${r.partnerName} no longer sees it. ` : ''}You can change the draft, and the tenants read it again.`, action: 'Take it back', run: () => void step('takeback', {}, 'It is yours again.') })}>Take it back</Button>;
   if (!r.mayFile) return (
     <><Head r={r} title={`${r.partnerName} ${paper ? 'gets it signed' : 'registers it'}`} lead={<>For <HomeLine r={r} />. {paper ? `You sign on stamp paper when ${r.partnerName} calls you.` : `You sign on the state’s own website when ${r.partnerName} tells you.`} The papers land here.</>} />
-      <div class="eml-stack wide"><NextSteps home={r.home.id} />{r.papers.length > 0 && <Papers id={r.id} papers={r.papers} mayAdd owner onChange={reload} />}<Money {...p} />{r.draft && <Draft draft={r.draft} />}<People {...p} edit={false} title="The tenants" /><div>{back}</div></div></>
+      <div class="eml-stack wide"><WhoDoes r={r} /><NextSteps home={r.home.id} />{r.papers.length > 0 && <Papers id={r.id} papers={r.papers} mayAdd owner onChange={reload} />}<Money {...p} />{r.draft && <Draft draft={r.draft} />}<People {...p} edit={false} title="The tenants" /><div>{back}</div></div></>
   );
   return (
-    <><Head r={r} title={paper ? 'Get it signed' : 'Register it'} lead={<>For <HomeLine r={r} />. Everybody agreed to this version.{partner && ' You see it until it is registered.'}</>} />
+    <><Head r={r} title={paper ? 'Get it signed' : 'Register it'} lead={<>For <HomeLine r={r} />. Everybody agreed to this version.{partner && ` You see it until it is registered.${r.both ? ' After that you do the police verification.' : ''} ${myFee(r)}`}</>} />
       <div class="eml-stack wide">
         <section class="eml-stack tight"><h2 class="eml-heading">How it goes</h2><ol class="eml-list num">{r.how.steps.map((x: string) => <li key={x}>{x}</li>)}</ol>{r.how.link && <p><a class="eml-link" href={r.how.link[0]} target="_blank" rel="noopener">Open {r.how.link[1]}</a></p>}</section>
         {paper && <Draft draft={r.draft} final />}
-        <FilingSheet parts={r.sheet} online={!paper} />
+        <FilingSheet parts={r.sheet} use={paper ? 'paper' : 'online'} />
         <section class="eml-stack tight"><h2 class="eml-heading">When it is {paper ? 'signed' : 'registered'}</h2><Papers id={r.id} papers={r.papers} mayAdd owner={!partner} onChange={reload} /></section>
         <form class="eml-stack" onSubmit={done} noValidate><div class="eml-form"><TextField label={r.how.number} value={f.number} onValue={(number) => setF({ ...f, number })} error={tried && !f.number.trim() ? 'As printed on the agreement.' : undefined} /><TextField label={paper ? 'Signed or registered on' : 'Registered on'} type="date" value={f.on} onValue={(on) => setF({ ...f, on })} error={tried && !f.on ? 'Pick a day.' : undefined} /></div>
           {tried && !has && <Notice tone="wrong" title="The agreement is missing">Add the {paper ? 'signed' : 'registered'} agreement as a PDF first.</Notice>}
           <div class="eml-row"><Button type="submit" size="lg" variant="primary" busy={busy === 'done'} disabled={!!busy}>{paper ? 'It is signed' : 'It is registered'}</Button>{back}</div></form>
-        {!partner && <NextSteps home={r.home.id} />}
         <Money {...p} />
+        {!partner && <NextSteps home={r.home.id} />}
         {r.draft && !paper && <Draft draft={r.draft} />}</div></>
   );
 }
@@ -223,7 +226,7 @@ function Registered(p: Part) {
   const gone = Array.from({ length: l.months }, (_, i) => endOf(l.start, i + 1)).filter((d) => d < today).length;
   return (
     <><Head r={r} title={r.home.title} lead={owner ? (r.people.length ? `Rented by ${names(r)}.` : 'No tenant is on the list.') : `Rented from ${r.ownerName ?? 'the owner'}.`} />
-      <div class="eml-stack wide"><MovingIn r={r} step={step} busy={busy} /><div class="eml-split form"><section class="eml-stack tight"><h2 class="eml-heading">The agreement</h2>
+      <div class="eml-stack wide"><Police r={r} step={step} busy={busy} /><MovingIn r={r} step={step} busy={busy} /><div class="eml-split form"><section class="eml-stack tight"><h2 class="eml-heading">The agreement</h2>
           <Facts rows={[['First day', day(l.start)], ['Last day', day(endOf(l.start, l.months))], ['Months', gone ? `${l.months}, ${gone} of them over` : String(l.months)], ['Rent', `${inr(l.rent)} a month${l.yearlyRise ? `, ${l.yearlyRise}% more after each 12 months` : ''}`], ['Deposit', l.deposit ? inr(l.deposit) : 'None'], ['Number of the agreement', l.registration?.number], ['Signed or registered on', day(l.registration?.on)], [owner ? '' : 'The owner’s number', !owner && r.ownerPhone && phoneLink(r.ownerPhone)]]} /></section>
           <Figure svg={months(l.months, gone)} /></div>
         <Money {...p} />
@@ -274,6 +277,7 @@ export function Rental({ id, others, onMoved }: { id: string; others: (r: R) => 
   const p: Part = { r, busy, step, reload, fail };
   const body = r.status === 'closed' ? <><Head r={r} title="This one is over" lead={<><HomeLine r={r} />. {r.note}</>}><div><Button href={r.part === 'owner' ? '#/rentals' : '/browse'}>{r.part === 'owner' ? 'See all agreements' : 'Look at other homes'}</Button></div></Head>{r.record && <div class="eml-stack wide"><Money {...p} /></div>}</>
     : r.part === 'invited' ? <Invited {...p} />
+    : r.service === 'police' ? <PolicePage {...p} ask={ask} />
     : r.status === 'registered' ? <Registered {...p} />
     : r.part === 'partner' || (r.part === 'owner' && r.status === 'filing') ? <Filing {...p} ask={ask} />
     : r.part === 'owner' ? (['chosen', 'reading'].includes(r.status) ? <Writing {...p} ask={ask} onChanged={(next) => (setR(next), toast.say('Saved.'))} /> : <Choosing {...p} ask={ask} others={others(r)} />)
