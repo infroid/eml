@@ -13,6 +13,7 @@ import { mapOn, openMap } from './services/map';
 import { getPlan, setPlan } from './services/move-in';
 import { MAX_PAPER_BYTES, addPaper, deletePaper, readPaper, sweepClosed } from './services/papers';
 import { addPhoto, deletePhoto, readPhoto, updatePhoto } from './services/photos';
+import { MAX_PROOF_BYTES, addProof, deleteProof, readProof } from './services/proofs';
 import { act, addExisting, getRental, myRentals, partners, startRental } from './services/rentals';
 import { agreementsOn } from './services/seal';
 import { tick } from './services/tick';
@@ -294,6 +295,16 @@ app.delete('/api/rentals/:id/papers/:paperId', async (c) => {
   const body = await c.req.json<any>().catch(() => null);
   return c.json(await deletePaper(c.env, actor, c.req.param('id'), c.req.param('paperId'), body?.why));
 });
+app.post('/api/rentals/:id/proofs', async (c) => {
+  const actor = await actorOr401(c);
+  if (Number(c.req.header('content-length') ?? 0) > MAX_PROOF_BYTES + 1024) throw new HttpError(413, 'too_large', `This file is over ${MAX_PROOF_BYTES / 1024 / 1024} MB`);
+  return c.json(await addProof(c.env, actor, c.req.param('id'), new Uint8Array(await c.req.arrayBuffer()), c.req.query('about') ?? ''), 201);
+});
+app.get('/api/rentals/:id/proofs/:proofId', async (c) => {
+  const p = await readProof(c.env, await actorOr401(c), c.req.param('id'), c.req.param('proofId'));
+  return new Response(p.bytes as unknown as ArrayBuffer, { headers: { 'Content-Type': p.type, 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline' } });
+});
+app.delete('/api/rentals/:id/proofs/:proofId', async (c) => c.json(await deleteProof(c.env, await actorOr401(c), c.req.param('id'), c.req.param('proofId'))));
 app.post('/api/rentals/:id/:step', async (c) => {
   const actor = await actorOr401(c);
   return c.json(await act(c.env, actor, c.req.param('id'), c.req.param('step'), await bodyObject(c)));

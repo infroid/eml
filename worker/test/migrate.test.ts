@@ -8,7 +8,7 @@ const all = async (sql: string) => (await E.DB.prepare(sql).all<any>()).results;
 
 /** The database as it is live before this release: the first migration only, with people, homes, photos and history in it. */
 async function oldDatabase() {
-  for (const t of ['police', 'partners', 'move_ticks', 'move_plans', 'map_loads', 'money_marks', 'money_lines', 'papers', 'rental_people', 'rentals', 'details', 'photos', 'audit', 'listings', 'users']) await E.DB.prepare(`DROP TABLE ${t}`).run();
+  for (const t of ['proofs', 'handovers', 'notices', 'police', 'partners', 'move_ticks', 'move_plans', 'map_loads', 'money_marks', 'money_lines', 'papers', 'rental_people', 'rentals', 'details', 'photos', 'audit', 'listings', 'users']) await E.DB.prepare(`DROP TABLE ${t}`).run();
   await E.DB.prepare('DELETE FROM d1_migrations').run();
   await applyMigrations(E.DB, __MIGRATIONS__.filter((m) => m.name === '0001_init.sql'));
   const at = '2026-12-24T10:00:00.000Z';
@@ -32,7 +32,7 @@ describe('0002, on a database that has rows', () => {
     await oldDatabase();
     const kept = 'SELECT id, owner_id, slug, status, city, rent, title, data, private, updated_at, published_at FROM listings ORDER BY id';
     const before = { homes: await all(kept), photos: await all('SELECT id, listing_id, position, room, alt FROM photos ORDER BY id'), audit: await all('SELECT * FROM audit') };
-    expect(await applyMigrations(E.DB, __MIGRATIONS__)).toEqual(['0002_three_roles.sql', '0003_agreements.sql', '0004_map.sql', '0005_move_in.sql', '0007_deposit.sql', '0010_two_services.sql']);
+    expect(await applyMigrations(E.DB, __MIGRATIONS__)).toEqual(['0002_three_roles.sql', '0003_agreements.sql', '0004_map.sql', '0005_move_in.sql', '0007_deposit.sql', '0010_two_services.sql', '0011_exit.sql']);
 
     expect(await all('SELECT id, email, name, role, disabled, created_at, last_login_at FROM users ORDER BY id')).toEqual([
       { id: 'u-admin', email: 'boss@example.com', name: 'Boss', role: 'admin', disabled: 0, created_at: '2026-12-24T10:00:00.000Z', last_login_at: '2026-12-24T10:00:00.000Z' },

@@ -19,15 +19,15 @@ const HOME_APPROVED = `EXISTS (SELECT 1 FROM listings WHERE id = ?2 AND ${APPROV
 /** KV allows 1,000 writes a day on the free plan, shared with the other apps in the account: cap uploads per owner and overall. */
 export const MAX_UPLOADS_PER_OWNER_PER_DAY = 100;
 export const MAX_UPLOADS_PER_DAY = 600;
-/** Photos and papers share the limit, because they share the storage. */
-const UPLOAD = "action IN ('add_photo', 'rental:add_paper')";
+/** Photos of homes, papers and proofs share the limit, because they share the storage. */
+const UPLOAD = "action IN ('add_photo', 'rental:add_paper', 'rental:add_proof')";
 
 /**
  * Reserve one upload before the KV write. The audit row is the reservation, inserted only if both daily counts are under
  * their caps, in one statement, so two simultaneous uploads cannot both take the last slot. A failed write keeps its
  * reservation (the cap errs on the safe side).
  */
-export async function reserveUpload(env: Env, actor: Actor, action: 'add_photo' | 'rental:add_paper', listingId: string, detail: Record<string, unknown>) {
+export async function reserveUpload(env: Env, actor: Actor, action: 'add_photo' | 'rental:add_paper' | 'rental:add_proof', listingId: string, detail: Record<string, unknown>) {
   const since = new Date(Date.now() - 86_400_000).toISOString();
   const ownerCap = actor.role === 'admin' ? MAX_UPLOADS_PER_DAY : MAX_UPLOADS_PER_OWNER_PER_DAY;
   const res = await env.DB.prepare(

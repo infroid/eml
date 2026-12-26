@@ -189,9 +189,13 @@ export const Terms = z.strictObject({
   place: str(60),
 }).partial();
 export type Terms = z.infer<typeof Terms>;
-export const PAID_FOR = ['deposit', 'rent', 'other'] as const;
+export const PAID_FOR = ['deposit', 'rent', 'refund', 'other'] as const;
 export const Payment = z.strictObject({ what: z.enum(PAID_FOR), amount: money.min(1), on: day, by: z.enum(PAID_BY), ref: reference.optional(), note: words(200).optional() });
 export type Payment = z.infer<typeof Payment>;
+export const DEDUCT_FOR = ['rent', 'bills', 'damage', 'other'] as const;
+/** What the owner keeps back from the deposit. No money moves, so there is no way it was paid, but there is always a reason. */
+export const Deduction = z.strictObject({ what: z.literal('deduction'), why: z.enum(DEDUCT_FOR), amount: money.min(1), on: day, note: words(200).min(3) });
+export type Deduction = z.infer<typeof Deduction>;
 const fee = money.nullable().default(null);
 /** What a partner broker does and asks for. An admin writes it down as the broker said it. */
 export const Offer = z.strictObject({
@@ -207,7 +211,21 @@ export const PAPER_KINDS = ['agreement', 'index2', 'police', 'other'] as const;
 export type PaperKind = (typeof PAPER_KINDS)[number];
 export const Visit = z.strictObject({ on: day, slot: z.enum(SLOTS) });
 
-// ---------- move-in steps (services/move-in.ts) ----------
+// ---------- leaving (services/exit.ts) ----------
+
+/** The last day somebody names, with their reason if they want to give one. */
+export const Notice = z.strictObject({ lastDay: day, why: words(400).optional() });
+export const NoticeAnswer = z.strictObject({ id: z.string().max(60), say: z.enum(['yes', 'no']), note: words(400).optional() });
+/** What the agreement on paper says about leaving. The owner writes it down for an agreement that was added by hand. */
+export const LeaveFacts = Terms.pick({ notice: true, lockIn: true, refundDays: true }).required();
+/** How the home was handed over. `note` is what the side that saves it says; the rest belongs to both. */
+export const Handover = z.strictObject({
+  on: day, keys: words(200).optional(), note: words(1500).optional(),
+  meters: z.array(z.strictObject({ name: words(40).min(2), reading: words(40).min(1) })).max(8),
+});
+export type Handover = z.infer<typeof Handover>;
+
+// ---------- steps for moving in and out (services/move-in.ts) ----------
 
 /** Whose step it is: the owner's, every tenant's for themselves, or one tenant's for all of them. */
 export const MOVE_BY = ['owner', 'each', 'one'] as const;
@@ -215,7 +233,8 @@ const template = (min: number, max: number) => words(max).min(min).refine((s) =>
 export const MoveStep = z.strictObject({
   title: words(100).min(3).describe('What has to be done, like "Register in the society\'s app"'),
   by: z.enum(MOVE_BY).describe('owner = the owner, each = every tenant for themselves, one = any one tenant for all of them'),
-  due: z.number().int().min(-90).max(90).optional().describe('Days from the first day of the agreement: -3 is three days before it, 0 the day itself. Leave it out when there is no date'),
+  phase: z.literal('out').optional().describe('"out" for a step when the tenants leave. Leave it out for a step when they move in'),
+  due: z.number().int().min(-90).max(90).optional().describe('Days from the first day of the agreement, or from the last day of the stay for a step with phase "out": -3 is three days before it, 0 the day itself. Leave it out when there is no date'),
   note: words(600).optional().describe('How to do it, in a few plain sentences'),
   link: z.url({ protocol: /^https$/ }).max(300).optional(),
   mail: z.strictObject({
@@ -223,7 +242,7 @@ export const MoveStep = z.strictObject({
   }).optional().describe('Only on a step of the owner: an email they send from their own mail app. We never send it. Words in braces are filled in from each agreement'),
 }).refine((s) => !s.mail || s.by === 'owner', { path: ['mail'], message: 'Only a step of the owner can hold an email' });
 export type MoveStep = z.infer<typeof MoveStep>;
-export const MAX_MOVE_STEPS = 20;
+export const MAX_MOVE_STEPS = 30; // moving in and moving out together
 export const MovePlan = z.array(MoveStep).max(MAX_MOVE_STEPS);
 /** The same in an agreement, where a step that stays keeps its id. */
 export const DealPlan = z.array(MoveStep.safeExtend({ id: z.string().max(40).optional() })).max(MAX_MOVE_STEPS);

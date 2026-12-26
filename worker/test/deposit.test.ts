@@ -42,7 +42,7 @@ async function chosen() {
 describe('the record of payments', () => {
   it('is written by both sides, and each line waits for the other side', async () => {
     const p = await living();
-    expect((await see(p.owner, p.id)).record).toEqual({ of: 70000, mayAdd: true, agreed: 0, claimed: 0, lines: [] });
+    expect((await see(p.owner, p.id)).record).toEqual({ of: 70000, kinds: ['deposit', 'rent', 'other'], height: 0, agreed: 0, claimed: 0, account: null, lines: [] });
     expect((await step(p.owner, p.id, 'pay', REST)).status).toBe(200);
     const mine = (await step(p.lead, p.id, 'pay', TOKEN)).json.record;
     expect(mine).toMatchObject({ agreed: 0, claimed: 70000, lines: [{ ...TOKEN, side: 'tenant', who: 'Meera Kale', state: 'open', mine: true, waits: false, can: ['strike'] }, { ...REST, side: 'owner', who: 'Asha Rao', mine: false, waits: true, can: ['yes', 'no'] }] });
@@ -148,7 +148,7 @@ describe('payments from before there was a record', () => {
 describe('money before the agreement is registered', () => {
   it('stands in the draft, and a change to it asks everybody again', async () => {
     const p = await chosen();
-    expect((await see(p.lead, p.id)).record).toMatchObject({ of: null, mayAdd: true, lines: [] });
+    expect((await see(p.lead, p.id)).record).toMatchObject({ of: null, kinds: ['deposit', 'rent', 'other'], lines: [] });
     // The tenant's own word is not enough for the draft; the owner's yes is.
     const { id } = (await step(p.lead, p.id, 'pay', TOKEN)).json.record.lines[0];
     await step(p.owner, p.id, 'share');
@@ -171,16 +171,18 @@ describe('money before the agreement is registered', () => {
     const p = await chosen();
     const { id } = (await step(p.owner, p.id, 'pay', TOKEN)).json.record.lines[0];
     await step(p.owner, p.id, 'unchoose');
-    expect((await see(p.lead, p.id)).record).toMatchObject({ mayAdd: false, lines: [TOKEN] });
+    expect((await see(p.lead, p.id)).record).toMatchObject({ kinds: [], lines: [TOKEN] });
     await step(p.owner, p.id, 'decline', { note: 'Sorry' });
     await E.DB.prepare('UPDATE rentals SET updated_at = ?').bind(new Date(Date.now() - 60 * 86_400_000).toISOString()).run();
     await sweepClosed(E);
     for (const who of [p.owner, p.lead]) {
-      expect(await see(who, p.id)).toMatchObject({ status: 'closed', record: { mayAdd: false, claimed: 15000, lines: [TOKEN] } });
+      expect(await see(who, p.id)).toMatchObject({ status: 'closed', record: { kinds: ['refund'], claimed: 15000, lines: [TOKEN] } });
       expect(await row(who, p.id)).toMatchObject({ status: 'closed' });
     }
     expect((await step(p.lead, p.id, 'line', { id, say: 'yes' })).json.record.agreed).toBe(15000);
     expect((await step(p.lead, p.id, 'pay', REST)).status).toBe(409);
+    // The token goes back, and both can see that it did.
+    expect((await step(p.owner, p.id, 'pay', { ...TOKEN, what: 'refund', on: '2026-11-25', ref: 'UPI 2' })).json.record).toMatchObject({ agreed: 15000, account: { held: 15000, back: 0, open: { back: 15000 }, due: 0, settled: false } });
     // And the database itself refuses to drop a deal that has lines.
     await expect(E.DB.prepare('DELETE FROM rentals WHERE id = ?').bind(p.id).run()).rejects.toThrow(/FOREIGN KEY/);
   });

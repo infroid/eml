@@ -51,7 +51,7 @@ describe('the list an owner keeps for a home', () => {
       ['nobody to do it', { title: 'Keys' }], ['a misspelt field', { ...APP, when: 3 }], ['an Aadhaar number', { ...APP, note: 'Use 2345 6789 0124' }], ['no title', { ...APP, title: ' ' }],
     ];
     for (const [what, s] of bad) expect((await save(p.owner, p.home, [s])).status, what).toBe(400);
-    expect((await save(p.owner, p.home, Array(21).fill(LIFT))).status).toBe(400);
+    expect((await save(p.owner, p.home, Array(31).fill(LIFT))).status).toBe(400);
     expect((await save(p.owner, p.home, 'steps')).status).toBe(400);
     expect((await plan(p.owner, p.home)).json.revision).toBeNull();
   });
@@ -159,7 +159,7 @@ describe('the steps of an agreement', () => {
     expect((await step(p.owner, id, 'movein', { steps: [] })).status).toBe(409);
     const at = next.moveIn.revision;
     expect((await step(p.owner, id, 'movein', { revision: at, steps: [{ ...keys, by: 'nobody' }] })).status).toBe(400);
-    expect((await step(p.owner, id, 'movein', { revision: at, steps: [] })).json.moveIn).toEqual({ steps: [], typed: [], revision: null });
+    expect((await step(p.owner, id, 'movein', { revision: at, steps: [] })).json.moveIn).toEqual({ phase: 'in', steps: [], typed: [], revision: null });
   });
 
   it('ask again when the owner changes an email that was sent already', async () => {
@@ -194,7 +194,7 @@ describe('the steps of an agreement', () => {
   it('do not appear for tenants who live there already, and name what an email still lacks', async () => {
     const p = await people();
     await save(p.owner, p.home, STEPS);
-    const { id } = (await post(p.owner, '/api/rentals/existing', { home: p.home, start: '2026-01-01', months: 11, rent: 30000, deposit: 0, emails: ['meera@example.com'] })).json;
+    const { id } = (await post(p.owner, '/api/rentals/existing', { home: p.home, start: '2026-06-01', months: 11, rent: 30000, deposit: 0, emails: ['meera@example.com'] })).json;
     expect((await see(p.owner, id)).moveIn.steps).toEqual([]);
     expect((await see(p.lead, id)).moveIn).toBeUndefined(); // she has not said yes
     const v = (await step(p.owner, id, 'movein', { steps: [MAIL], revision: null })).json;

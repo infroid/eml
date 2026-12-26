@@ -3,22 +3,25 @@
 //   open ──► sent ──► chosen ──► reading ──► filing ──► registered
 //   tenant   owner     owner      tenants     partner or owner
 //   asks     looks     writes     agree       files, adds the papers     then the police: services/police.ts
+//                                                                        and the way out: services/exit.ts
 //
-// Any of them can end in `closed`. Who may look is decided by partIn (permissions.ts), and every move below names the
+// Any of them can end in `closed`. A registered agreement stays `registered` for good: `ended_at` says that the stay is over. Who may look is decided by partIn (permissions.ts), and every move below names the
 // states it starts from, in the UPDATE itself, so two people acting at once cannot both win.
 import SITE from '../../../site/site.config.json';
 import { type Actor, type Env, HttpError } from '../env';
 import { type Part, assertInPerson, partIn, serviceOf } from '../permissions';
 import { type Details, Email, Registration, Terms, Visit, Wish } from '../schemas';
 import { b64url, now, today, uuid } from '../util';
-import { type Line, type OldPayment, type Side, WAITS_FOR, WRITES, addLine, agreeToPaid, answerLine, paidBefore, readLines, recordFor } from './deposit';
+import { type About, type Line, type OldPayment, type Side, WAITS_FOR, WRITES, addLine, agreeToPaid, answerLine, paidBefore, readLines, recordFor } from './deposit';
 import { openDetails, readDetails } from './details';
 import { type Deal, type Draft, buildDraft, cautionsIn, costs, differencesFrom, filingSheet, filingSteps, gapsIn, gapsInTerms, problemsIn } from './draft';
 import { parse, workingRow } from './edits';
+import { CONTACT_DAYS, EXIT, EXIT_COLUMNS, type Stay, exitFor, inTerms, outlook, readStay } from './exit';
 import { type Partner, feesOf } from './fees';
 import { stateOfPin } from './law';
+import { plusDays } from './leave';
 import type { ListingRow } from './listings';
-import { type Tick, copyPlan, editSteps, listVersion, moveInFor, openSteps, ownStep, stepsOf, tickIfStands } from './move-in';
+import { type Tick, copyPlan, editSteps, inPhase, listVersion, moveInFor, openSteps, ownStep, stepsOf, tickIfStands } from './move-in';
 import { type PoliceRow, allowed, namePolice, openPolice, policeSheet, policeState, policeSteps, withBroker } from './police';
 import { agreementsOn, seal, unseal } from './seal';
 import { allPartners } from './users';
@@ -35,6 +38,7 @@ interface Row extends PoliceRow {
   wish: string; terms: string | null; partner_id: string | null; frozen: string | null; note: string | null; move_in: string | null;
   created_at: string; updated_at: string; sent_at: string | null; registered_at: string | null; partner_name: string | null; partner_fee: number | null;
   police_name: string | null; police_fee: number | null; police_note: string | null;
+  owner_done: string | null; tenants_done: string | null; ended_at: string | null;
 }
 interface Person { email: string; lead: number; state: 'invited' | 'joined'; agreed: string | null; note: string | null; user_id: string | null; name: string | null; sealed: string | null; police_ok: string | null }
 /** The terms as stored, with what was written down when it was registered. `payments` were kept here before there was a record (services/deposit.ts). */
@@ -47,7 +51,7 @@ interface Ctx { r: Row; home: ListingRow; owner: { id: string; name: string | nu
 const TO_ANSWER: Status[] = ['open', 'sent', 'chosen', 'registered'];
 const gone = () => new HttpError(404, 'not_found', 'This request is not here, or it is not yours to see');
 const invalid = (issues: unknown) => new HttpError(400, 'invalid_input', 'Something is not filled in right', issues);
-const inTerms = (id: string) => `terms:${id}`, inFrozen = (id: string) => `frozen:${id}`;
+const inFrozen = (id: string) => `frozen:${id}`;
 export const aboutPaper = (id: string) => `paper:${id}`;
 
 // ---------- reading ----------
@@ -156,10 +160,12 @@ export async function getRental(env: Env, actor: Actor, id: string) {
   const readable = r.status === 'filing' || (gaps && complete(gaps) && (r.status === 'reading' || part === 'owner'));
   if (mayFile) await log(env, actor, 'rental:open_sheet', r);
   const running = r.status !== 'closed' && r.status !== 'registered';
-  const moveIn = r.status === 'registered' && movesIn(part) ? await moveInOf(env, actor, c, deal, terms) : null;
+  const stay = r.status === 'registered' ? await stayOf(env, c, terms, lines) : null, last = stay?.last.leaving ? stay.last.day : undefined;
+  const moveIn = stay && !r.ended_at ? await moveInOf(env, actor, c, deal, terms, last) : null;
+  const inTouch = !r.ended_at && (!last || today() <= plusDays(last, CONTACT_DAYS)); // the owner's number is for the time of the stay
   const asked = r.status !== 'open'; // before that the owner knows who would like to visit, and no more
   return {
-    ...base, papers, partnerName: r.partner_name, partnerId: part === 'owner' ? r.partner_id : undefined, fee: r.partner_fee, police: drafting || r.status === 'registered' ? await policeOf(env, actor, c, deal, terms, papers) : null, mayFile, version,
+    ...base, papers, partnerName: r.partner_name, partnerId: part === 'owner' ? r.partner_id : undefined, fee: r.partner_fee, police: drafting || (stay && !r.ended_at) ? await policeOf(env, actor, c, deal, terms, papers) : null, mayFile, version,
     lead: !!me?.lead, wish: parse(r.wish) as Wish, visit: r.visit_on ? { on: r.visit_on, slot: r.visit_slot, ok: r.visit_ok == null ? null : !!r.visit_ok } : null,
     people: people.map((p, i) => {
       const d = deal.tenants[i] ?? {}, mine = p.email === actor.email;
@@ -168,16 +174,29 @@ export async function getRental(env: Env, actor: Actor, id: string) {
       return { ...known, ...(running ? { phone: d.phone ?? null } : {}), ...(running && asked ? { ready: !gapsIn(d, 'tenant').length, age: d.age ?? null, work: d.work ?? null } : {}) };
     }),
     // The owner's number is theirs to give: by saying yes to a visit, or by choosing these tenants.
-    ownerPhone: part === 'tenant' && (r.visit_ok || drafting || r.status === 'registered') ? (deal.owner.phone ?? parse(home.private).contact?.phone ?? null) : null,
+    ownerPhone: part === 'tenant' && inTouch && (r.visit_ok || drafting || r.status === 'registered') ? (deal.owner.phone ?? parse(home.private).contact?.phone ?? null) : null,
     terms: part === 'owner' && (drafting || r.status === 'registered') ? { ...terms, depositPaid: deal.terms.depositPaid } : null,
     lease: r.status === 'registered' ? { start: terms.start, months: terms.months, rent: terms.rent, yearlyRise: terms.yearlyRise ?? null, deposit: terms.deposit, registration: terms.registration ?? null } : null,
     // Tenants see the agreed amount once the draft is theirs to read.
-    record: WRITES.includes(r.status) || lines.length ? recordFor(part, lines, { of: part === 'owner' || r.status !== 'chosen' ? (terms.deposit ?? null) : null, status: r.status }) : null,
-    moveIn, gaps: part === 'owner' ? gaps : null, costs: part === 'owner' && drafting ? costs(terms) : null,
+    record: WRITES.includes(r.status) || lines.length ? recordFor(part, lines, { ...aroundMoney(r, stay), of: part === 'owner' || r.status !== 'chosen' ? (terms.deposit ?? null) : null }) : null,
+    exit: stay ? await exitFor(env, stay, partiesOf(c, deal, terms)) : null, moveIn, gaps: part === 'owner' ? gaps : null, costs: part === 'owner' && drafting ? costs(terms) : null,
     differences: readable || (part === 'owner' && drafting) ? differences(home, deal.terms) : [], cautions: part === 'owner' && drafting ? cautionsIn(deal.terms) : [],
     draft: frozen ? (mayFile ? frozen.words.full : frozen.words.hidden) : readable ? buildDraft(deal, false) : null,
     sheet: mayFile ? filingSheet(deal, !withBroker(r, c.owner.id)) : null, how: mayFile ? filingSteps(deal.terms, !withBroker(r, c.owner.id)) : null,
   };
+}
+
+/** The end of the stay, for the owner and the tenants: every day, record and sum the steps in exit.ts work with. */
+async function stayOf(env: Env, c: Ctx, terms?: Stored, lines?: Line[]): Promise<Stay> {
+  const t = terms ?? (await termsOf(env, c.r)), side = c.part as Side;
+  return readStay(env, { r: c.r, side, terms: t, lines: lines ?? (await linesOf(env, c, t)), joined: c.people.some((p) => p.state === 'joined'), place: placeOf(c.home).state });
+}
+const aroundMoney = (r: Row, stay: Stay | null): Omit<About, 'of'> => ({ status: r.status, leaving: !!stay?.last.leaving, ended: !!r.ended_at });
+/** Who a notice is from and to. The owner's address is the one they gave for notices, never the one they sign in with. */
+function partiesOf(c: Ctx, deal: Deal, terms: Stored) {
+  const { flat, building } = { ...placeOf(c.home), ...terms.premises };
+  const to = c.part === 'owner' ? c.people.map((p, i) => deal.tenants[i]?.email ?? p.email) : deal.owner.email ? [deal.owner.email] : [];
+  return { flat, building, to, owner: deal.owner.name ?? c.owner.name ?? 'Owner', tenants: c.people.map((p, i) => deal.tenants[i]?.name ?? (p.state === 'joined' ? p.name : null) ?? p.email) };
 }
 
 const hasReport = (papers: { kind: string; removed: unknown }[]) => papers.some((p) => p.kind === 'police' && !p.removed);
@@ -201,15 +220,15 @@ async function policeOf(env: Env, actor: Actor, c: Ctx, deal: Deal, terms: Store
   };
 }
 
-/** The steps for moving in are between the owner and the tenants. A broker has no part in them, even one who still works on the papers. */
+/** The steps for moving in and out are between the owner and the tenants. A broker has no part in them, even one who still works on the papers. */
 const movesIn = (part: Part) => part === 'owner' || part === 'tenant';
-/** The steps after the registration, for the owner or a tenant. The owner also gets them as typed, to change them. */
-async function moveInOf(env: Env, actor: Actor, c: Ctx, deal: Deal, terms: Stored) {
+/** The steps after the registration, for the owner or a tenant, or those for moving out once there is a `last` day. The owner also gets all of them as typed, to change them. */
+async function moveInOf(env: Env, actor: Actor, c: Ctx, deal: Deal, terms: Stored, last?: string) {
   const owner = c.part === 'owner', steps = await stepsOf(env, c.r);
   const ticks = steps.length ? (await env.DB.prepare('SELECT step_id, user_id, at FROM move_ticks WHERE rental_id = ?').bind(c.r.id).all<Tick>()).results : [];
   const movers = c.people.map((p, i) => ({ id: p.user_id, email: p.email, joined: p.state === 'joined', name: deal.tenants[i]?.name ?? (p.state === 'joined' ? p.name : null) ?? p.email }));
-  const facts = { terms, flat: parse(c.home.private).flatNumber, building: c.home.society, owner: deal.owner.name ?? c.owner.name, movers };
-  return { steps: moveInFor(steps, ticks, { id: actor.id, owner }, facts), ...(owner ? { typed: steps, revision: listVersion(c.r) } : {}) };
+  const phase = last ? ('out' as const) : ('in' as const), facts = { terms, last, flat: parse(c.home.private).flatNumber, building: c.home.society, owner: deal.owner.name ?? c.owner.name, movers };
+  return { phase, steps: moveInFor(inPhase(steps, phase), ticks, { id: actor.id, owner }, facts), ...(owner ? { typed: steps, revision: listVersion(c.r) } : {}) };
 }
 
 /** Every deal this person has a part in, with whose move it is. */
@@ -217,7 +236,7 @@ export async function myRentals(env: Env, actor: Actor) {
   assertInPerson(actor);
   if (!agreementsOn(env)) return { on: false, owns: false, results: [] };
   const { results } = await env.DB.prepare(
-    `SELECT r.id, r.status, r.visit_on, r.visit_ok, r.partner_id, r.note, r.updated_at, r.registered_at, r.move_in, l.id AS listing_id, l.title, l.slug, l.owner_id, me.state, me.lead, me.agreed, me.police_ok, ${POLICE},
+    `SELECT r.id, r.status, r.visit_on, r.visit_ok, r.partner_id, r.note, r.updated_at, r.registered_at, r.move_in, ${EXIT_COLUMNS}, l.id AS listing_id, l.title, l.slug, l.owner_id, me.state, me.lead, me.agreed, me.police_ok, ${POLICE},
        (SELECT COUNT(*) FROM money_lines m WHERE m.rental_id = r.id AND ${WAITS_FOR("CASE l.owner_id WHEN ?2 THEN 'owner' ELSE 'tenant' END")}) AS lines,
        EXISTS (SELECT 1 FROM papers x WHERE x.rental_id = r.id AND x.kind = 'police' AND x.removed_at IS NULL) AS report,
        (SELECT COUNT(*) FROM rental_people x WHERE x.rental_id = r.id) AS people, (SELECT COUNT(*) FROM rental_people x WHERE x.rental_id = r.id AND x.agreed IS NULL) AS unread, (SELECT COUNT(*) FROM rental_people x WHERE x.rental_id = r.id AND x.note IS NOT NULL) AS asks,
@@ -233,12 +252,13 @@ export async function myRentals(env: Env, actor: Actor) {
     on: true, owns: !!owns,
     results: await Promise.all(results.map(async (r) => {
       const part = partIn(actor, { ownerId: r.owner_id, ...brokersOf(r) }, r.state ? { state: r.state } : undefined)!;
-      const todo = r.status === 'registered' && movesIn(part) ? openSteps(await stepsOf(env, r), JSON.parse(r.ticks), actor.id, part === 'owner') : 0;
-      const police = r.status === 'registered' ? policeTurn(part, r) : null;
-      const lines: number = part === 'owner' || part === 'tenant' ? r.lines : 0;
-      const move = todo > 0 || lines > 0 || !!police || (part === 'owner' ? r.status === 'sent' || r.status === 'chosen' || (r.status === 'open' && r.visit_ok == null) || (r.status === 'reading' && (!r.unread || r.asks > 0)) || (r.status === 'filing' && !r.partner_id)
+      const stays = r.status === 'registered' && movesIn(part), exit = stays ? await outlook(env, r, part as Side) : null;
+      const todo = stays && !r.ended_at ? openSteps(inPhase(await stepsOf(env, r), exit!.leaving ? 'out' : 'in'), JSON.parse(r.ticks), actor.id, part === 'owner') : 0;
+      const police = r.status === 'registered' && !r.ended_at ? policeTurn(part, r) : null;
+      const lines: number = movesIn(part) && !r.ended_at ? r.lines : 0;
+      const move = !!exit?.turn || todo > 0 || lines > 0 || !!police || (part === 'owner' ? r.status === 'sent' || r.status === 'chosen' || (r.status === 'open' && r.visit_ok == null) || (r.status === 'reading' && (!r.unread || r.asks > 0)) || (r.status === 'filing' && !r.partner_id)
         : part === 'partner' ? true : part === 'invited' ? TO_ANSWER.includes(r.status) : (r.status === 'open' && !!r.lead) || (r.status === 'reading' && !r.agreed));
-      return { id: r.id, status: r.status as Status, part, yourMove: move, todo, police, lines, listingId: r.listing_id, title: r.title, first: r.first, people: r.people, visitOn: r.visit_on, visitOk: r.visit_ok == null ? null : !!r.visit_ok, updatedAt: r.updated_at };
+      return { id: r.id, status: r.status as Status, part, yourMove: move, todo, police, lines, exit, listingId: r.listing_id, title: r.title, first: r.first, people: r.people, visitOn: r.visit_on, visitOk: r.visit_ok == null ? null : !!r.visit_ok, updatedAt: r.updated_at };
     })),
   };
 }
@@ -274,7 +294,7 @@ const logIfChanged = (env: Env, a: Actor, action: string, r: { id: string; listi
 const conflict = () => new HttpError(409, 'conflict', 'This changed in the meantime. Here is how it stands now.');
 const laterThan = (t: string) => (now() > t ? now() : new Date(Date.parse(t) + 1).toISOString());
 
-type Set = Partial<Record<'status' | 'visit_on' | 'visit_slot' | 'visit_ok' | 'wish' | 'terms' | 'partner_id' | 'partner_fee' | 'frozen' | 'note' | 'sent_at' | 'registered_at' | 'move_in', string | number | null>>;
+type Set = Partial<Record<'status' | 'visit_on' | 'visit_slot' | 'visit_ok' | 'wish' | 'terms' | 'partner_id' | 'partner_fee' | 'frozen' | 'note' | 'sent_at' | 'registered_at' | 'move_in' | 'owner_done' | 'tenants_done' | 'ended_at', string | number | null>>;
 /** Moves the deal on from exactly the version that was read. What goes with it lands in the same batch, or not at all. */
 async function move(env: Env, actor: Actor, r: Row, action: string, set: Set, also: D1PreparedStatement[] = []) {
   const t = laterThan(r.updated_at), keys = Object.keys(set) as (keyof Set)[];
@@ -346,8 +366,8 @@ export async function addExisting(env: Env, actor: Actor, body: Record<string, a
   const people = [...new Set(emails.data)];
   if (people.includes(actor.email)) throw new HttpError(400, 'invalid_input', 'That is your own address. Add the tenants only.');
   const id = uuid(), t = now();
-  // Tenants who live there already are not asked to move in. The owner can still add the steps by hand.
-  const moveIn = terms.data.start >= today() ? await copyPlan(env, home.id, id) : null;
+  // Tenants who live there already are not asked to move in. The owner can still add those steps by hand.
+  const moveIn = await copyPlan(env, home.id, id, terms.data.start < today());
   await env.DB.batch([
     env.DB.prepare("INSERT INTO rentals (id, listing_id, status, terms, move_in, created_at, updated_at, registered_at) VALUES (?, ?, 'registered', ?, ?, ?, ?, ?)").bind(id, home.id, await seal(env, { ...terms.data, ...(registration ? { registration: registration.data } : {}) }, inTerms(id)), moveIn, t, t, t),
     logIfChanged(env, actor, 'rental:add_existing', { id, listing_id: home.id }),
@@ -394,9 +414,9 @@ const letHome = (env: Env, actor: Actor, r: Row, t: string) => [
 ];
 
 /** A payment that comes into the draft, or leaves it, changes its words: then everybody reads it again. */
-async function onRecord(env: Env, c: Ctx, change: (lines: Line[]) => Promise<unknown>) {
-  const terms = await termsOf(env, c.r), before = await linesOf(env, c, terms);
-  await change(before);
+async function onRecord(env: Env, c: Ctx, change: (lines: Line[], about: About) => Promise<unknown>) {
+  const terms = await termsOf(env, c.r), before = await linesOf(env, c, terms), stay = c.r.status === 'registered' ? await stayOf(env, c, terms, before) : null;
+  await change(before, { ...aroundMoney(c.r, stay), of: terms.deposit ?? null });
   if (c.r.status !== 'reading') return;
   const words = (lines: Line[]) => JSON.stringify(paidBefore(lines));
   if (words(before) !== words(await linesOf(env, c, terms))) await env.DB.prepare('UPDATE rental_people SET agreed = NULL WHERE rental_id = ?').bind(c.r.id).run();
@@ -532,8 +552,8 @@ const steps: Record<string, Step> = {
 
   // ---- both: the record of payments (services/deposit.ts) ----
   async pay(env, actor, c, b) {
-    need(c, ['owner', 'tenant'], WRITES as Status[]);
-    await onRecord(env, c, (lines) => addLine(env, actor, c.r, c.part as Side, b, lines));
+    need(c, ['owner', 'tenant'], [...WRITES, 'closed'] as Status[]);
+    await onRecord(env, c, (lines, about) => addLine(env, actor, c.r, c.part as Side, b, lines, about));
   },
   /** Yes, no, keep or strike, to one line. Also after a deal came to nothing, because a token may have been paid. */
   async line(env, actor, c, b) {
@@ -541,7 +561,7 @@ const steps: Record<string, Step> = {
     await onRecord(env, c, (lines) => answerLine(env, actor, c.r, c.part as Side, b, lines));
   },
 
-  // ---- moving in ----
+  // ---- moving in and out ----
   /** The owner's list for this agreement alone. Every save replaces it, and a step that stays keeps its ticks. */
   async movein(env, actor, c, b) {
     need(c, 'owner', ['registered']);
@@ -631,6 +651,13 @@ const steps: Record<string, Step> = {
   },
 };
 
+// ---- the way out (services/exit.ts) ----
+for (const [name, plan] of Object.entries(EXIT)) steps[name] = async (env, actor, c, b) => {
+  need(c, ['owner', 'tenant'], ['registered']);
+  const { set, also } = await plan(env, actor, await stayOf(env, c), b);
+  await move(env, actor, c.r, name, { owner_done: null, tenants_done: null, ...set }, also);
+};
+
 /** The broker's part in telling the police is over. */
 const endPolice = (env: Env, actor: Actor, r: Row, state: 'returned' | 'done', note: string | null) =>
   move(env, actor, r, state === 'done' ? 'police_done' : 'police_return', {}, [env.DB.prepare("UPDATE police SET state = ?, note = ?, updated_at = ? WHERE rental_id = ? AND who_id = ? AND state = 'open' AND changes() > 0").bind(state, note, now(), r.id, actor.id)]);
@@ -639,6 +666,8 @@ const endPolice = (env: Env, actor: Actor, r: Row, state: 'returned' | 'done', n
 export async function act(env: Env, actor: Actor, id: string, step: string, body: Body) {
   if (!Object.hasOwn(steps, step)) throw new HttpError(404, 'not_found', 'There is no such step');
   const c = await load(env, actor, id);
+  // Somebody who never answered can still say yes, to read it, or no. Everything else stays as it was on the day it ended.
+  if (c.r.ended_at && step !== 'join' && step !== 'leave') throw new HttpError(409, 'ended', 'This stay is over, so nothing in it changes any more');
   return (await steps[step](env, actor, c, body)) ?? getRental(env, actor, id);
 }
 
@@ -648,4 +677,12 @@ export async function paperRights(env: Env, actor: Actor, id: string) {
   const files = (status === 'filing' || status === 'registered') && (c.part === 'partner' || c.part === 'owner');
   // Whoever only tells the police has the report, and no other paper.
   return { rental: c.r, part: c.part, mayAdd: files, mayOpen: files || (status === 'registered' && c.part === 'tenant'), only: c.part === 'partner' && status === 'registered' ? ('police' as const) : null };
+}
+
+/** For services/proofs.ts: the owner and the tenants of a registered agreement, and what a photo or a bill can belong to. */
+export async function stayRights(env: Env, actor: Actor, id: string) {
+  const c = await load(env, actor, id);
+  if (!movesIn(c.part) || c.r.status !== 'registered') throw gone();
+  const s = await stayOf(env, c);
+  return { rental: c.r, side: s.side, leaving: s.last.leaving, lines: s.lines.map((l) => l.id) };
 }
