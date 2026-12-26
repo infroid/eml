@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadActor } from '../src/services/users';
 import { getRental, myRentals, startRental } from '../src/services/rentals';
 import { myDetails } from '../src/services/details';
+import { sweepClosed } from '../src/services/papers';
 import { E, api, approve, completeListing, user } from './helpers';
 import { OWNER, TENANT, TERMS } from './people';
 
@@ -324,7 +325,7 @@ describe('choosing and agreeing', () => {
 
 describe('an agreement that exists already', () => {
   const lease = { start: '2026-12-01', months: 11, rent: 35000, deposit: 70000 };
-  it('is added by the owner, and the tenants open it once they sign in with the address given', async () => {
+  it('is added by the owner, and the tenants open it once each has said that it is theirs', async () => {
     const p = await people();
     const body = { home: p.home, ...lease, registration: { number: 'TST-9-2026', on: '2026-11-28' }, emails: ['Ravi@example.com', 'new.person@example.com'] };
     expect((await post(p.other, '/api/rentals/existing', body)).status).toBe(404);
@@ -333,13 +334,23 @@ describe('an agreement that exists already', () => {
     const { id } = (await post(p.owner, '/api/rentals/existing', body)).json;
     await paper(p.owner, id, 'agreement', 'Agreement 2026.pdf');
     const later = await user('new.person@example.com', 'New Person');
+    // Until then the owner learns nothing about an address, not even whether it has an account, and the tenants see no paper.
+    expect((await see(p.owner, id)).people).toMatchObject([{ email: 'new.person@example.com', name: null, joined: false }, { email: 'ravi@example.com', name: null, joined: false }]);
+    expect((await list(p.owner))[0].first).toBe('new.person@example.com');
+    expect(await list(p.co)).toMatchObject([{ id, part: 'invited', yourMove: true }]);
+    const before = await see(p.co, id);
+    expect(before).toMatchObject({ part: 'invited', ownerName: 'Asha Rao' });
+    expect(before).not.toHaveProperty('papers');
+    expect((await api(p.co.cookie, 'GET', `/api/rentals/${id}/papers/${(await see(p.owner, id)).papers[0].id}`)).status).toBe(404);
     for (const who of [p.co, later]) {
-      const v = await see(who, id);
+      const v = (await step(who, id, 'join')).json;
       expect(v).toMatchObject({ part: 'tenant', status: 'registered', lease: { rent: 35000, registration: { number: 'TST-9-2026' } } });
       expect((await api(who.cookie, 'GET', `/api/rentals/${id}/papers/${v.papers[0].id}`)).status).toBe(200);
       expect((await paper(who, id)).status).toBe(403); // reading only
     }
-    expect((await step(p.owner, id, 'invite', { email: 'third@example.com' })).json.people).toHaveLength(3);
+    expect((await step(p.owner, id, 'invite', { email: 'other@example.com' })).json.people).toHaveLength(3);
+    expect((await step(p.other, id, 'leave')).json).toEqual({ left: true }); // "No, not me"
+    expect((await see(p.owner, id)).people).toHaveLength(2);
     await step(p.owner, id, 'remove', { email: 'ravi@example.com' });
     expect(await status(p.co, id)).toBe(404);
     const paperId = (await see(p.owner, id)).papers[0].id;
@@ -357,6 +368,26 @@ describe('an agreement that exists already', () => {
     for (let i = 0; i < 10; i++) expect((await paper(p.owner, id, 'other')).status).toBe(201);
     expect((await paper(p.owner, id, 'other')).status).toBe(429);
     expect((await E.MEDIA.list({ prefix: `papers/${id}` })).keys).toHaveLength(10);
+  });
+});
+
+describe('a request that came to nothing', () => {
+  it('is deleted 30 days after it ended, with its papers, and nothing else is', async () => {
+    const p = await people();
+    const id = await filing(p);
+    await paper(p.owner, id);
+    await step(p.owner, id, 'takeback');
+    await step(p.lead, id, 'withdraw');
+    const other = (await post(p.other, '/api/rentals', { home: p.slug })).json.id;
+    const rows = async () => (await E.DB.prepare('SELECT (SELECT COUNT(*) FROM rentals) AS r, (SELECT COUNT(*) FROM rental_people) AS p, (SELECT COUNT(*) FROM papers) AS f').first()) as any;
+    const keys = async () => (await E.MEDIA.list({ prefix: `papers/${id}` })).keys.length;
+    await sweepClosed(E);
+    expect([await rows(), await keys()]).toEqual([{ r: 2, p: 3, f: 1 }, 1]);
+    const long = new Date(Date.now() - 31 * 86_400_000).toISOString();
+    await E.DB.prepare('UPDATE rentals SET updated_at = ?').bind(long).run();
+    await sweepClosed(E);
+    expect([await rows(), await keys()]).toEqual([{ r: 1, p: 1, f: 0 }, 0]);
+    expect((await see(p.other, other)).status).toBe('open');
   });
 });
 

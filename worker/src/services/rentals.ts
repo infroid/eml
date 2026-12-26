@@ -21,7 +21,8 @@ export type Status = 'open' | 'sent' | 'chosen' | 'reading' | 'filing' | 'regist
 export const MAX_TENANTS = 6;
 /** Homes one person can ask for at a time. */
 export const MAX_ASKS = 5;
-const CLOSED_SHOWN_DAYS = 30;
+/** A request that came to nothing stays readable this long, then services/papers.ts sweeps it away. */
+export const closedBefore = () => new Date(Date.now() - 30 * 86_400_000).toISOString();
 
 interface Row {
   id: string; listing_id: string; status: Status; visit_on: string | null; visit_slot: string | null; visit_ok: number | null;
@@ -35,6 +36,8 @@ type Stored = Terms & { registration?: { number: string; on: string } };
 interface Frozen { deal: Deal }
 interface Ctx { r: Row; home: ListingRow; owner: { id: string; name: string | null }; people: Person[]; part: Part; me?: Person }
 
+/** While somebody who was added can say yes. */
+const TO_ANSWER: Status[] = ['open', 'sent', 'chosen', 'registered'];
 const gone = () => new HttpError(404, 'not_found', 'This request is not here, or it is not yours to see');
 const invalid = (issues: unknown) => new HttpError(400, 'invalid_input', 'Something is not filled in right', issues);
 const inTerms = (id: string) => `terms:${id}`, inFrozen = (id: string) => `frozen:${id}`;
@@ -134,23 +137,22 @@ export async function getRental(env: Env, actor: Actor, id: string) {
 export async function myRentals(env: Env, actor: Actor) {
   assertInPerson(actor);
   if (!agreementsOn(env)) return { on: false, owns: false, results: [] };
-  const cutoff = new Date(Date.now() - CLOSED_SHOWN_DAYS * 86_400_000).toISOString();
   const { results } = await env.DB.prepare(
     `SELECT r.id, r.status, r.visit_on, r.visit_ok, r.partner_id, r.note, r.updated_at, r.registered_at, l.id AS listing_id, l.title, l.slug, l.owner_id, me.state, me.lead, me.agreed,
        (SELECT COUNT(*) FROM rental_people x WHERE x.rental_id = r.id) AS people, (SELECT COUNT(*) FROM rental_people x WHERE x.rental_id = r.id AND x.agreed IS NULL) AS unread, (SELECT COUNT(*) FROM rental_people x WHERE x.rental_id = r.id AND x.note IS NOT NULL) AS asks,
-       (SELECT COALESCE(u.name, x.email) FROM rental_people x LEFT JOIN users u ON u.email = x.email WHERE x.rental_id = r.id ORDER BY x.lead DESC, x.created_at LIMIT 1) AS first
+       (SELECT COALESCE(CASE x.state WHEN 'joined' THEN u.name END, x.email) FROM rental_people x LEFT JOIN users u ON u.email = x.email WHERE x.rental_id = r.id ORDER BY x.lead DESC, x.created_at LIMIT 1) AS first
      FROM rentals r JOIN listings l ON l.id = r.listing_id LEFT JOIN rental_people me ON me.rental_id = r.id AND me.email = ?1
      WHERE (me.email IS NOT NULL OR (l.owner_id = ?2 AND (r.status != 'open' OR r.visit_on IS NOT NULL)) OR (r.partner_id = ?2 AND r.status = 'filing' AND ?3 = 'broker'))
        AND (r.status != 'closed' OR r.updated_at > ?4)
      ORDER BY r.updated_at DESC LIMIT 100`,
-  ).bind(actor.email, actor.id, actor.role, cutoff).all<any>();
+  ).bind(actor.email, actor.id, actor.role, closedBefore()).all<any>();
   const owns = await env.DB.prepare("SELECT 1 AS x FROM listings WHERE owner_id = ? AND status != 'archived' LIMIT 1").bind(actor.id).first();
   return {
     on: true, owns: !!owns,
     results: results.map((r) => {
       const part = partIn(actor, { ownerId: r.owner_id, partnerId: r.partner_id, status: r.status }, r.state ? { state: r.state } : undefined)!;
       const move = part === 'owner' ? r.status === 'sent' || r.status === 'chosen' || (r.status === 'open' && r.visit_ok == null) || (r.status === 'reading' && (!r.unread || r.asks > 0)) || (r.status === 'filing' && !r.partner_id)
-        : part === 'partner' ? true : part === 'invited' ? ['open', 'sent', 'chosen'].includes(r.status) : (r.status === 'open' && !!r.lead) || (r.status === 'reading' && !r.agreed);
+        : part === 'partner' ? true : part === 'invited' ? TO_ANSWER.includes(r.status) : (r.status === 'open' && !!r.lead) || (r.status === 'reading' && !r.agreed);
       return { id: r.id, status: r.status as Status, part, yourMove: move, listingId: r.listing_id, title: r.title, first: r.first, people: r.people, visitOn: r.visit_on, visitOk: r.visit_ok == null ? null : !!r.visit_ok, updatedAt: r.updated_at };
     }),
   };
@@ -231,7 +233,7 @@ export async function startRental(env: Env, actor: Actor, slugOrId: string) {
   return { id };
 }
 
-/** An agreement that was made before, or somewhere else: the owner keeps its papers here, and its tenants can open them. */
+/** An agreement that was made before, or somewhere else: the owner keeps its papers here, and its tenants open them once each has said that it is theirs. */
 export async function addExisting(env: Env, actor: Actor, body: Record<string, any>) {
   assertInPerson(actor);
   const home = await env.DB.prepare("SELECT id FROM listings WHERE id = ? AND owner_id = ? AND status != 'archived'").bind(String(body.home ?? ''), actor.id).first<{ id: string }>();
@@ -248,7 +250,7 @@ export async function addExisting(env: Env, actor: Actor, body: Record<string, a
   await env.DB.batch([
     env.DB.prepare("INSERT INTO rentals (id, listing_id, status, terms, created_at, updated_at, registered_at) VALUES (?, ?, 'registered', ?, ?, ?, ?)").bind(id, home.id, await seal(env, { ...terms.data, ...(registration ? { registration: registration.data } : {}) }, inTerms(id)), t, t, t),
     logIfChanged(env, actor, 'rental:add_existing', { id, listing_id: home.id }),
-    ...people.map((e) => env.DB.prepare("INSERT INTO rental_people (rental_id, email, state, created_at) VALUES (?, ?, 'joined', ?)").bind(id, e, t)),
+    ...people.map((e) => env.DB.prepare("INSERT INTO rental_people (rental_id, email, state, created_at) VALUES (?, ?, 'invited', ?)").bind(id, e, t)),
   ]);
   return { id };
 }
@@ -311,8 +313,7 @@ const steps: Record<string, Step> = {
     await move(env, actor, c.r, 'send', { status: 'sent', wish: JSON.stringify(w.data), sent_at: now(), note: null });
   },
   async invite(env, actor, c, b) {
-    const later = c.part === 'owner';
-    if (later) need(c, 'owner', ['registered']);
+    if (c.part === 'owner') need(c, 'owner', ['registered']);
     else needLead(c, ['open', 'sent', 'chosen']);
     const email = Email.safeParse(b.email);
     if (!email.success) throw new HttpError(400, 'invalid_input', 'That does not look like an email address');
@@ -321,8 +322,8 @@ const steps: Record<string, Step> = {
     if (email.data === owner?.email) throw new HttpError(400, 'invalid_input', 'That is the owner of this home');
     if (c.people.some((p) => p.email === email.data)) throw new HttpError(409, 'already', 'This person is on the list already');
     if (c.people.length >= MAX_TENANTS) throw new HttpError(429, 'quota', `An agreement here takes up to ${MAX_TENANTS} tenants`);
-    // No hint whether the address has an account: the answer is the same either way. An owner vouches for the tenants of a signed agreement.
-    await move(env, actor, c.r, 'invite', {}, [env.DB.prepare("INSERT INTO rental_people (rental_id, email, state, created_at) SELECT ?, ?, ?, ? WHERE changes() > 0").bind(c.r.id, email.data, later ? 'joined' : 'invited', now())]);
+    // No hint whether the address has an account: the answer is the same either way, and a name shows only after that person accepts.
+    await move(env, actor, c.r, 'invite', {}, [env.DB.prepare("INSERT INTO rental_people (rental_id, email, state, created_at) SELECT ?, ?, 'invited', ? WHERE changes() > 0").bind(c.r.id, email.data, now())]);
   },
   async remove(env, actor, c, b) {
     if (c.part === 'owner') need(c, 'owner', ['registered']);
@@ -333,11 +334,11 @@ const steps: Record<string, Step> = {
     await move(env, actor, c.r, 'remove', {}, [env.DB.prepare('DELETE FROM rental_people WHERE rental_id = ? AND email = ? AND lead = 0 AND changes() > 0').bind(c.r.id, p.email)]);
   },
   async join(env, actor, c) {
-    need(c, 'invited', ['open', 'sent', 'chosen']);
+    need(c, 'invited', TO_ANSWER);
     await move(env, actor, c.r, 'join', {}, [env.DB.prepare("UPDATE rental_people SET state = 'joined' WHERE rental_id = ? AND email = ? AND changes() > 0").bind(c.r.id, actor.email)]);
   },
   async leave(env, actor, c) {
-    need(c, ['invited', 'tenant'], ['open', 'sent', 'chosen', 'reading', ...(c.part === 'invited' ? (['closed'] as Status[]) : [])]);
+    need(c, ['invited', 'tenant'], ['open', 'sent', 'chosen', 'reading', ...(c.part === 'invited' ? (['registered', 'closed'] as Status[]) : [])]);
     if (c.me?.lead) throw new HttpError(409, 'lead', 'You asked for this home, so withdraw the request instead');
     await move(env, actor, c.r, 'leave', c.r.status === 'reading' ? { status: 'chosen' } : {}, [env.DB.prepare('DELETE FROM rental_people WHERE rental_id = ? AND email = ? AND changes() > 0').bind(c.r.id, actor.email), readAgain(env, c.r.id)]);
     return { left: true };

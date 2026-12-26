@@ -76,7 +76,7 @@ export function AddExisting({ home }: { home?: string }) {
           {homes?.length === 1 && <p class="full"><b>{homes[0].title}</b></p>}
           <TextField label="First day" type="date" {...text('start')} /><NumberField label="Months" {...text('months')} /><MoneyField label="Monthly rent" {...text('rent')} /><MoneyField label="Deposit" {...text('deposit')} />
           <TextField label="Registration number" note="Optional" {...text('number')} /><TextField label="Registered on" note="Optional" type="date" {...text('on')} /></div></section>
-        <section><div><h2 class="eml-heading">Who the tenants are</h2><p class="eml-soft">They can open the papers as soon as they sign in with Google at these addresses. We do not write to them.</p></div>
+        <section><div><h2 class="eml-heading">Who the tenants are</h2><p class="eml-soft">They sign in with Google at these addresses and say that it is theirs. Then they can open the papers. We do not write to them, so tell them yourself.</p></div>
           <TextField label="Email addresses" multiline hint="One on each line, up to six." {...text('emails')} /></section></div>
       <div class="eml-dock"><div /><div class="eml-row"><Button type="submit" variant="primary" size="lg" busy={busy} disabled={!homes}>Save and add the papers</Button></div></div>
     </form>

@@ -14,10 +14,10 @@ export interface RentalLine { id: string; status: string; part: 'owner' | 'tenan
 export function lineOf(r: RentalLine): string {
   const who = r.people > 1 ? `${r.first} and ${plural(r.people - 1, 'other')}` : r.first;
   const day = r.visitOn && longDate(r.visitOn);
-  if (r.part === 'invited') return `${r.first} would like to rent this home with you.`;
+  if (r.part === 'invited') return r.status === 'registered' ? 'The owner says that you rent this home.' : `${r.first} would like to rent this home with you.`;
   if (r.part === 'partner') return 'Agreed by everybody. It is yours to register.';
   if (r.status === 'filing') return 'It is being registered.';
-  if (r.status === 'registered') return r.part === 'owner' ? `Registered. Rented by ${who}.` : 'Registered. Your papers are here.';
+  if (r.status === 'registered') return r.part === 'owner' ? (r.people ? `Registered. Rented by ${who}.` : 'Registered. No tenant is on the list.') : 'Registered. Your papers are here.';
   if (r.status === 'closed') return 'This one is over.';
   if (r.part === 'owner') {
     if (r.status === 'open') return r.visitOk == null ? `${r.first} would like to visit on ${day}.` : r.visitOk ? `${r.first} visits on ${day}.` : `You said no to a visit by ${r.first} on ${day}.`;

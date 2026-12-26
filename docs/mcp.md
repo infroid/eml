@@ -8,6 +8,7 @@ URL: `https://easymylease.in/mcp` (streamable HTTP, stateless). Sign-in is OAuth
 - Publishing or approving a listing. Approval is web-only and needs a signed-in admin (`assertHumanAdmin`), and is bound to the exact revision the admin was looking at: if the owner changes anything meanwhile, approval is refused. There is no such tool, and the service refuses an MCP-origin actor even if one were added.
 - Anything else an admin does: reading all homes or people, taking a home down, blocking, naming admins, the history. An assistant connected by an admin gets none of it, only `usage_report`.
 - Posting to a portal, sending a message, or contacting a tenant. No such tool exists.
+- Anything about rent agreements: requests for a home, ID details, drafts and papers. There is no tool, and `partIn` and `assertInPerson` refuse an MCP-origin actor.
 - Reading another owner's drafts or private fields (owner phone, flat number, notes).
 
 ## Scopes
@@ -33,7 +34,7 @@ The server asks for both, and the approval page lets you untick `mcp:write`. Cla
 | `confirm_still_available` | write | Answers the 30-day check |
 | `archive_listing` | write | Removes it from view |
 
-Not built yet (phase 2 in the plan): `list_enquiries`, `update_rent_status` (rent-out tracker). Tenants contact owners by phone (if the owner chose to publish it) or the portal links, so there is no enquiry inbox.
+Not built yet (phase 2 in the plan): `list_enquiries`, `update_rent_status` (rent-out tracker). Tenants ask for a home on the web (docs/findings/rent-agreements.md), by phone (if the owner chose to publish it) or through the portal links.
 
 ## Audit
 Every change writes a row to `audit` with the actor and `via` (`web` or `mcp`).

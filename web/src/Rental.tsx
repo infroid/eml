@@ -32,8 +32,8 @@ const HomeLine = ({ r: { home } }: { r: R }) => <>{home.live ? <a class="eml-lin
 function People({ r, step, busy, edit, title = 'Who is moving in', note }: Pick<Part, 'r' | 'step' | 'busy'> & { edit: boolean; title?: string; note?: string }) {
   const [email, setEmail] = useState('');
   const registered = r.status === 'registered';
-  const add = async (e: Event) => { e.preventDefault(); if (email.trim() && (await step('invite', { email }, registered ? 'Added. They see it once they sign in.' : 'Added. Tell them to sign in here and accept.'))) setEmail(''); };
-  const state = (p: any) => (registered ? 'Can open the papers' : !p.joined ? 'Has not accepted yet' : p.ready === false ? 'Details missing' : r.status === 'reading' ? (p.agreed ? 'Agreed' : p.wants ? 'Asks for a change' : 'Still reading') : p.ready ? 'Details complete' : 'Accepted');
+  const add = async (e: Event) => { e.preventDefault(); if (email.trim() && (await step('invite', { email }, registered ? 'Added. Tell them to sign in here and say yes.' : 'Added. Tell them to sign in here and accept.'))) setEmail(''); };
+  const state = (p: any) => (!p.joined ? 'Has not said yes yet' : registered ? 'Can open the papers' : p.ready === false ? 'Details missing' : r.status === 'reading' ? (p.agreed ? 'Agreed' : p.wants ? 'Asks for a change' : 'Still reading') : p.ready ? 'Details complete' : 'Accepted');
   return (
     <section class="eml-stack tight"><h2 class="eml-heading">{title}</h2>{note && <p class="eml-soft">{note}</p>}
       <Table acts caption={title} columns={['Person', 'State', '']} rows={r.people.map((p: any) => ({ key: p.email, cells: [
@@ -211,13 +211,23 @@ function Registered(p: Part) {
   // Months that are over: endOf(start, n) is the last day of month n.
   const gone = Array.from({ length: l.months }, (_, i) => endOf(l.start, i + 1)).filter((d) => d < today).length;
   return (
-    <><Head r={r} title={r.home.title} lead={owner ? `Rented by ${names(r)}.` : `Rented from ${r.ownerName ?? 'the owner'}.`} />
+    <><Head r={r} title={r.home.title} lead={owner ? (r.people.length ? `Rented by ${names(r)}.` : 'No tenant is on the list.') : `Rented from ${r.ownerName ?? 'the owner'}.`} />
       <div class="eml-stack wide"><div class="eml-split form"><section class="eml-stack tight"><h2 class="eml-heading">The agreement</h2>
           <Facts rows={[['First day', day(l.start)], ['Last day', day(endOf(l.start, l.months))], ['Months', gone ? `${l.months}, ${gone} of them over` : String(l.months)], ['Rent', `${inr(l.rent)} a month`], ['Deposit', l.deposit ? inr(l.deposit) : 'None'], ['Registration number', l.registration?.number], ['Registered on', day(l.registration?.on)], [owner ? '' : 'The owner’s number', !owner && r.ownerPhone && phoneLink(r.ownerPhone)]]} /></section>
           <Figure svg={months(l.months, gone)} /></div>
         <section class="eml-stack tight"><h2 class="eml-heading">Papers</h2><Papers id={r.id} papers={r.papers} mayAdd={owner} owner={owner} onChange={reload} /></section>
         <People {...p} edit={owner} title={owner ? 'Who can open them' : 'Who lives here'} note={owner ? 'Add only the people who are in the agreement.' : undefined} />
         {owner && <p class="eml-soft">For the next agreement on this home, we start from the terms of this one.</p>}</div></>
+  );
+}
+
+// ---------- somebody who was added by email ----------
+function Invited({ r, step, busy }: Part) {
+  const living = r.status === 'registered', by = living ? r.ownerName ?? 'The owner' : r.leadName ?? 'Somebody';
+  return (
+    <><Head r={r} title={living ? `${by} says that you live here` : `${by} would like to rent with you`} lead={<><HomeLine r={r} />.{!living && r.home.rent && ` ${inr(r.home.rent)} a month.`}</>} />
+      <div class="eml-stack"><p class="eml-copy">{living ? 'Say yes if you are a tenant in the agreement. Then you can open its papers here. The owner and the other tenants see your name and email address.' : 'Say yes if you will live there and sign the agreement. Then you fill in your own details. The others on the list see your name and email address, and the owner sees your name, age, work and mobile number.'}</p>
+        <div class="eml-row"><Button size="lg" disabled={!!busy} onClick={() => void step('leave')}>No, not me</Button><Button size="lg" variant="primary" busy={busy === 'join'} disabled={!!busy} onClick={() => void step('join', {}, living ? 'The papers are open to you.' : 'You are in. Now fill in your details.')}>{living ? 'Yes, I live here' : 'Yes, I am moving in'}</Button></div></div></>
   );
 }
 
@@ -251,7 +261,7 @@ export function Rental({ id, others, onMoved }: { id: string; others: (r: R) => 
   if (!r) return <div class="eml-under" aria-busy={!err}>{err ? <EmptyState level="h1" art={door('shut')} title="We could not open this" action={<Button href="#/rentals">See all agreements</Button>}>{err}</EmptyState> : <><h1 class="eml-sr">Agreement</h1><span class="eml-sr" role="status">Loading</span><DoorsSkeleton /></>}</div>;
   const p: Part = { r, busy, step, reload, fail };
   const body = r.status === 'closed' ? <Head r={r} title="This one is over" lead={<><HomeLine r={r} />. {r.note}</>}><div><Button href={r.part === 'owner' ? '#/rentals' : '/browse'}>{r.part === 'owner' ? 'See all agreements' : 'Look at other homes'}</Button></div></Head>
-    : r.part === 'invited' ? <><Head r={r} title={`${r.leadName ?? 'Somebody'} would like to rent with you`} lead={<><HomeLine r={r} />.{r.home.rent && ` ${inr(r.home.rent)} a month.`}</>} /><div class="eml-stack"><p class="eml-copy">Say yes if you will live there and sign the agreement. Then you fill in your own details. The others on the list see your name and email address, and the owner sees your name, age, work and mobile number.</p><div class="eml-row"><Button size="lg" disabled={!!busy} onClick={() => void step('leave')}>No, not me</Button><Button size="lg" variant="primary" busy={busy === 'join'} disabled={!!busy} onClick={() => void step('join', {}, 'You are in. Now fill in your details.')}>Yes, I am moving in</Button></div></div></>
+    : r.part === 'invited' ? <Invited {...p} />
     : r.status === 'registered' ? <Registered {...p} />
     : r.part === 'partner' || (r.part === 'owner' && r.status === 'filing') ? <Filing {...p} ask={ask} />
     : r.part === 'owner' ? (['chosen', 'reading'].includes(r.status) ? <Writing {...p} ask={ask} onChanged={(next) => (setR(next), toast.say('Saved.'))} /> : <Choosing {...p} ask={ask} others={others(r)} />)

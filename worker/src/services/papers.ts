@@ -3,7 +3,7 @@ import { type Actor, type Env, HttpError } from '../env';
 import { PAPER_KINDS, type PaperKind } from '../schemas';
 import { now, uuid } from '../util';
 import { reserveUpload } from './photos';
-import { paperRights } from './rentals';
+import { closedBefore, paperRights } from './rentals';
 import { openBytes, sealBytes } from './seal';
 
 export const MAX_PAPER_BYTES = 4 * 1024 * 1024;
@@ -61,4 +61,15 @@ export async function deletePaper(env: Env, actor: Actor, rentalId: string, id: 
   if (!res.meta.changes) throw missing();
   await env.MEDIA.delete(keyOf(rentalId, id));
   return { ok: true };
+}
+
+/** Requests that came to nothing are deleted 30 days after they ended, with every paper that was added to them. Runs as people open their lists. */
+export async function sweepClosed(env: Env) {
+  const { results } = await env.DB.prepare("SELECT r.id, p.id AS paper FROM rentals r LEFT JOIN papers p ON p.rental_id = r.id WHERE r.status = 'closed' AND r.updated_at <= ? LIMIT 50").bind(closedBefore()).all<{ id: string; paper: string | null }>();
+  if (!results.length) return;
+  await Promise.all(results.flatMap((r) => (r.paper ? [env.MEDIA.delete(keyOf(r.id, r.paper))] : [])));
+  await env.DB.batch(results.flatMap((r) => [
+    env.DB.prepare('DELETE FROM papers WHERE id = ?').bind(r.paper),
+    env.DB.prepare("DELETE FROM rentals WHERE id = ?1 AND status = 'closed' AND NOT EXISTS (SELECT 1 FROM papers WHERE rental_id = ?1)").bind(r.id),
+  ]));
 }

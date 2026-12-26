@@ -9,7 +9,7 @@ import { SearchFilters } from './schemas';
 import { allHomes, dailyCheck, history, takeDown } from './services/admin';
 import { deleteDetails, myDetails, saveDetails } from './services/details';
 import * as L from './services/listings';
-import { MAX_PAPER_BYTES, addPaper, deletePaper, readPaper } from './services/papers';
+import { MAX_PAPER_BYTES, addPaper, deletePaper, readPaper, sweepClosed } from './services/papers';
 import { addPhoto, deletePhoto, readPhoto, updatePhoto } from './services/photos';
 import { act, addExisting, getRental, myRentals, partners, startRental } from './services/rentals';
 import { agreementsOn } from './services/seal';
@@ -226,7 +226,11 @@ app.get('/api/me/details', async (c) => c.json(await myDetails(c.env, await acto
 app.put('/api/me/details', async (c) => c.json(await saveDetails(c.env, await actorOr401(c), await bodyObject(c))));
 app.delete('/api/me/details', async (c) => c.json(await deleteDetails(c.env, await actorOr401(c))));
 app.get('/api/partners', async (c) => c.json(await partners(c.env, await actorOr401(c))));
-app.get('/api/rentals', async (c) => c.json(await myRentals(c.env, await actorOr401(c))));
+app.get('/api/rentals', async (c) => {
+  const actor = await actorOr401(c);
+  c.executionCtx.waitUntil(sweepClosed(c.env).catch((e) => console.error('sweep', (e as Error).message)));
+  return c.json(await myRentals(c.env, actor));
+});
 app.post('/api/rentals', async (c) => {
   const actor = await actorOr401(c);
   return c.json(await startRental(c.env, actor, String((await bodyObject(c)).home ?? '')), 201);
