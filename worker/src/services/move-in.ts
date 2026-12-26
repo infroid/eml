@@ -8,6 +8,7 @@ import type { z } from 'zod';
 import { longDate, plural } from '../../../design/html';
 import { type Actor, type Env, HttpError } from '../env';
 import { type MailWord, bracesIn } from '../mail-words';
+import { assertOwner } from '../permissions';
 import { DealPlan, MovePlan, type MoveStep, type Terms } from '../schemas';
 import { now, uuid } from '../util';
 import { audit } from './audit';
@@ -35,13 +36,20 @@ export async function planOf(env: Env, listingId: string): Promise<{ steps: Move
   return row ? { steps: JSON.parse(row.steps), revision: row.updated_at } : { steps: [], revision: null };
 }
 
-export async function getPlan(env: Env, actor: Actor, listingId: string) {
+/** Admins edit homes, but not this list: it decides what tenants are told and where the owner's email goes. */
+async function ownHome(env: Env, actor: Actor, listingId: string) {
   const home = await editableRow(env, actor, listingId);
+  assertOwner(actor, home.owner_id);
+  return home;
+}
+
+export async function getPlan(env: Env, actor: Actor, listingId: string) {
+  const home = await ownHome(env, actor, listingId);
   return { title: home.title, ...(await planOf(env, listingId)) };
 }
 
 export async function setPlan(env: Env, actor: Actor, listingId: string, steps: unknown, revision?: string | null) {
-  await editableRow(env, actor, listingId);
+  await ownHome(env, actor, listingId);
   const list = checked(MovePlan, steps);
   const res = await env.DB.prepare(
     `INSERT INTO move_plans (listing_id, steps, updated_at) VALUES (?1, ?2, ?3)
@@ -57,17 +65,22 @@ export async function setPlan(env: Env, actor: Actor, listingId: string, steps: 
 const sealSteps = (env: Env, rentalId: string, steps: DealStep[]) => (steps.length ? seal(env, steps, inMoveIn(rentalId)) : null);
 export const stepsOf = async (env: Env, r: { id: string; move_in: string | null }): Promise<DealStep[]> => (r.move_in ? unseal<DealStep[]>(env, r.move_in, inMoveIn(r.id)) : []);
 
+/** Names one version of an agreement's list: how its sealed copy begins, which is random and new with every save. */
+export const listVersion = (r: { move_in: string | null }) => r.move_in?.slice(0, 22) ?? null;
+
 /** The home's list as this agreement's own copy, for the row that is being registered. */
 export async function copyPlan(env: Env, listingId: string, rentalId: string) {
   const { steps } = await planOf(env, listingId);
   return sealSteps(env, rentalId, steps.map((s) => ({ ...s, id: uuid() })));
 }
 
-/** What the owner typed, with the ids of the steps that stay. A step that now belongs to somebody else starts afresh. */
+/** What the owner typed, with the ids of the steps that stay. A step that now belongs to somebody else, or whose email says
+ * something else or goes elsewhere, starts afresh. */
 export async function editSteps(env: Env, r: { id: string; move_in: string | null }, body: unknown) {
-  const old = new Map((await stepsOf(env, r)).map((s) => [s.id, s.by]));
+  const same = (s: MoveStep) => JSON.stringify([s.by, s.mail && [s.mail.to, !!s.mail.copyTenants, s.mail.subject, s.mail.body]]);
+  const old = new Map((await stepsOf(env, r)).map((s) => [s.id, same(s)]));
   const next = checked(DealPlan, body).map((s) => {
-    const stays = !!s.id && old.get(s.id) === s.by;
+    const stays = !!s.id && old.get(s.id) === same(s);
     if (stays) old.delete(s.id!); // an id counts once
     return { ...s, id: stays ? s.id! : uuid() };
   });
@@ -88,6 +101,14 @@ export function ownStep(steps: DealStep[], id: unknown, owner: boolean) {
   if (!mine(s, owner)) throw new HttpError(403, 'not_yours', 'This step belongs to somebody else');
   return s;
 }
+
+/** Writes a tick if the list is still the one that was read, and the tenant is still in the agreement. */
+export const tickIfStands = (env: Env, r: { id: string; move_in: string | null }, stepId: string, userId: string, owner: boolean) =>
+  env.DB.prepare(
+    `INSERT OR IGNORE INTO move_ticks (rental_id, step_id, user_id, at) SELECT ?1, ?2, ?3, ?4
+     WHERE EXISTS (SELECT 1 FROM rentals WHERE id = ?1 AND move_in = ?5)
+       AND (?6 OR EXISTS (SELECT 1 FROM rental_people p JOIN users u ON u.email = p.email WHERE p.rental_id = ?1 AND u.id = ?3 AND p.state = 'joined'))`,
+  ).bind(r.id, stepId, userId, now(), r.move_in, owner ? 1 : 0);
 
 const plusDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 

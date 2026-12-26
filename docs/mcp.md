@@ -12,7 +12,7 @@ Sign-in is OAuth 2.1 with PKCE: the AI app opens `/authorize`, you sign in with 
 - Publishing or approving a listing. Approval is web-only and needs a signed-in admin (`assertHumanAdmin`), and is bound to the exact revision the admin was looking at: if the owner changes anything meanwhile, approval is refused. There is no such tool, and the service refuses an MCP-origin actor even if one were added.
 - Anything else an admin does: reading all homes or people, taking a home down, blocking, naming admins, the history. An admin can allow one thing more, by its own tick on the approval page and for each app: `waiting`, which reads the homes that wait for review as they would look on the site, with the checks, and without the owner or the contact. An app connected before that tick existed, or before the person became an admin, does not get it: connect it again.
 - Posting to a portal, sending a message, or contacting a tenant. No such tool exists.
-- Anything about rent agreements: requests for a home, ID details, drafts, papers, and the move-in steps of an agreement that is registered. (The home's own list of steps is open to its owner's AI; it names no tenant.) There is no tool, and `partIn` and `assertInPerson` refuse an MCP-origin actor.
+- Anything about rent agreements: requests for a home, ID details, drafts, papers, and the move-in steps of an agreement that is registered. (The home's own list of steps is open to its owner's AI; it is not meant to name a tenant.) There is no tool, and `partIn` and `assertInPerson` refuse an MCP-origin actor.
 - Reading another owner's drafts or private fields (owner phone, flat number, notes).
 
 ## Scopes

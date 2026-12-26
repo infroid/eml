@@ -15,7 +15,7 @@ import { openDetails, readDetails } from './details';
 import { type Deal, buildDraft, costs, filingSheet, gapsIn, gapsInTerms } from './draft';
 import { parse, workingRow } from './edits';
 import type { ListingRow } from './listings';
-import { type Tick, copyPlan, editSteps, moveInFor, openSteps, ownStep, stepsOf } from './move-in';
+import { type Tick, copyPlan, editSteps, listVersion, moveInFor, openSteps, ownStep, stepsOf, tickIfStands } from './move-in';
 import { agreementsOn, seal, unseal } from './seal';
 
 export type Status = 'open' | 'sent' | 'chosen' | 'reading' | 'filing' | 'registered' | 'closed';
@@ -144,7 +144,7 @@ async function moveInOf(env: Env, actor: Actor, c: Ctx, deal: Deal, terms: Store
   const ticks = steps.length ? (await env.DB.prepare('SELECT step_id, user_id, at FROM move_ticks WHERE rental_id = ?').bind(c.r.id).all<Tick>()).results : [];
   const movers = c.people.map((p, i) => ({ id: p.user_id, email: p.email, joined: p.state === 'joined', name: deal.tenants[i]?.name ?? (p.state === 'joined' ? p.name : null) ?? p.email }));
   const facts = { terms, flat: parse(c.home.private).flatNumber, building: c.home.society, owner: deal.owner.name ?? c.owner.name, movers };
-  return { steps: moveInFor(steps, ticks, { id: actor.id, owner }, facts), ...(owner ? { typed: steps } : {}) };
+  return { steps: moveInFor(steps, ticks, { id: actor.id, owner }, facts), ...(owner ? { typed: steps, revision: listVersion(c.r) } : {}) };
 }
 
 /** Every deal this person has a part in, with whose move it is. */
@@ -455,6 +455,7 @@ const steps: Record<string, Step> = {
   /** The owner's list for this agreement alone. Every save replaces it, and a step that stays keeps its ticks. */
   async movein(env, actor, c, b) {
     need(c, 'owner', ['registered']);
+    if ((b.revision ?? null) !== listVersion(c.r)) throw new HttpError(409, 'conflict', 'These steps changed after you opened them, maybe in another tab. Press Cancel, look at the newer list, and change that one.');
     const { sealed, ids } = await editSteps(env, c.r, b.steps);
     await move(env, actor, c.r, 'move_in', { move_in: sealed }, [env.DB.prepare('DELETE FROM move_ticks WHERE rental_id = ? AND step_id NOT IN (SELECT value FROM json_each(?)) AND changes() > 0').bind(c.r.id, JSON.stringify(ids))]);
   },
@@ -462,10 +463,9 @@ const steps: Record<string, Step> = {
   async tick(env, actor, c, b) {
     need(c, ['owner', 'tenant'], ['registered']);
     const step = ownStep(await stepsOf(env, c.r), b.id, c.part === 'owner');
-    await env.DB.batch([
-      env.DB.prepare('INSERT OR IGNORE INTO move_ticks (rental_id, step_id, user_id, at) VALUES (?, ?, ?, ?)').bind(c.r.id, step.id, actor.id, now()),
-      logIfChanged(env, actor, 'rental:tick', c.r),
-    ]);
+    const [wrote] = await env.DB.batch([tickIfStands(env, c.r, step.id, actor.id, c.part === 'owner'), logIfChanged(env, actor, 'rental:tick', c.r)]);
+    // Nothing written: either it was ticked before, which is fine, or the list or the people changed meanwhile.
+    if (!wrote.meta.changes && !(await env.DB.prepare('SELECT 1 AS x FROM move_ticks WHERE rental_id = ? AND step_id = ? AND user_id = ?').bind(c.r.id, step.id, actor.id).first())) throw conflict();
   },
   /** Each person takes back only their own tick. */
   async untick(env, actor, c, b) {

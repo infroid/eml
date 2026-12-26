@@ -16,7 +16,7 @@ owner, by hand or through their AI                       owner changes it, web o
 | Remind | App | While the agreement is being registered, the owner sees how many steps come next, or that there are none yet |
 | Copy | App | When it is registered, the agreement takes its own copy. Later changes to the home's list do not touch it |
 | Do | Owner and tenants | Both see the same list at the top of the agreement, with names and dates. Each person ticks their own steps, and can take back only their own tick |
-| Change | Owner | "Change the steps" in the agreement. A step that stays keeps its ticks. A step that goes to somebody else starts afresh |
+| Change | Owner | "Change the steps" in the agreement. A step that stays keeps its ticks. It starts afresh if it goes to somebody else, or if its email changes. A second tab with an older list saves nothing |
 
 A step belongs to the owner, to every tenant for themselves (done when all have done it), or to one tenant for all.
 
@@ -35,11 +35,12 @@ A step of the owner can be an email. The owner writes it once for the home, with
 | Tenants who said yes | no | read, tick their own | only the address, what it says about them, and whether they get a copy |
 | Partner broker, admins | no | no | no |
 
-The home's list holds no tenant names, so it is stored as plain text. The agreement's copy is encrypted like its terms.
+The home's list is meant to hold no tenant names: an email uses words in braces, and the form asks to leave names out. So it is stored as plain text. The agreement's copy is encrypted like its terms.
 
 ## Limits
 
 - An agreement added after its first day gets no steps by itself, because its tenants live there already. The owner can still add them.
+- If the site ever goes back to the build before this one, agreements registered meanwhile get no copy. The owner adds the steps with one button, which starts from the home's list.
 - No reminders: people see what waits for them when they sign in.
 - How a tenant registers in NoBrokerHood (install the app, pick the society and the flat, say whether you own or rent) comes from one user guide, not from NoBrokerHood's own pages, which do not say it. Who approves a new resident is not verified, so the suggested step does not promise it.
 - Not built: steps for moving out, steps for the partner broker, and police rules by state.

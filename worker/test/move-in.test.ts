@@ -1,6 +1,6 @@
 // The steps that follow a registered agreement: the home's list, each agreement's copy, and who may do what with it.
 import { describe, expect, it } from 'vitest';
-import { getPlan, setPlan } from '../src/services/move-in';
+import { getPlan, setPlan, tickIfStands } from '../src/services/move-in';
 import { loadActor } from '../src/services/users';
 import { E, api, approve, completeListing, user } from './helpers';
 import { OWNER, TENANT, TERMS } from './people';
@@ -69,6 +69,9 @@ describe('the list an owner keeps for a home', () => {
     const ai = async (who: Who) => (await loadActor(E, who.actor.id, 'mcp'))!;
     expect((await getPlan(E, await ai(p.owner), p.home)).steps).toHaveLength(3);
     await expect(setPlan(E, await ai(p.admin), p.home, [])).rejects.toMatchObject({ status: 404 });
+    // An admin edits homes on the web, but not this list: it decides what tenants are told and where the owner's email goes.
+    expect((await plan(p.admin, p.home)).status).toBe(404);
+    expect((await save(p.admin, p.home, [], (await plan(p.owner, p.home)).json.revision)).status).toBe(404);
   });
 });
 
@@ -141,18 +144,51 @@ describe('the steps of an agreement', () => {
     const p = await people();
     await save(p.owner, p.home, STEPS);
     const id = await living(p);
-    const { typed } = (await see(p.owner, id)).moveIn;
+    const { typed, revision } = (await see(p.owner, id)).moveIn;
     for (const [who, i] of [[p.lead, 0], [p.owner, 1], [p.lead, 2]] as const) await step(who, id, 'tick', { id: typed[i].id });
     expect((await step(p.lead, id, 'movein', { steps: [] })).status).toBe(403);
 
     const keys = { title: 'Hand over the keys', by: 'owner', due: 0 };
-    const next = (await step(p.owner, id, 'movein', { steps: [keys, { ...typed[1], title: 'Email the office' }, { ...typed[2], by: 'each' }, { ...typed[1], title: 'The same id twice' }] })).json;
+    const next = (await step(p.owner, id, 'movein', { revision, steps: [keys, { ...typed[1], title: 'Email the office' }, { ...typed[2], by: 'each' }, { ...typed[1], title: 'The same id twice' }] })).json;
     expect(next.moveIn.steps.map((s: any) => [s.title, s.done])).toEqual([[keys.title, false], ['Email the office', true], [LIFT.title, false], ['The same id twice', false]]);
     expect(new Set(next.moveIn.steps.map((s: any) => s.id)).size).toBe(4);
     expect((await E.DB.prepare('SELECT COUNT(*) AS n FROM move_ticks').first<{ n: number }>())!.n).toBe(1);
     expect((await plan(p.owner, p.home)).json.steps).toHaveLength(3); // the home's list is as it was
-    expect((await step(p.owner, id, 'movein', { steps: [{ ...keys, by: 'nobody' }] })).status).toBe(400);
-    expect((await step(p.owner, id, 'movein', { steps: [] })).json.moveIn).toEqual({ steps: [], typed: [] });
+    // A second tab that still shows the older list saves nothing, and no tick is lost.
+    expect((await step(p.owner, id, 'movein', { revision, steps: [] })).status).toBe(409);
+    expect((await step(p.owner, id, 'movein', { steps: [] })).status).toBe(409);
+    const at = next.moveIn.revision;
+    expect((await step(p.owner, id, 'movein', { revision: at, steps: [{ ...keys, by: 'nobody' }] })).status).toBe(400);
+    expect((await step(p.owner, id, 'movein', { revision: at, steps: [] })).json.moveIn).toEqual({ steps: [], typed: [], revision: null });
+  });
+
+  it('ask again when the owner changes an email that was sent already', async () => {
+    const p = await people();
+    await save(p.owner, p.home, [MAIL]);
+    const id = await living(p);
+    const { typed: [mail], revision } = (await see(p.owner, id)).moveIn;
+    await step(p.owner, id, 'tick', { id: mail.id });
+    const renamed = (await step(p.owner, id, 'movein', { revision, steps: [{ ...mail, title: 'Email the office', due: 5 }] })).json.moveIn;
+    expect(renamed.steps[0]).toMatchObject({ done: true, mail: null });
+    const moved = (await step(p.owner, id, 'movein', { revision: renamed.revision, steps: [{ ...renamed.typed[0], mail: { ...mail.mail, to: 'new@example.com' } }] })).json.moveIn;
+    expect(moved.steps[0]).toMatchObject({ done: false, mail: { to: 'new@example.com' } });
+  });
+
+  it('take a tick only from somebody who is still in the agreement, on a list that still stands', async () => {
+    const p = await people();
+    await save(p.owner, p.home, [LIFT]);
+    const id = await living(p);
+    const { typed: [lift] } = (await see(p.owner, id)).moveIn;
+    const row = (await E.DB.prepare('SELECT * FROM rentals WHERE id = ?').bind(id).first<any>())!;
+    const ticks = async () => (await E.DB.prepare('SELECT COUNT(*) AS n FROM move_ticks').first<{ n: number }>())!.n;
+    // Both requests were let in before something changed, and write only afterwards.
+    await tickIfStands(E, { ...row, move_in: 'an older list' }, lift.id, p.lead.actor.id, false).run();
+    expect(await ticks()).toBe(0);
+    await step(p.owner, id, 'remove', { email: 'ravi@example.com' });
+    await tickIfStands(E, row, lift.id, p.co.actor.id, false).run();
+    expect(await ticks()).toBe(0);
+    await tickIfStands(E, row, lift.id, p.lead.actor.id, false).run();
+    expect(await ticks()).toBe(1);
   });
 
   it('do not appear for tenants who live there already, and name what an email still lacks', async () => {
@@ -161,7 +197,7 @@ describe('the steps of an agreement', () => {
     const { id } = (await post(p.owner, '/api/rentals/existing', { home: p.home, start: '2026-01-01', months: 11, rent: 30000, deposit: 0, emails: ['meera@example.com'] })).json;
     expect((await see(p.owner, id)).moveIn.steps).toEqual([]);
     expect((await see(p.lead, id)).moveIn).toBeUndefined(); // she has not said yes
-    const v = (await step(p.owner, id, 'movein', { steps: [MAIL] })).json;
+    const v = (await step(p.owner, id, 'movein', { steps: [MAIL], revision: null })).json;
     expect(v.moveIn.steps[0].mail).toMatchObject({ cc: ['meera@example.com'], gaps: ['registered on', 'registration number'] });
     expect(v.moveIn.steps[0].mail.body).toContain('1. meera@example.com\n\nRegistered on [registered on] as [registration number].');
   });
