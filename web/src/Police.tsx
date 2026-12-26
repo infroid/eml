@@ -84,7 +84,7 @@ export function PolicePage({ r, step, busy, reload, ask }: Part & { ask: (q: Que
       <div class="eml-stack wide">
         <section class="eml-stack tight"><h2 class="eml-heading">How it goes</h2><HowTo how={r.how} /></section>
         <FilingSheet parts={r.sheet} use="police" />
-        <section class="eml-stack tight"><h2 class="eml-heading">When you have the report</h2><Papers id={r.id} papers={r.papers} mayAdd only="police" onChange={reload} /></section>
+        <section class="eml-stack tight"><h2 class="eml-heading">When you have the report</h2><Papers id={r.id} papers={r.papers} mayAdd trace only="police" onChange={reload} /></section>
         {tried && !has && <Notice tone="wrong" title="The report is missing">Add what the police gave you as a PDF first.</Notice>}
         <div class="eml-row"><Button size="lg" variant="primary" busy={busy === 'policeDone'} disabled={!!busy} onClick={() => (setTried(true), has && void step('policeDone'))}>It is done</Button>
           <Button disabled={!!busy} onClick={() => ask({ title: 'Give it back?', text: 'The owner reads your note and can pick somebody else. You no longer see the details.', action: 'Give it back', note: { label: 'What is wrong?', empty: 'Write a line first.' }, run: (note) => void step('policeReturn', { note }) })}>Something is wrong</Button></div>

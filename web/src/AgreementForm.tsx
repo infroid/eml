@@ -3,7 +3,7 @@ import { inr } from '../../design/html';
 import { cautionsIn, costs as costsOf, endOf, paidOf, problemsIn } from '../../worker/src/services/draft';
 import { type Partner, feesOf } from '../../worker/src/services/fees';
 import { LAWS, lawOf } from '../../worker/src/services/law';
-import { DepositPaid, OwnersSide, Witnesses } from './AgreementRows';
+import { OwnersSide, Witnesses } from './AgreementRows';
 import { filled } from './Details';
 import { Costs } from './Draft';
 import { Services } from './Police';
@@ -20,12 +20,12 @@ const STATES = LAWS.map((l) => l.state);
 const toForm = ({ terms, partnerId, police }: any, t: F = terms ?? {}): F => ({
   ...Object.fromEntries(TEXTS.map((k) => [k, t[k] ?? ''])),
   premises: { ...t.premises, floor: t.premises?.floor ?? '', municipal: t.premises?.municipal === undefined ? '' : t.premises.municipal ? 'yes' : 'no' },
-  pets: t.pets ? 'yes' : 'no', ownerAbroad: t.ownerAbroad ? 'yes' : 'no', depositPaid: t.depositPaid ?? [], side: t.side ?? [], witnesses: t.witnesses ?? [],
+  pets: t.pets ? 'yes' : 'no', ownerAbroad: t.ownerAbroad ? 'yes' : 'no', side: t.side ?? [], witnesses: t.witnesses ?? [],
   others: (t.others ?? []).join('\n'), items: (t.items ?? []).join('\n'), extra: (t.extra ?? []).join('\n'), partner: partnerId ?? '', police: police?.name ? police.who : '',
 });
 /** The terms as the server takes them. What does not apply any more is left out. */
 function toTerms(f: F) {
-  const { others, items, extra, partner: _, police: __, premises: { municipal, ...premises }, depositPaid, side, witnesses, pets, ownerAbroad, ...rest } = f;
+  const { others, items, extra, partner: _, police: __, premises: { municipal, ...premises }, side, witnesses, pets, ownerAbroad, ...rest } = f;
   if (!Number(rest.deposit)) for (const k of ['depositBy', 'refundDays']) delete rest[k];
   if (!(Number(rest.months) > 12)) delete rest.yearlyRise;
   if (rest.maintenanceBy !== 'tenant') delete rest.maintenance;
@@ -33,7 +33,7 @@ function toTerms(f: F) {
   const t = filled({ ...rest, premises }, NUMBERS) ?? {};
   return {
     ...t, premises: { ...t.premises, ...(municipal ? { municipal: municipal === 'yes' } : {}) }, pets: pets === 'yes', ownerAbroad: ownerAbroad === 'yes',
-    depositPaid: Number(rest.deposit) ? rows(depositPaid) : [], side: rows(side.map(({ pan, deed, ...x }: F) => ({ ...x, ...(x.noPan ? {} : { pan }), ...(x.as === 'attorney' ? { deed } : {}) }))), witnesses: rows(witnesses),
+    side: rows(side.map(({ pan, deed, ...x }: F) => ({ ...x, ...(x.noPan ? {} : { pan }), ...(x.as === 'attorney' ? { deed } : {}) }))), witnesses: rows(witnesses),
     others: lines(others), items: lines(items), extra: lines(extra),
   };
 }
@@ -93,7 +93,8 @@ export function AgreementForm({ r, onStep, onChanged, onDirty }: Props) {
   const now = toTerms(f) as any, law = lawOf(f.premises.state), online = law?.sign === 'online';
   const months = Number(f.months), start = f.start as string, deposit = Number(f.deposit) || 0;
   const end = start && months > 0 && months <= 60 ? endOf(start, months) : null;
-  const sums = { ...now, deposit, ...(end ? {} : { months: undefined }) };
+  const paid = { depositPaid: r.terms?.depositPaid ?? [] }; // from the record of payments (Money.tsx), which stands above this form
+  const sums = { ...now, ...paid, deposit, ...(end ? {} : { months: undefined }) };
   const cost = costsOf(sums), look = [...problemsIn(sums), ...cautionsIn(sums)];
   const registrars = people.filter((p) => p.registers), tellers = people.filter((p) => p.police);
   const registrar = registrars.find((p) => p.id === f.partner), teller = tellers.find((p) => p.id === f.police), fees = feesOf(registrar, teller);
@@ -114,11 +115,11 @@ export function AgreementForm({ r, onStep, onChanged, onDirty }: Props) {
           <div class="eml-form pair">{f.maintenanceBy === 'tenant' && <MoneyField label="Maintenance a month" note="Optional" {...text('maintenance')} />}<MoneyField label="Small repairs the tenants pay" hint="Up to this much each. Everything above is yours." {...text('repairLimit')} /></div>
           <Choice label="Stamp duty and registration are paid by" options={[['owner', 'Me'], ['tenant', 'The tenants'], ['both', 'Both, half each']]} value={f.costsBy} onValue={put('costsBy')} />
           {look.length > 0 && <Notice title="Look at this again"><>{look.map((x) => <span key={x} class="eml-line">{x}</span>)}</></Notice>}</>)}
-        {group('The deposit', 'Write down payments as they were made. In a dispute, what stands here counts.', <>
+        {group('The deposit', 'The draft also names each payment from the list above that you wrote down or said yes to.', <>
           <div class="eml-form pair"><MoneyField label="Deposit" {...text('deposit')} />{deposit > 0 && !law?.refundAtOnce && <NumberField label="Returned within" suffix="days" hint="After they hand back the home. 0 for the same day." {...text('refundDays')} />}</div>
           {deposit > 0 && law?.refundAtOnce && <p class="eml-soft">In {law.state} it goes back on the day they hand back the home.</p>}
-          {deposit > 0 && <DepositPaid rows={f.depositPaid} onRows={put('depositPaid')} wrong={wrong} deposit={deposit} />}
-          {deposit > paidOf(now) && <div class="eml-form pair"><SelectField label={f.depositPaid.length ? 'The rest is paid by' : 'Paid by'} options={[['', 'Pick one'], ['bank', 'Bank transfer or UPI'], ['cheque', 'Cheque'], ['cash', 'Cash']]} {...text('depositBy')} /></div>}</>)}
+          {paidOf(paid) > 0 && <p class="eml-soft">{deposit > paidOf(paid) ? `${inr(paidOf(paid))} is paid. ${inr(deposit - paidOf(paid))} is still open.` : 'All of it is paid.'}</p>}
+          {deposit > paidOf(paid) && <div class="eml-form pair"><SelectField label={paidOf(paid) ? 'The rest is paid by' : 'Paid by'} options={[['', 'Pick one'], ['bank', 'Bank transfer or UPI'], ['cheque', 'Cheque'], ['cash', 'Cash']]} {...text('depositBy')} /></div>}</>)}
         {group('The home', online ? 'The state’s form asks for all of this. Survey number, village and taluka are in your purchase agreement and on its Index II.' : 'As it stands in your purchase agreement.', <>
           <div class="eml-form pair"><TextField label="Flat number" {...home('flat')} /><NumberField label="Floor" {...home('floor')} /></div>
           <div class="eml-form"><TextField label="Building and society" {...home('building')} /><NumberField label="Carpet area" suffix="sq ft" {...home('areaSqft')} />

@@ -9,8 +9,9 @@
 import SITE from '../../../site/site.config.json';
 import { type Actor, type Env, HttpError } from '../env';
 import { type Part, assertInPerson, partIn, serviceOf } from '../permissions';
-import { type Details, Email, Payment, Registration, Terms, Visit, Wish } from '../schemas';
-import { b64url, now, uuid } from '../util';
+import { type Details, Email, Registration, Terms, Visit, Wish } from '../schemas';
+import { b64url, now, today, uuid } from '../util';
+import { type Line, type OldPayment, type Side, WAITS_FOR, WRITES, addLine, agreeToPaid, answerLine, paidBefore, readLines, recordFor } from './deposit';
 import { openDetails, readDetails } from './details';
 import { type Deal, type Draft, buildDraft, cautionsIn, costs, differencesFrom, filingSheet, filingSteps, gapsIn, gapsInTerms, problemsIn } from './draft';
 import { parse, workingRow } from './edits';
@@ -36,9 +37,8 @@ interface Row extends PoliceRow {
   police_name: string | null; police_fee: number | null; police_note: string | null;
 }
 interface Person { email: string; lead: number; state: 'invited' | 'joined'; agreed: string | null; note: string | null; user_id: string | null; name: string | null; sealed: string | null; police_ok: string | null }
-/** The terms as stored, with what was written down when it was registered and since. */
-type Stored = Terms & { registration?: { number: string; on: string }; payments?: (Payment & { id: string })[] };
-export const MAX_PAYMENTS = 200;
+/** The terms as stored, with what was written down when it was registered. `payments` were kept here before there was a record (services/deposit.ts). */
+type Stored = Terms & { registration?: { number: string; on: string }; payments?: OldPayment[] };
 /** What went to whoever files it: kept only while they do. The words are kept too, as everybody agreed to them, with PAN numbers hidden and in full. */
 interface Frozen { deal: Deal; words: { hidden: Draft; full: Draft } }
 interface Ctx { r: Row; home: ListingRow; owner: { id: string; name: string | null }; people: Person[]; part: Part; me?: Person }
@@ -48,6 +48,7 @@ const TO_ANSWER: Status[] = ['open', 'sent', 'chosen', 'registered'];
 const gone = () => new HttpError(404, 'not_found', 'This request is not here, or it is not yours to see');
 const invalid = (issues: unknown) => new HttpError(400, 'invalid_input', 'Something is not filled in right', issues);
 const inTerms = (id: string) => `terms:${id}`, inFrozen = (id: string) => `frozen:${id}`;
+export const aboutPaper = (id: string) => `paper:${id}`;
 
 // ---------- reading ----------
 
@@ -79,11 +80,15 @@ async function load(env: Env, actor: Actor, id: string): Promise<Ctx> {
 const termsOf = async (env: Env, r: Row): Promise<Stored> => (r.terms ? unseal<Stored>(env, r.terms, inTerms(r.id)) : {});
 const detailsOf = (env: Env, p: Person): Promise<Details | null> => (p.sealed && p.user_id && p.state === 'joined' ? openDetails(env, p.user_id, p.sealed) : Promise.resolve(null));
 
-/** The deal as it stands now, from what each person typed about themselves. */
-async function dealNow(env: Env, c: Ctx, terms: Stored): Promise<Deal> {
+/** The record of payments, with what older agreements kept inside their terms. */
+const linesOf = (env: Env, c: Ctx, terms: Stored) =>
+  readLines(env, { id: c.r.id, ownerId: c.owner.id }, terms.payments ?? terms.depositPaid?.map((p, i) => ({ id: `${c.r.id}:${i}`, what: 'deposit' as const, ...p })));
+
+/** The deal as it stands now, from what each person typed about themselves and what the record says was paid. */
+async function dealNow(env: Env, c: Ctx, terms: Stored, lines?: Line[]): Promise<Deal> {
   const { registration: _, payments: __, ...agreed } = terms;
-  const [owner, ...tenants] = await Promise.all([readDetails(env, c.owner.id), ...c.people.map((p) => detailsOf(env, p))]);
-  return { terms: agreed, owner: owner ?? {}, tenants: tenants.map((d) => d ?? {}) };
+  const [paid, owner, ...tenants] = await Promise.all([lines ?? linesOf(env, c, terms), readDetails(env, c.owner.id), ...c.people.map((p) => detailsOf(env, p))]);
+  return { terms: { ...agreed, depositPaid: paidBefore(paid) }, owner: owner ?? {}, tenants: tenants.map((d) => d ?? {}) };
 }
 /** Changes with any word of the draft, also when we reword a clause, with any person in it, and with who registers it or tells the police and for how much. People agree to one version. */
 async function versionOf(c: Ctx, deal: Deal): Promise<string> {
@@ -109,6 +114,15 @@ function differences(h: ListingRow, terms: Terms) {
 
 const homeOf = (h: ListingRow) => ({ id: h.id, slug: h.slug, title: h.title, place: [h.society, h.locality, h.city].filter(Boolean).join(', '), live: h.status === 'published', rent: h.rent, deposit: parse(h.data).rental?.securityDeposit ?? null, availableFrom: parse(h.data).rental?.availableFrom ?? null, months: parse(h.data).rental?.leaseTermMonths ?? null });
 
+/** Every paper, and for the owner and the tenants also the ones that were taken out, with who did it and why. */
+async function papersOf(env: Env, actor: Actor, r: Row, part: Part) {
+  const { results } = await env.DB.prepare('SELECT p.*, u.name AS removed_name FROM papers p LEFT JOIN users u ON u.id = p.removed_by WHERE p.rental_id = ? ORDER BY p.created_at').bind(r.id).all<any>();
+  return Promise.all(results.filter((p) => !p.removed_at || part !== 'partner').map(async (p) => ({
+    id: p.id, kind: p.kind, name: p.name, bytes: p.bytes, at: p.created_at, mine: p.added_by === actor.id,
+    removed: p.removed_at ? { at: p.removed_at, who: p.removed_name, why: await unseal<string>(env, p.why, aboutPaper(p.id)) } : null,
+  })));
+}
+
 /** One deal, cut to what this person's part in it may see. */
 export async function getRental(env: Env, actor: Actor, id: string) {
   const c = await load(env, actor, id);
@@ -121,12 +135,15 @@ export async function getRental(env: Env, actor: Actor, id: string) {
   if (part === 'partner' && service === 'police') {
     await log(env, actor, 'rental:open_sheet', r);
     const { rent: _, deposit: __, ...where } = base.home;
-    return { ...base, home: where, service, fee: r.police_fee, papers: (await papersOf(env, actor, id)).filter((p) => p.kind === 'police'), ...sheetForPolice(c, await dealNow(env, c, terms), terms) };
+    return { ...base, home: where, service, fee: r.police_fee, papers: (await papersOf(env, actor, r, part)).filter((p) => p.kind === 'police'), ...sheetForPolice(c, await dealNow(env, c, terms), terms) };
   }
-  const papers = part === 'partner' || part === 'owner' || r.status === 'registered' ? await papersOf(env, actor, id) : [];
+  const papers = part === 'partner' || part === 'owner' || r.status === 'registered'
+    ? await papersOf(env, actor, r, part)
+    : [];
   const mayFile = r.status === 'filing' && (part === 'partner' || (part === 'owner' && !r.partner_id));
   const frozen = r.status === 'filing' && r.frozen ? await unseal<Frozen>(env, r.frozen, inFrozen(id)) : null;
-  const deal = frozen?.deal ?? (await dealNow(env, c, terms));
+  const lines = part === 'partner' ? [] : await linesOf(env, c, terms);
+  const deal = frozen?.deal ?? (await dealNow(env, c, terms, lines));
   if (part === 'partner') {
     await log(env, actor, 'rental:open_sheet', r);
     const both = r.police_id === actor.id;
@@ -152,8 +169,10 @@ export async function getRental(env: Env, actor: Actor, id: string) {
     }),
     // The owner's number is theirs to give: by saying yes to a visit, or by choosing these tenants.
     ownerPhone: part === 'tenant' && (r.visit_ok || drafting || r.status === 'registered') ? (deal.owner.phone ?? parse(home.private).contact?.phone ?? null) : null,
-    terms: part === 'owner' && (drafting || r.status === 'registered') ? terms : null,
-    lease: r.status === 'registered' ? { start: terms.start, months: terms.months, rent: terms.rent, yearlyRise: terms.yearlyRise ?? null, deposit: terms.deposit, registration: terms.registration ?? null, payments: terms.payments ?? [] } : null,
+    terms: part === 'owner' && (drafting || r.status === 'registered') ? { ...terms, depositPaid: deal.terms.depositPaid } : null,
+    lease: r.status === 'registered' ? { start: terms.start, months: terms.months, rent: terms.rent, yearlyRise: terms.yearlyRise ?? null, deposit: terms.deposit, registration: terms.registration ?? null } : null,
+    // Tenants see the agreed amount once the draft is theirs to read.
+    record: WRITES.includes(r.status) || lines.length ? recordFor(part, lines, { of: part === 'owner' || r.status !== 'chosen' ? (terms.deposit ?? null) : null, status: r.status }) : null,
     moveIn, gaps: part === 'owner' ? gaps : null, costs: part === 'owner' && drafting ? costs(terms) : null,
     differences: readable || (part === 'owner' && drafting) ? differences(home, deal.terms) : [], cautions: part === 'owner' && drafting ? cautionsIn(deal.terms) : [],
     draft: frozen ? (mayFile ? frozen.words.full : frozen.words.hidden) : readable ? buildDraft(deal, false) : null,
@@ -161,18 +180,16 @@ export async function getRental(env: Env, actor: Actor, id: string) {
   };
 }
 
-const papersOf = async (env: Env, actor: Actor, id: string) =>
-  (await env.DB.prepare('SELECT id, kind, name, bytes, added_by, created_at FROM papers WHERE rental_id = ? ORDER BY created_at').bind(id).all<any>()).results.map((p) => ({ id: p.id, kind: p.kind as string, name: p.name, bytes: p.bytes, at: p.created_at, mine: p.added_by === actor.id }));
-
+const hasReport = (papers: { kind: string; removed: unknown }[]) => papers.some((p) => p.kind === 'police' && !p.removed);
 /** For the person who tells the police. Somebody who was added later is on it once they have said yes too. */
 function sheetForPolice(c: Ctx, deal: Deal, { registration, premises }: Stored) {
   const at = { ...placeOf(c.home), ...premises }, tenants = deal.tenants.filter((_, i) => allowed(c.people[i].police_ok, c.r.police_id));
   return { sheet: policeSheet({ ...deal, terms: { ...deal.terms, premises: at } }, tenants, registration), how: policeSteps(at.state) };
 }
 /** Who tells the police and how far that is, for the owner and the tenants. The owner gets the sheet when it is theirs to do. */
-async function policeOf(env: Env, actor: Actor, c: Ctx, deal: Deal, terms: Stored, papers: { kind: string }[]) {
+async function policeOf(env: Env, actor: Actor, c: Ctx, deal: Deal, terms: Stored, papers: { kind: string; removed: unknown }[]) {
   const { r, part, me } = c, broker = withBroker(r, c.owner.id), owner = part === 'owner';
-  const state = policeState(r, c.owner.id, papers.some((p) => p.kind === 'police'));
+  const state = policeState(r, c.owner.id, hasReport(papers));
   const base = { state, who: r.police_id, name: broker ? r.police_name : null, fee: r.police_fee, both: broker && r.police_id === r.partner_id };
   if (!owner) return { ...base, allowed: allowed(me?.police_ok, r.police_id) };
   const doing = !broker && state === 'open';
@@ -201,13 +218,14 @@ export async function myRentals(env: Env, actor: Actor) {
   if (!agreementsOn(env)) return { on: false, owns: false, results: [] };
   const { results } = await env.DB.prepare(
     `SELECT r.id, r.status, r.visit_on, r.visit_ok, r.partner_id, r.note, r.updated_at, r.registered_at, r.move_in, l.id AS listing_id, l.title, l.slug, l.owner_id, me.state, me.lead, me.agreed, me.police_ok, ${POLICE},
-       EXISTS (SELECT 1 FROM papers x WHERE x.rental_id = r.id AND x.kind = 'police') AS report,
+       (SELECT COUNT(*) FROM money_lines m WHERE m.rental_id = r.id AND ${WAITS_FOR("CASE l.owner_id WHEN ?2 THEN 'owner' ELSE 'tenant' END")}) AS lines,
+       EXISTS (SELECT 1 FROM papers x WHERE x.rental_id = r.id AND x.kind = 'police' AND x.removed_at IS NULL) AS report,
        (SELECT COUNT(*) FROM rental_people x WHERE x.rental_id = r.id) AS people, (SELECT COUNT(*) FROM rental_people x WHERE x.rental_id = r.id AND x.agreed IS NULL) AS unread, (SELECT COUNT(*) FROM rental_people x WHERE x.rental_id = r.id AND x.note IS NOT NULL) AS asks,
        (SELECT COALESCE(CASE x.state WHEN 'joined' THEN u.name END, x.email) FROM rental_people x LEFT JOIN users u ON u.email = x.email WHERE x.rental_id = r.id ORDER BY x.lead DESC, x.created_at LIMIT 1) AS first,
        (SELECT json_group_array(json_object('step_id', t.step_id, 'user_id', t.user_id)) FROM move_ticks t WHERE t.rental_id = r.id) AS ticks
      FROM rentals r JOIN listings l ON l.id = r.listing_id LEFT JOIN rental_people me ON me.rental_id = r.id AND me.email = ?1 LEFT JOIN police v ON v.rental_id = r.id LEFT JOIN users q ON q.id = v.who_id
      WHERE (me.email IS NOT NULL OR (l.owner_id = ?2 AND (r.status != 'open' OR r.visit_on IS NOT NULL)) OR (?3 = 'broker' AND ((r.partner_id = ?2 AND r.status = 'filing') OR (v.who_id = ?2 AND v.state = 'open' AND r.status = 'registered'))))
-       AND (r.status != 'closed' OR r.updated_at > ?4)
+       AND (r.status != 'closed' OR r.updated_at > ?4 OR EXISTS (SELECT 1 FROM money_lines m WHERE m.rental_id = r.id))
      ORDER BY r.updated_at DESC LIMIT 100`,
   ).bind(actor.email, actor.id, actor.role, closedBefore()).all<any>();
   const owns = await env.DB.prepare("SELECT 1 AS x FROM listings WHERE owner_id = ? AND status != 'archived' LIMIT 1").bind(actor.id).first();
@@ -217,9 +235,10 @@ export async function myRentals(env: Env, actor: Actor) {
       const part = partIn(actor, { ownerId: r.owner_id, ...brokersOf(r) }, r.state ? { state: r.state } : undefined)!;
       const todo = r.status === 'registered' && movesIn(part) ? openSteps(await stepsOf(env, r), JSON.parse(r.ticks), actor.id, part === 'owner') : 0;
       const police = r.status === 'registered' ? policeTurn(part, r) : null;
-      const move = todo > 0 || !!police || (part === 'owner' ? r.status === 'sent' || r.status === 'chosen' || (r.status === 'open' && r.visit_ok == null) || (r.status === 'reading' && (!r.unread || r.asks > 0)) || (r.status === 'filing' && !r.partner_id)
+      const lines: number = part === 'owner' || part === 'tenant' ? r.lines : 0;
+      const move = todo > 0 || lines > 0 || !!police || (part === 'owner' ? r.status === 'sent' || r.status === 'chosen' || (r.status === 'open' && r.visit_ok == null) || (r.status === 'reading' && (!r.unread || r.asks > 0)) || (r.status === 'filing' && !r.partner_id)
         : part === 'partner' ? true : part === 'invited' ? TO_ANSWER.includes(r.status) : (r.status === 'open' && !!r.lead) || (r.status === 'reading' && !r.agreed));
-      return { id: r.id, status: r.status as Status, part, yourMove: move, todo, police, listingId: r.listing_id, title: r.title, first: r.first, people: r.people, visitOn: r.visit_on, visitOk: r.visit_ok == null ? null : !!r.visit_ok, updatedAt: r.updated_at };
+      return { id: r.id, status: r.status as Status, part, yourMove: move, todo, police, lines, listingId: r.listing_id, title: r.title, first: r.first, people: r.people, visitOn: r.visit_on, visitOk: r.visit_ok == null ? null : !!r.visit_ok, updatedAt: r.updated_at };
     })),
   };
 }
@@ -374,8 +393,14 @@ const letHome = (env: Env, actor: Actor, r: Row, t: string) => [
   env.DB.prepare("INSERT INTO audit (at, actor_id, via, action, listing_id) SELECT ?, ?, ?, 'availability:rented', ? WHERE changes() > 0").bind(t, actor.id, actor.via, r.listing_id),
 ];
 
-/** The day it is in India. */
-const today = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+/** A payment that comes into the draft, or leaves it, changes its words: then everybody reads it again. */
+async function onRecord(env: Env, c: Ctx, change: (lines: Line[]) => Promise<unknown>) {
+  const terms = await termsOf(env, c.r), before = await linesOf(env, c, terms);
+  await change(before);
+  if (c.r.status !== 'reading') return;
+  const words = (lines: Line[]) => JSON.stringify(paidBefore(lines));
+  if (words(before) !== words(await linesOf(env, c, terms))) await env.DB.prepare('UPDATE rental_people SET agreed = NULL WHERE rental_id = ?').bind(c.r.id).run();
+}
 const text = (v: unknown, max = 600) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 type Body = Record<string, any>;
 type Step = (env: Env, actor: Actor, c: Ctx, b: Body) => Promise<unknown>;
@@ -418,6 +443,7 @@ const steps: Record<string, Step> = {
     else needLead(c, ['open', 'sent', 'chosen']);
     const p = c.people.find((x) => x.email === String(b.email ?? '').toLowerCase());
     if (!p || p.lead) throw new HttpError(404, 'not_found', 'This person is not on the list');
+    if (c.part === 'owner' && p.state === 'joined') throw new HttpError(409, 'joined', 'This person said yes, so the papers and payments stay open to them');
     if (c.part === 'owner' && c.people.length === 1) throw new HttpError(409, 'last', 'An agreement needs at least one tenant');
     await move(env, actor, c.r, 'remove', {}, [env.DB.prepare('DELETE FROM rental_people WHERE rental_id = ? AND email = ? AND lead = 0 AND changes() > 0').bind(c.r.id, p.email), openPolice(env, c.r.id)]);
   },
@@ -437,7 +463,7 @@ const steps: Record<string, Step> = {
   },
   async agree(env, actor, c, b) {
     need(c, 'tenant', ['reading']);
-    const version = await versionOf(c, await dealNow(env, c, await termsOf(env, c.r)));
+    const terms = await termsOf(env, c.r), lines = await linesOf(env, c, terms), version = await versionOf(c, await dealNow(env, c, terms, lines));
     if (b.version !== version) throw new HttpError(409, 'changed', 'The draft changed after you opened it. Read the new version first.');
     // Not through move(): two tenants may agree in the same second. The version they agreed to is checked again before filing.
     const [res] = await env.DB.batch([
@@ -445,6 +471,7 @@ const steps: Record<string, Step> = {
       logIfChanged(env, actor, 'rental:agree', c.r),
     ]);
     if (!res.meta.changes) throw conflict();
+    await agreeToPaid(env, actor, c.r, lines);
   },
   async ask(env, actor, c, b) {
     need(c, 'tenant', ['reading']);
@@ -481,7 +508,8 @@ const steps: Record<string, Step> = {
     const t = Terms.safeParse(b.terms);
     if (!t.success) throw invalid(t.error.issues);
     const all = await allPartners(env), partner = pick(all, b.partner, 'registers'), police = pick(all, b.police, 'police'), fees = feesOf(partner, police);
-    await move(env, actor, c.r, 'terms', { terms: await seal(env, t.data, inTerms(c.r.id)), partner_id: partner?.id ?? null, partner_fee: fees.registration }, [namePolice(env, c.r.id, police?.id ?? c.owner.id, fees.police), askAgain(env, c.r.id)]);
+    const { depositPaid: _, ...terms } = t.data; // what was paid stands in the record
+    await move(env, actor, c.r, 'terms', { terms: await seal(env, terms, inTerms(c.r.id)), partner_id: partner?.id ?? null, partner_fee: fees.registration }, [namePolice(env, c.r.id, police?.id ?? c.owner.id, fees.police), askAgain(env, c.r.id)]);
   },
   async share(env, actor, c) {
     need(c, 'owner', ['chosen']);
@@ -502,22 +530,15 @@ const steps: Record<string, Step> = {
     await move(env, actor, c.r, 'takeback', { status: 'chosen', frozen: null, note: null }, [readAgain(env, c.r.id)]);
   },
 
-  /** What was paid under a registered agreement: a record both sides can look at, not a receipt. */
+  // ---- both: the record of payments (services/deposit.ts) ----
   async pay(env, actor, c, b) {
-    need(c, 'owner', ['registered']);
-    const p = Payment.safeParse(b);
-    if (!p.success) throw invalid(p.error.issues);
-    if (p.data.on > today()) throw new HttpError(400, 'invalid_input', 'This day is still to come. Write a payment down once it is made.');
-    const terms = await termsOf(env, c.r), before = terms.payments ?? [];
-    if (before.length >= MAX_PAYMENTS) throw new HttpError(429, 'quota', `Up to ${MAX_PAYMENTS} payments for each agreement`);
-    const payments = [...before, { id: uuid(), ...p.data }].sort((x, y) => x.on.localeCompare(y.on));
-    await move(env, actor, c.r, 'pay', { terms: await seal(env, { ...terms, payments }, inTerms(c.r.id)) });
+    need(c, ['owner', 'tenant'], WRITES as Status[]);
+    await onRecord(env, c, (lines) => addLine(env, actor, c.r, c.part as Side, b, lines));
   },
-  async unpay(env, actor, c, b) {
-    need(c, 'owner', ['registered']);
-    const terms = await termsOf(env, c.r), payments = (terms.payments ?? []).filter((p) => p.id !== b.id);
-    if (payments.length === (terms.payments ?? []).length) throw new HttpError(404, 'not_found', 'This payment is not on the list');
-    await move(env, actor, c.r, 'unpay', { terms: await seal(env, { ...terms, payments }, inTerms(c.r.id)) });
+  /** Yes, no, keep or strike, to one line. Also after a deal came to nothing, because a token may have been paid. */
+  async line(env, actor, c, b) {
+    need(c, ['owner', 'tenant'], [...WRITES, 'sent', 'closed'] as Status[]);
+    await onRecord(env, c, (lines) => answerLine(env, actor, c.r, c.part as Side, b, lines));
   },
 
   // ---- moving in ----
@@ -560,9 +581,7 @@ const steps: Record<string, Step> = {
     if (!reg.success) throw new HttpError(400, 'invalid_input', 'Add the registration number and the date', reg.error.issues);
     const paper = await env.DB.prepare("SELECT 1 AS x FROM papers WHERE rental_id = ? AND kind = 'agreement'").bind(c.r.id).first();
     if (!paper) throw new HttpError(400, 'incomplete', 'Add the registered agreement as a PDF first');
-    const agreed = await termsOf(env, c.r);
-    // What was paid of the deposit before the draft opens the list of payments.
-    const terms: Stored = { ...agreed, registration: reg.data, payments: (agreed.depositPaid ?? []).map((p) => ({ id: uuid(), what: 'deposit', ...p })) };
+    const terms: Stored = { ...(await termsOf(env, c.r)), registration: reg.data };
     const t = now();
     await move(env, actor, c.r, 'done', { status: 'registered', terms: await seal(env, terms, inTerms(c.r.id)), move_in: await copyPlan(env, c.r.listing_id, c.r.id), frozen: null, note: null, registered_at: t }, [
       ...letHome(env, actor, c.r, t),
@@ -606,7 +625,7 @@ const steps: Record<string, Step> = {
   },
   async policeDone(env, actor, c) {
     need(c, 'partner', ['registered']);
-    if (!(await papersOf(env, actor, c.r.id)).some((p) => p.kind === 'police')) throw new HttpError(400, 'incomplete', 'Add what the police gave you as a PDF first');
+    if (!hasReport(await papersOf(env, actor, c.r, c.part))) throw new HttpError(400, 'incomplete', 'Add what the police gave you as a PDF first');
     await endPolice(env, actor, c.r, 'done', null);
     return { left: true };
   },

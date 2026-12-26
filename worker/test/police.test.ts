@@ -73,18 +73,25 @@ describe('two brokers, one for each service', () => {
     for (const word of ['Meera Kale', 'Ravi Kale', 'Leela Kale', '9800000002', 'Shivajinagar', 'B-502', 'TST-1-2027']) expect(all).toContain(word);
     expect(all).not.toMatch(PANS);
     expect(all).not.toMatch(/30,?000|90,?000/);
-    for (const key of ['draft', 'terms', 'lease', 'moveIn', 'people', 'ownerPhone']) expect(runners[key]).toBeUndefined();
+    for (const key of ['draft', 'terms', 'lease', 'moveIn', 'people', 'record', 'ownerPhone']) expect(runners[key]).toBeUndefined();
   });
 
   it('the one for the police adds that report and touches no other paper', async () => {
     const id = await registered(clerk, runner);
     const deed = (await see(owner, id)).papers[0];
     expect((await api(runner.cookie, 'GET', `/api/rentals/${id}/papers/${deed.id}`)).status).toBe(404);
-    expect((await api(runner.cookie, 'DELETE', `/api/rentals/${id}/papers/${deed.id}`)).status).toBe(404);
+    expect((await api(runner.cookie, 'DELETE', `/api/rentals/${id}/papers/${deed.id}`, { why: 'Not mine' })).status).toBe(404);
     expect((await paper(runner, id, 'agreement')).status).toBe(403);
     expect((await step(runner, id, 'policeDone')).status).toBe(400); // the report is missing
     expect((await paper(runner, id, 'police')).status).toBe(201);
     expect((await see(owner, id)).police.state).toBe('open'); // they have not said that it is done
+
+    // A report that was taken out again does not count, and its line is for the owner and the tenants.
+    const wrong = (await see(runner, id)).papers[0].id;
+    expect((await api(runner.cookie, 'DELETE', `/api/rentals/${id}/papers/${wrong}`, { why: 'The wrong file' })).status).toBe(200);
+    expect((await see(runner, id)).papers).toEqual([]);
+    expect((await step(runner, id, 'policeDone')).status).toBe(400);
+    expect((await paper(runner, id, 'police')).status).toBe(201);
     expect((await step(runner, id, 'policeDone')).json).toEqual({ left: true });
 
     expect((await get(runner, id)).status).toBe(404);
@@ -92,7 +99,7 @@ describe('two brokers, one for each service', () => {
     for (const who of [owner, lead, co]) {
       const v = await see(who, id);
       expect(v.police).toMatchObject({ state: 'done', name: 'Rupa Station' });
-      expect(v.papers.map((p: any) => p.kind)).toEqual(['agreement', 'police']);
+      expect(v.papers.filter((p: any) => !p.removed).map((p: any) => p.kind)).toEqual(['agreement', 'police']);
     }
   });
 

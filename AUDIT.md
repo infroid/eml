@@ -23,7 +23,7 @@ Ordered by how much it blocks. Size: S, M or L compared with each other.
 
 | # | Action | Why it cannot wait | Size | Who |
 | --- | --- | --- | --- | --- |
-| 1 | One deposit and payments account that both sides confirm, where nothing disappears | Today the owner can delete a deposit payment, and the tenant sees no trace of it | M | New work, Aman's yes on 26 December |
+| 1 | One deposit and payments account that both sides confirm, where nothing disappears | Today the owner can delete a deposit payment, and the tenant sees no trace of it | M | Built ([how it works](docs/findings/rent-agreements.md#the-record-of-payments)) |
 | 2 | Leaving: notice, handover, deductions, refund, end | This is where owners and tenants fall out, and the app has nothing for it | L | New work, after 1, Aman's yes on 26 December |
 | 3 | Renewal for the people who already live there | They cannot renew in the app: a rented home takes no requests | M | New work |
 | 4 | Ask a tenant for 4 details first, the other 11 once chosen | PAN and a family member are asked for before the owner has said a word | S | New work |
@@ -51,7 +51,7 @@ Email and WhatsApp messages are [built but switched off](#telling-people-when-it
 ### 3. Agree on the draft
 
 - One owner fits. Joint owners do not, nor does an owner abroad who signs through a power of attorney (read).
-- Money paid before registration cannot be written down (tried, refused). A deposit paid in two parts does not fit either: the terms take one reference and one date.
+- Money paid before registration cannot be written down (tried, refused). A deposit paid in two parts does not fit either: the terms take one reference and one date. Covered by actions 1 and 6.
 - Goa is on the site, but the draft is for Maharashtra only. An owner in Goa finds out after choosing a tenant, and cannot go on (tried). Covered by action 6.
 
 ### 4. Register
@@ -68,8 +68,8 @@ Email and WhatsApp messages are [built but switched off](#telling-people-when-it
 
 ### 6. Live there
 
-- Only the owner can write down payments. A tenant can neither add nor confirm one (tried).
-- The owner can delete a payment, and even the registered agreement itself. The tenant then sees neither (tried).
+- Only the owner can write down payments. A tenant can neither add nor confirm one (tried). Covered by action 1.
+- The owner can delete a payment, and even the registered agreement itself. The tenant then sees neither (tried). Covered by action 1.
 - A tenant who claims house rent allowance needs the owner's PAN once rent passes ₹1,00,000 a year ([Form 124](https://blogs.mittiyo.com/mittiyo/income-tax-act-2025-tenants-form-124-form-141/)). That is ₹8,334 a month, so nearly everybody. The app hides the PAN and gives no receipt. *Suggestion:* a rent receipt that shows it once the owner agrees.
 - Above ₹50,000 a month the tenant has to deduct 2% tax (same source, resident owners only). *Suggestion:* one line in the draft when the rent is that high.
 - Repairs have no place. *Suggestion:* a simple list with photos, later.

@@ -337,7 +337,8 @@ describe('the terms from start to end', () => {
     expect(v.differences).toEqual([]);
 
     const paid = [{ amount: 20000, on: '2026-12-20', by: 'upi', ref: 'UPI 77' }, { amount: 70000, on: '2026-12-24', by: 'bank' }];
-    const terms = { ...v.terms, ...TERMS, rent: 31000, depositPaid: paid };
+    const terms = { ...v.terms, ...TERMS, rent: 31000 };
+    for (const x of paid) expect((await step(p.owner, id, 'pay', { what: 'deposit', ...x })).status).toBe(200);
     // More paid than the deposit: said plainly, and the draft does not go out.
     await step(p.owner, id, 'terms', { terms: { ...terms, deposit: 80000 } });
     expect((await step(p.owner, id, 'share')).json).toMatchObject({ error: 'incomplete', detail: { gaps: { terms: [], problems: [expect.stringContaining('₹90,000')] } } });
@@ -351,8 +352,8 @@ describe('the terms from start to end', () => {
     await step(p.lead, id, 'agree', { version: read.version });
     expect((await step(p.owner, id, 'file')).json).toMatchObject({ status: 'filing', how: { number: 'Registration number' } });
     await paper(p.owner, id);
-    const { lease } = (await step(p.owner, id, 'done', { number: 'TST-4', on: '2026-12-26' })).json;
-    expect(lease.payments).toMatchObject(paid.map((x) => ({ what: 'deposit', ...x })));
+    const { record } = (await step(p.owner, id, 'done', { number: 'TST-4', on: '2026-12-26' })).json;
+    expect(record).toMatchObject({ agreed: 90000, claimed: 0, lines: paid.map((x) => ({ what: 'deposit', state: 'agreed', ...x })) }); // by agreeing to the draft
   });
 
   it('works in Goa, on stamp paper, and the words that were agreed to stay as they were', async () => {
@@ -403,29 +404,22 @@ describe('an agreement that exists already', () => {
     expect((await step(p.owner, id, 'invite', { email: 'other@example.com' })).json.people).toHaveLength(3);
     expect((await step(p.other, id, 'leave')).json).toEqual({ left: true }); // "No, not me"
     expect((await see(p.owner, id)).people).toHaveLength(2);
-    await step(p.owner, id, 'remove', { email: 'ravi@example.com' });
-    expect(await status(p.co, id)).toBe(404);
+    // Who said yes stays: the owner cannot shut a tenant out of the papers and payments. An address nobody answered for can go.
+    expect((await step(p.owner, id, 'remove', { email: 'ravi@example.com' })).json.error).toBe('joined');
+    expect(await status(p.co, id)).toBe(200);
+    await step(p.owner, id, 'invite', { email: 'typo@example.com' });
+    expect((await step(p.owner, id, 'remove', { email: 'typo@example.com' })).json.people).toHaveLength(2);
     const paperId = (await see(p.owner, id)).papers[0].id;
-    expect((await api(p.owner.cookie, 'DELETE', `/api/rentals/${id}/papers/${paperId}`)).status).toBe(200);
+    expect((await api(p.owner.cookie, 'DELETE', `/api/rentals/${id}/papers/${paperId}`)).status).toBe(400); // not without a reason
+    expect((await api(p.co.cookie, 'DELETE', `/api/rentals/${id}/papers/${paperId}`, { why: 'Mine' })).status).toBe(404);
+    expect((await api(p.owner.cookie, 'DELETE', `/api/rentals/${id}/papers/${paperId}`, { why: 'The wrong file' })).status).toBe(200);
+    // The file is gone, and both sides still see that it was there.
+    for (const who of [p.owner, p.co]) {
+      expect((await see(who, id)).papers).toMatchObject([{ id: paperId, name: 'Agreement 2026.pdf', removed: { who: 'Asha Rao', why: 'The wrong file' } }]);
+      expect((await api(who.cookie, 'GET', `/api/rentals/${id}/papers/${paperId}`)).status).toBe(404);
+    }
+    expect((await api(p.owner.cookie, 'DELETE', `/api/rentals/${id}/papers/${paperId}`, { why: 'Again' })).status).toBe(404);
     expect((await E.MEDIA.list({ prefix: `papers/${id}` })).keys).toEqual([]);
-  });
-
-  it('keeps a list of payments that the owner writes and the tenants read', async () => {
-    const p = await people();
-    const { id } = (await post(p.owner, '/api/rentals/existing', { home: p.home, ...lease, emails: ['ravi@example.com'] })).json;
-    await step(p.co, id, 'join');
-    const upi = { what: 'deposit', amount: 55000, on: '2026-11-28', by: 'upi', ref: '234567890124', note: 'Paid by Ravi' }; // a reference that would pass for an Aadhaar number
-    expect((await step(p.owner, id, 'pay', upi)).status).toBe(200);
-    const { json } = await step(p.owner, id, 'pay', { what: 'deposit', amount: 15000, on: '2026-11-20', by: 'upi', ref: 'UPI 1, app T2' });
-    expect(json.lease.payments).toMatchObject([{ amount: 15000 }, upi]);
-    expect((await see(p.co, id)).lease.payments).toEqual(json.lease.payments);
-    for (const bad of [{ amount: 0 }, { on: '2126-01-01' }, { on: '2026-02-30' }, { by: 'gold' }, { what: 'gift' }, { note: 'Aadhaar 2345 6789 0124' }, { extra: 1 }]) expect((await step(p.owner, id, 'pay', { ...upi, ...bad })).status, JSON.stringify(bad)).toBe(400);
-    expect((await step(p.co, id, 'pay', upi)).status).toBe(403);
-    expect((await step(p.co, id, 'unpay', { id: json.lease.payments[0].id })).status).toBe(403);
-    expect((await step(p.owner, id, 'unpay', { id: 'nothing' })).status).toBe(404);
-    expect((await step(p.owner, id, 'unpay', { id: json.lease.payments[0].id })).json.lease).toMatchObject({ rent: 35000, payments: [upi] });
-    const row = (await E.DB.prepare('SELECT terms FROM rentals WHERE id = ?').bind(id).first()) as any;
-    expect(row.terms).not.toContain('234567890124');
   });
 
   it('takes PDF files only, of a sensible size and number', async () => {

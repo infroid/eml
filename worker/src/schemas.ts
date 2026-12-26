@@ -199,6 +199,9 @@ export const Offer = z.strictObject({
   fees: z.strictObject({ registration: fee, police: fee, both: fee }),
   includes: words(200).nullable().default(null),
 }).refine((o) => o.registers || o.police, { path: ['registers'], message: 'Pick at least one service' });
+/** What somebody says to a line of the record of payments (services/deposit.ts). */
+export const Answer = z.strictObject({ id: z.string().min(1).max(100), say: z.enum(['yes', 'no', 'keep', 'strike']), note: words(300).optional() });
+export type Answer = z.infer<typeof Answer>;
 export const Registration = z.strictObject({ number: str(60).min(3), on: day });
 export const PAPER_KINDS = ['agreement', 'index2', 'police', 'other'] as const;
 export type PaperKind = (typeof PAPER_KINDS)[number];

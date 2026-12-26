@@ -11,9 +11,10 @@ export const PAID_BY: [string, string][] = [['upi', 'UPI'], ['bank', 'Bank trans
 export const STAGES = ['Ask and choose', 'Agree on the draft', 'Sign and register'];
 export const stageOf = (status: string) => ({ open: 0, sent: 0, chosen: 1, reading: 1, filing: 2, registered: 3 } as Record<string, number>)[status] ?? 0;
 
-export interface RentalLine { id: string; status: string; part: 'owner' | 'tenant' | 'invited' | 'partner'; yourMove: boolean; /** Move-in steps that wait for this person. */ todo: number; /** Their turn in the police verification. */ police: 'do' | 'allow' | 'returned' | null; listingId: string; title: string; first: string; people: number; visitOn: string | null; visitOk: boolean | null }
+export interface RentalLine { id: string; status: string; part: 'owner' | 'tenant' | 'invited' | 'partner'; yourMove: boolean; /** Move-in steps that wait for this person. */ todo: number; /** Their turn in the police verification. */ police: 'do' | 'allow' | 'returned' | null; listingId: string; title: string; first: string; people: number; visitOn: string | null; visitOk: boolean | null; /** Payments that wait for this person's answer. */ lines: number }
 /** Where it stands, said to the person who reads it. */
-export function lineOf(r: RentalLine): string {
+export const lineOf = (r: RentalLine) => `${standsAt(r)}${r.lines ? ` ${plural(r.lines, 'payment waits', 'payments wait')} for your answer.` : ''}`;
+function standsAt(r: RentalLine): string {
   const who = r.people > 1 ? `${r.first} and ${plural(r.people - 1, 'other')}` : r.first;
   const day = r.visitOn && longDate(r.visitOn);
   if (r.part === 'invited') return r.status === 'registered' ? 'The owner says that you rent this home.' : `${r.first} would like to rent this home with you.`;
@@ -63,3 +64,5 @@ export function wrongFields(e: any, rows = false): Record<string, string> {
   }));
 }
 export const day = (d?: string | null) => (d ? longDate(d) : null);
+/** The day in India on which something was done here. */
+export const dayAt = (at: string) => longDate(new Date(Date.parse(at) + 5.5 * 3_600_000).toISOString().slice(0, 10));
