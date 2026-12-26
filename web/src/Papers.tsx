@@ -14,8 +14,8 @@ function FileButton({ label, busy, disabled, onFile }: { label: string; busy: bo
   );
 }
 
-/** The papers of one agreement: a row for each kind, with what is there and a way to add what is not. */
-export function Papers({ id, papers, mayAdd, owner, onChange }: { id: string; papers: Paper[]; mayAdd: boolean; owner?: boolean; onChange: () => Promise<unknown> }) {
+/** The papers of one agreement: a row for each kind, with what is there and a way to add what is not. `only`: the one kind this person has to do with. */
+export function Papers({ id, papers, mayAdd, owner, only, onChange }: { id: string; papers: Paper[]; mayAdd: boolean; owner?: boolean; only?: string; onChange: () => Promise<unknown> }) {
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const [sure, setSure] = useState('');
@@ -32,11 +32,11 @@ export function Papers({ id, papers, mayAdd, owner, onChange }: { id: string; pa
     <>{PAPERS.find(([k]) => k === p.kind)?.[1] ?? 'Paper'}<span class="eml-hint">{p.name}, {size(p.bytes)}</span></>,
     <div class="eml-row end"><Button size="sm" href={`/api/rentals/${id}/papers/${p.id}`} target="_blank">Open<span class="eml-sr"> {p.name}</span></Button>
       {mayAdd && (owner || p.mine) && (sure === p.id ? <Button size="sm" disabled={!!busy} onClick={() => void run(p.id, () => api('DELETE', `/api/rentals/${id}/papers/${p.id}`))}>Yes, delete it</Button> : <Button size="sm" disabled={!!busy} onClick={() => setSure(p.id)}>Delete</Button>)}</div>] }));
-  const missing = mayAdd ? PAPERS.filter(([k]) => k === 'other' || !papers.some((p) => p.kind === k)).map(([k, label]) => ({ key: k, cells: [
+  const missing = mayAdd ? PAPERS.filter(([k]) => (!only || k === only) && (k === 'other' || !papers.some((p) => p.kind === k))).map(([k, label]) => ({ key: k, cells: [
     <span class="eml-soft">{label}</span>, <FileButton label={label} busy={busy === k} disabled={!!busy} onFile={add(k)} />] })) : [];
   return (
     <div class="eml-stack tight">{err && <Notice tone="wrong" title="That did not work">{err}</Notice>}
       {there.length + missing.length ? <Table acts caption="Papers" columns={['Paper', '']} rows={[...there, ...missing]} /> : <p class="eml-soft">No papers here yet.</p>}
-      <p class="eml-hint">{mayAdd ? 'PDF files up to 4 MB. ' : ''}{mayAdd && !owner ? 'Once it is registered, only the owner and the tenants can open them.' : 'Encrypted. Only the owner and the tenants of this home can open them.'}</p></div>
+      <p class="eml-hint">{mayAdd ? 'PDF files up to 4 MB. ' : ''}{only ? 'Once you are done, only the owner and the tenants can open it.' : mayAdd && !owner ? 'Once it is registered, only the owner and the tenants can open them.' : 'Encrypted. Only the owner and the tenants of this home can open them.'}</p></div>
   );
 }

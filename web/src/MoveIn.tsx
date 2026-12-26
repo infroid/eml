@@ -27,7 +27,6 @@ const IDEAS: Typed[] = [
   { title: 'Book a slot for moving day', by: 'one', due: -3, note: 'Ask the society office whether the lift or the gate needs a slot, a form or a charge.' },
   { title: 'Hand over the keys', by: 'owner', due: 0, note: 'Count the keys and access cards together. Take a photo of the electricity and gas meters.' },
   { title: 'Report what does not work', by: 'one', due: 7, note: 'Try the taps, lights, geyser and appliances. Send the owner photos of anything broken or marked, so that nobody argues about it when you move out.' },
-  { title: 'Keep the police verification', by: 'owner', due: 7, note: 'Ask whoever registered the agreement for proof that the police have the tenants’ details, and add it under Papers. The rule differs from state to state.' },
 ];
 
 // ---------- the form ----------

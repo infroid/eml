@@ -130,7 +130,7 @@ export async function getRental(env: Env, actor: Actor, id: string) {
   if (part === 'partner') {
     await log(env, actor, 'rental:open_sheet', r);
     const both = r.police_id === actor.id;
-    return { ...base, service, both, fee: r.partner_fee, papers, partnerName: r.partner_name, mayFile, draft: frozen!.words.full, sheet: filingSheet(deal, both), how: filingSteps(deal.terms, both) };
+    return { ...base, service, both, fee: r.partner_fee, policeFee: both ? r.police_fee : undefined, papers, partnerName: r.partner_name, mayFile, draft: frozen!.words.full, sheet: filingSheet(deal, both), how: filingSteps(deal.terms, both) };
   }
 
   const drafting = ['chosen', 'reading', 'filing'].includes(r.status);
@@ -173,7 +173,7 @@ function sheetForPolice(c: Ctx, deal: Deal, { registration, premises }: Stored) 
 async function policeOf(env: Env, actor: Actor, c: Ctx, deal: Deal, terms: Stored, papers: { kind: string }[]) {
   const { r, part, me } = c, broker = withBroker(r, c.owner.id), owner = part === 'owner';
   const state = policeState(r, c.owner.id, papers.some((p) => p.kind === 'police'));
-  const base = { state, who: r.police_id, name: broker ? r.police_name : null, fee: r.police_fee };
+  const base = { state, who: r.police_id, name: broker ? r.police_name : null, fee: r.police_fee, both: broker && r.police_id === r.partner_id };
   if (!owner) return { ...base, allowed: allowed(me?.police_ok, r.police_id) };
   const doing = !broker && state === 'open';
   if (doing) await log(env, actor, 'rental:open_sheet', r);
