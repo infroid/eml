@@ -3,6 +3,7 @@
 import SITE from '../../site/site.config.json';
 import * as F from '../../design/draw';
 import * as D from '../../design/html';
+import { homeLd, homeText, siteText } from '../../design/text';
 import { DESIGN, LOGO } from './brand';
 import type { SORTS } from './schemas';
 import type { publicView } from './services/listings';
@@ -58,21 +59,40 @@ const PREVIEW_NOTE: Record<string, string> = {
   draft: 'a draft', submitted: 'waiting for review', rejected: 'sent back for changes', paused: 'paused', rented: 'marked rented', archived: 'archived', published: 'live',
 };
 
-/** `previewStatus` is set only on the owner's private preview; `edited` when it shows a change that tenants do not see yet.
- *  `canAsk`: tenants can ask for a visit, or for the home, in the app. */
-export function listingPage(l: Public, baseUrl: string, previewStatus?: string, edited = false, canAsk = false, mapsKey?: string) {
-  const open = !previewStatus || previewStatus === 'published';
+/** `canAsk`: tenants can ask for a visit, or for the home, in the app. */
+function viewOf(l: Public, open: boolean, canAsk: boolean): D.HomeView {
   const { city, locality, society } = l.location;
   const amenities = l.amenities as { unit?: string[]; society?: string[] };
   const where = [locality, city].filter(Boolean).join(', ');
+  return {
+    title: l.title,
+    lead: [where && `${where}.`, l.summary].filter(Boolean).join(' '),
+    about: l.description ?? undefined,
+    back: city ? { label: `All homes in ${city}`, href: `/browse?${new URLSearchParams({ city })}` } : { label: 'All homes', href: '/browse' },
+    photos: D.arrange(l.photos.map((p) => ({ src: p.url, alt: p.alt ?? D.roomName(p.room) ?? l.title, room: p.room }))),
+    videos: l.videos as { youtubeId: string; title?: string }[],
+    unit: l.unit, rental: l.rental, project: l.project ?? {},
+    highlights: l.highlights,
+    inside: [...new Set([...((l.unit as any).furnishingItems ?? []), ...(amenities.unit ?? [])])] as string[],
+    society: { name: society, amenities: amenities.society ?? [] },
+    nearby: l.nearby as { name: string }[],
+    phone: l.contact.phone, portals: (l.portalLinks as { platform: string; url: string }[]).map((p) => ({ name: D.PORTALS[p.platform] ?? 'another site', url: p.url })),
+    open, state: open ? undefined : 'Not live',
+    ask: canAsk && l.category === 'residential' ? `/app/#/rent/${l.slug}` : undefined,
+  };
+}
+
+/** `previewStatus` is set only on the owner's private preview; `edited` when it shows a change that tenants do not see yet. */
+export function listingPage(l: Public, baseUrl: string, previewStatus?: string, edited = false, canAsk = false, mapsKey?: string) {
+  const open = !previewStatus || previewStatus === 'published';
+  const { city, locality } = l.location;
   const url = `/l/${l.slug}`;
   // Same-site path written by the importer; anything else is ignored.
   const sitePage = /^\/[a-z0-9-]+\/$/.test(String(l.sitePage ?? '')) ? String(l.sitePage) : '';
   const notice = previewStatus
     ? D.notice('Private preview', `${edited ? 'This is the changed version of a' : 'This'} listing${edited ? ' that' : ''} is ${PREVIEW_NOTE[previewStatus] ?? previewStatus}. ${previewStatus !== 'published' ? 'Only you and the reviewer can see this page.' : edited ? 'Tenants see the earlier one until we have read it.' : 'Tenants see this same page.'}`, '', D.button('My homes', { href: '/app/', size: 'sm' }))
     : '';
-  const phone = l.contact.phone;
-  const ask = canAsk && l.category === 'residential' ? `/app/#/rent/${l.slug}` : undefined;
+  const home = viewOf(l, open, canAsk);
   const rent = (l.rental as Record<string, any>).expectedRent as number | undefined;
   return page({
     title: `${l.title} · EaseMyLease`,
@@ -80,29 +100,24 @@ export function listingPage(l: Public, baseUrl: string, previewStatus?: string, 
     canonical: `${baseUrl}${url}`,
     image: l.photos[0] ? new URL(l.photos[0].url, baseUrl).href : undefined,
     noindex: !!previewStatus,
-    dock: open && phone && rent != null ? D.callBar(D.monthlyOf(l.rental), phone, !!ask) : '',
+    ...(previewStatus ? {} : {
+      copy: `${url}.md`,
+      jsonLd: homeLd(home, { url: `${baseUrl}${url}`, type: ['commercial', 'plot-land'].includes(l.category) ? 'Place' : undefined, address: { addressLocality: city ?? undefined, streetAddress: locality ?? undefined }, posted: l.publishedAt }),
+    }),
+    dock: open && home.phone && rent != null ? D.callBar(D.monthlyOf(l.rental), home.phone, !!home.ask) : '',
     body: D.homeBody({
-      title: l.title,
-      lead: [where && `${where}.`, l.summary].filter(Boolean).join(' '),
-      about: l.description ?? undefined,
-      back: city ? { label: `All homes in ${city}`, href: `/browse?${new URLSearchParams({ city })}` } : { label: 'All homes', href: '/browse' },
-      photos: D.arrange(l.photos.map((p) => ({ src: p.url, alt: p.alt ?? D.roomName(p.room) ?? l.title, room: p.room }))),
-      videos: l.videos as { youtubeId: string; title?: string }[],
-      unit: l.unit, rental: l.rental, project: l.project ?? {},
-      highlights: l.highlights,
-      inside: [...new Set([...((l.unit as any).furnishingItems ?? []), ...(amenities.unit ?? [])])] as string[],
-      society: { name: society, amenities: amenities.society ?? [] },
-      nearby: l.nearby as { name: string }[],
-      map: mapsKey && l.location.pin ? D.placeMap(l.location.pin, society || l.title, mapsKey) : undefined,
+      ...home,
+      map: mapsKey && l.location.pin ? D.placeMap(l.location.pin, l.location.society || l.title, mapsKey) : undefined,
       after: sitePage ? `<p>${D.button('Society guide, charges and contacts', { href: sitePage })}</p>` : '',
       notice,
-      phone, portals: (l.portalLinks as { platform: string; url: string }[]).map((p) => ({ name: D.PORTALS[p.platform] ?? 'another site', url: p.url })),
-      open, state: open ? undefined : 'Not live',
-      ask,
-      saveAs: previewStatus ? undefined : { url, slug: l.slug, photo: l.photos[0]?.url ?? null, name: l.title, detail: where, rent: rent ?? null },
+      saveAs: previewStatus ? undefined : { url, slug: l.slug, photo: l.photos[0]?.url ?? null, name: l.title, detail: [locality, city].filter(Boolean).join(', '), rent: rent ?? null },
     }),
   });
 }
+
+/** The same page in plain text, for AI apps. */
+export const listingText = (l: Public, baseUrl: string, canAsk = false) => homeText(viewOf(l, true, canAsk), `${baseUrl}/l/${l.slug}`);
+export { siteText };
 
 export const messagePage = (title: string, body: string, action = D.button('See open homes', { href: '/browse', variant: 'primary', size: 'lg' }), art = F.door('shut')) =>
   page({ title: `${title} · EaseMyLease`, noindex: true, body: D.message(title, body, action, art) });

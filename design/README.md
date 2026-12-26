@@ -12,6 +12,7 @@
 | [draw.ts](draw.ts) | Every drawing, as SVG strings: tiles, coins, doors, tower, keys, floor plan, agreement | Everything |
 | [icons.ts](icons.ts) | One icon set, drawn on a 24 px grid | Everything |
 | [html.ts](html.ts) | Page parts as HTML strings: header, search, home card, gallery, facts, terms | `site/build.mjs`, `worker/src/views.ts`, `worker/src/oauth-ui.ts` |
+| [text.ts](text.ts) | The same home as plain text and as JSON-LD, and `/llms.txt`: for AI apps and search engines | `site/build.mjs`, `worker/src/views.ts` |
 | [page.ts](page.ts) | Small browser script: rent slider, photo viewer, videos, saved homes, live homes | Public pages |
 | [map.ts](map.ts) | The map in search: rent tags, tags that share, list and map lighting each other up | `/browse`, loaded only when the map is opened |
 | [gmaps.ts](gmaps.ts) | Loads Google Maps and gives it our colours | `map.ts`, the owner's pin in `web/src/PinMap.tsx` |

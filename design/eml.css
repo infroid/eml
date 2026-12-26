@@ -528,6 +528,13 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
 .eml-hello .art .door { max-width: 360px; }
 .eml-offer { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; gap: 28px 60px; border: var(--rule) solid var(--ink); border-radius: var(--r-box); padding: 48px 56px; }
 .eml-offer .art { display: flex; justify-content: center; } .eml-offer .words { display: grid; gap: 14px; justify-items: start; } .eml-offer .eml-row { margin-top: 10px; }
+.eml-ai { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); border: var(--rule) solid var(--ink); border-radius: var(--r-box); overflow: clip; }
+.eml-ai .say { display: grid; gap: 16px; align-content: center; padding: 44px 48px; }
+.eml-ai .asks { border-left: var(--rule) solid var(--ink); display: grid; }
+.eml-ai .asks li { padding: 22px 32px 24px; } .eml-ai .asks li + li { border-top: var(--rule) solid var(--ink); } .eml-ai .asks p { margin-top: 5px; }
+.eml-address { display: flex; width: 100%; max-width: 560px; border: var(--rule) solid var(--ink); border-radius: var(--r); overflow: clip; background: var(--paper); }
+.eml-address code { flex: 1; min-width: 0; align-self: center; font: inherit; font-weight: 500; padding: 11px 16px; overflow-wrap: anywhere; user-select: all; }
+.eml .eml-address .eml-btn { border-width: 0 0 0 var(--rule); border-radius: 0; min-width: 112px; } .eml .eml-address :focus-visible { outline-offset: -5px; }
 .eml-legal { max-width: 760px; } .eml-legal .eml-heading { margin: 40px 0 14px; padding-top: 26px; border-top: var(--rule) solid var(--ink); }
 .eml-consent { max-width: 620px; margin: 44px auto 0; display: grid; gap: var(--s5); }
 .eml-consent > .eml-fig { height: 120px; width: auto; }
@@ -639,6 +646,7 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
   .eml-map { height: 320px; }
   .eml-split { gap: 34px; } .eml-stick { position: static; }
   .eml-hello .art { order: -1; justify-content: flex-start; } .eml-hello .art .eml-fig { max-height: 260px; width: auto; } .eml-hello .art .door { max-height: 210px; }
+  .eml-ai { grid-template-columns: minmax(0, 1fr); } .eml-ai .say { padding: 26px 20px; } .eml-ai .asks { border-left: 0; border-top: var(--rule) solid var(--ink); } .eml-ai .asks li { padding: 18px 20px 20px; }
   .eml-offer { padding: 28px 22px; } .eml-offer .art { justify-content: flex-start; order: -1; } .eml-offer .art .eml-fig { max-height: 200px; width: auto; }
   .eml-empty { padding: 28px 22px; } .eml-empty > .art { justify-content: flex-start; } .eml-empty > .art .eml-fig { max-height: 180px; width: auto; }
   .eml-kept { grid-template-columns: minmax(0, 1fr); }
@@ -666,7 +674,7 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
   .eml-foot { align-items: flex-start; }
 }
 @media (max-width: 380px) { .eml-top { gap: 8px; } .eml .eml-top nav > a { padding: 0 7px; } .eml-top .mine { text-transform: capitalize; } .eml-top .mine > span { display: none; } .eml-top .eml-menu { margin-left: 5px; } }
-@media (max-width: 430px) { .eml-terms .eml-form.pair { grid-template-columns: minmax(0, 1fr); } .eml-form > :has(input[type="date"]) { grid-column: 1 / -1; } .eml-doors { --cols: 1 !important; } .eml-door > .art .eml-fig { width: 150px; } .eml-door .do .eml-btn { flex: 1 1 40%; } }
+@media (max-width: 430px) { .eml-address { font-size: 17px; } .eml-address code { padding-inline: 12px; } .eml .eml-address .eml-btn { min-width: 0; padding-inline: 14px; } .eml-address .eml-icon { display: none; } .eml-terms .eml-form.pair { grid-template-columns: minmax(0, 1fr); } .eml-form > :has(input[type="date"]) { grid-column: 1 / -1; } .eml-doors { --cols: 1 !important; } .eml-door > .art .eml-fig { width: 150px; } .eml-door .do .eml-btn { flex: 1 1 40%; } }
 
 @media (prefers-contrast: more) { :root { --line: var(--ink); --faint: var(--ink); --soft: var(--deep); } }
 @media (prefers-reduced-motion: reduce) { .eml *, .eml *::before, .eml *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } .eml-home a:hover .coin, .eml-tower:hover :is(.up, .home) { transform: none !important; } }

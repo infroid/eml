@@ -19,12 +19,13 @@ export function assertCanEdit(a: Actor, ownerId: string) {
   if (!canEdit(a, ownerId)) throw new HttpError(404, 'not_found', 'Listing not found'); // 404, not 403: do not reveal existence
 }
 
-/** Everything an admin can do beyond a member's own homes: an admin, on the web, in person. Never through an AI assistant. */
+/** Everything an admin decides, and every page about other people: an admin, on the web, in person. Never through an AI assistant. */
 export function assertHumanAdmin(a: Actor) {
   if (a.role !== 'admin') throw new HttpError(403, 'admin_only', 'Admin only');
   if (a.via !== 'web') throw new HttpError(403, 'web_only', 'This is only possible in the web app, by a signed-in admin.');
 }
 
+/** An admin through any door. Only for reading what holds nothing private: the free limits, and the homes that wait (waitingHomes). */
 export function assertAdmin(a: Actor) {
   if (a.role !== 'admin') throw new HttpError(403, 'admin_only', 'Admin only');
 }

@@ -77,6 +77,8 @@ export const cell = (art: string, title: string, body: string) => `<li class="em
 /** A ruled box with an offer and a drawing. */
 export const offer = (art: string, title: string, body: string, action: string) =>
   `<section class="eml-offer"><div class="words"><h2 class="eml-heading">${esc(title)}</h2><p class="eml-lead">${esc(body)}</p><div class="eml-row wide">${action}</div></div><div class="art">${art}</div></section>`;
+/** The address people give to their AI app. The button works once page.ts has run; the address can always be selected. */
+export const address = (url: string) => `<div class="eml-address"><code>${esc(url).replace('://', '://<wbr>')}</code><button type="button" class="eml-btn" data-copy="${esc(url)}" hidden>${icon('copy')}<span aria-live="polite">Copy</span></button></div>`;
 /** What the two units stand for. Goes near every list of homes. */
 export const unitKey = () => `<p class="eml-mark-row eml-soft"><span>${oneTile()}One tile is ${SQFT_PER_TILE} sq ft</span><span>${oneCoin()}One coin is ${inr(RUPEES_PER_COIN)} a month</span></p>`;
 
@@ -196,16 +198,16 @@ export interface HomeView {
 }
 type Terms = Record<string, any>;
 export const areaOf = (u: Terms): number | null => u.carpetWithBalconiesSqft ?? u.carpetAreaSqft ?? u.superBuiltUpAreaSqft ?? null;
+export const areaKind = (u: Terms) => (has(u.carpetWithBalconiesSqft) ? 'Carpet area with balconies' : has(u.carpetAreaSqft) ? 'Carpet area' : 'Super built-up area');
 /** The four figures that decide it, drawn and counted. A figure we do not have gets no cell. */
 export function measures(u: Terms, r: Terms) {
   const area = areaOf(u), monthly = monthlyOf(r);
   const one = (art: string, n: string, small: string) => `<div class="eml-cell"><div class="art">${art}</div><p class="n">${esc(n)}</p><small>${esc(small)}</small></div>`;
-  const kind = has(u.carpetWithBalconiesSqft) ? 'Carpet area with balconies' : has(u.carpetAreaSqft) ? 'Carpet area' : 'Super built-up area';
   const extra = r.maintenanceIncluded ? 'Maintenance included' : has(r.maintenanceMonthly) ? `With ${inr(r.maintenanceMonthly)} maintenance` : 'Maintenance not stated';
   const stay = [r.lockInMonths === 0 ? 'No lock-in' : has(r.lockInMonths) ? `Lock-in of ${months(r.lockInMonths)}` : '', has(r.noticeMonths) ? `${months(r.noticeMonths)} notice` : ''].filter(Boolean).join(', ');
   const held = r.securityDeposit, times = r.expectedRent && held ? Math.round((held / r.expectedRent) * 10) / 10 : 0;
   const cells = [
-    area ? one(tiles(area), sqft(area)!, `${kind}. ${tileKey(area)}`) : '',
+    area ? one(tiles(area), sqft(area)!, `${areaKind(u)}. ${tileKey(area)}`) : '',
     monthly ? one(coins(monthly), `${inr(monthly)} a month`, `${extra}. ${coinKey(monthly)}`) : '',
     held === 0 ? one(noCoins(), 'No deposit', 'The owner asks for none') : held ? one(times ? deposit(held, r.expectedRent) : coins(held), `${inr(held)} deposit`, times === 1 ? 'One month of rent' : times ? `${times} months of rent` : coinKey(held)) : '',
     r.leaseTermMonths ? one(lease(r.leaseTermMonths, r.lockInMonths ?? r.leaseTermMonths), `${r.leaseTermMonths}-month lease`, stay || 'One tile is one month') : '',
@@ -221,18 +223,19 @@ function roads(list: HomeView['nearby']) {
 }
 /** The tower drawing starts at the ground floor. */
 const onTower = (u: Terms) => u.floor >= 0 && has(u.floor) && u.totalFloors >= u.floor;
-const homeFacts = (u: Terms) => facts([
+/** `text`: for a reader without the drawings, where size and floor stand elsewhere (text.ts). */
+export const homeRows = (u: Terms, text = false): Row[] => [
   ['Home', u.configuration],
   ['Bathrooms', u.bathrooms],
   ['Balconies', u.balconies],
   ['Furnishing', cap(u.furnishing)],
-  ['Floor', u.floor == null || onTower(u) ? null : u.floor < 0 ? 'Basement' : u.floor === 0 ? 'Ground' : u.floor],
-  ['Super built-up area', sqft(u.superBuiltUpAreaSqft)],
+  ['Floor', text || u.floor == null || onTower(u) ? null : u.floor < 0 ? 'Basement' : u.floor === 0 ? 'Ground' : u.floor],
+  ['Super built-up area', text && areaKind(u) === 'Super built-up area' ? null : sqft(u.superBuiltUpAreaSqft)],
   ['Covered parking', u.parking?.covered],
   ['Tower', u.tower], ['Facing', cap(u.facing)], ['View', u.view], ['Flooring', u.flooring],
   ['Power backup', POWER[u.powerBackup] ?? u.powerBackup], ['Water', u.waterSupply],
-]);
-const termFacts = (r: Terms, open: boolean) => facts([
+];
+export const termRows = (r: Terms, open: boolean): Row[] => [
   ['Ready', open ? readyFrom(r.availableFrom) : null],
   ['Lock-in', months(r.lockInMonths)],
   ['Notice', months(r.noticeMonths)],
@@ -242,7 +245,7 @@ const termFacts = (r: Terms, open: boolean) => facts([
   ['Rent can be discussed', yesNo(r.negotiable, 'Yes', 'No')],
   ['Yearly increase', r.annualEscalationPercent != null ? `${r.annualEscalationPercent}%` : null],
   ['Brokerage', BROKERAGE[r.brokerage] ?? r.brokerage],
-]);
+];
 /** What to do next: one sentence about the money, then save or call. */
 function act(h: HomeView) {
   const r = h.rental;
@@ -272,7 +275,7 @@ ${gallery(h.photos)}${side}</div></div>
 ${counted && `<div class="eml-band">${counted}</div>`}
 <div class="eml-wrap">${act(h)}</div>
 ${about ? wrap(part('About it', about)) : ''}
-${wrap(`<div class="eml-columns">${part('The home', homeFacts(u))}${part('The terms', termFacts(r, h.open))}${part(h.nearbyNote ? 'By car' : 'How far things are', near)}</div>`)}
+${wrap(`<div class="eml-columns">${part('The home', facts(homeRows(u)))}${part('The terms', facts(termRows(r, h.open)))}${part(h.nearbyNote ? 'By car' : 'How far things are', near)}</div>`)}
 ${wrap(part('What stays in it', items(h.inside)))}
 ${wrap(part('Worth knowing first', items(h.highlights ?? [], true)))}
 ${wrap(seen && `<div class="eml-pair">${seen}</div>`)}
@@ -288,9 +291,10 @@ export const callBar = (rent: number | null | undefined, phone: string, quiet = 
 
 // ---------- the page around it ----------
 export interface PageOptions {
-  title: string; description?: string; canonical?: string; image?: string; body: string; current?: 'homes' | 'owners'; dock?: string;
+  title: string; description?: string; canonical?: string; image?: string; body: string; current?: 'homes' | 'ai' | 'owners'; dock?: string;
   /** Path back to the site root: '/', or '../' on the static site so it also works from a sub-path. */ up?: string;
   logo: string; version: string; jsonLd?: unknown; noindex?: boolean; bare?: boolean;
+  /** Where this page has a copy in plain text, for AI apps. */ copy?: string;
 }
 export const FONTS = 'https://fonts.googleapis.com/css2?family=Afacad+Flux:wght@300..700&display=swap';
 /** Keep in step with web/index.html. */
@@ -304,6 +308,7 @@ export function page(o: PageOptions) {
     o.canonical && `<link rel="canonical" href="${esc(o.canonical)}"><meta property="og:url" content="${esc(o.canonical)}">`,
     o.image && `<meta property="og:image" content="${esc(o.image)}"><meta name="twitter:card" content="summary_large_image">`,
     o.noindex && '<meta name="robots" content="noindex">',
+    o.copy && `<link rel="alternate" type="text/markdown" href="${esc(o.copy)}">`,
   ].filter(Boolean).join('');
   const nav = (id: string, href: string, label: string, cls = '') => `<a href="${href}"${cls}${o.current === id ? ' aria-current="page"' : ''}>${label}</a>`;
   return `<!doctype html>
@@ -311,9 +316,9 @@ export function page(o: PageOptions) {
 <meta property="og:type" content="website"><meta property="og:site_name" content="EaseMyLease"><meta property="og:title" content="${esc(o.title)}">${meta}
 ${headLinks(up)}<link rel="stylesheet" href="${up}eml.css?v=${o.version}">${o.jsonLd ? `<script type="application/ld+json">${JSON.stringify(o.jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
 </head><body><div class="eml eml-page">${SPRITE}<a class="eml-skip" href="#main">Skip to content</a>
-<header class="eml-top"><a class="brand" href="${up}" aria-label="EaseMyLease home">${o.logo}</a>${o.bare ? '' : `<nav aria-label="Main">${nav('homes', '/browse', 'Homes', ' class="wide-only"')}${nav('owners', `${up}owners/`, 'For owners', ' class="wide-only"')}${nav('list', '/app/', 'List your home')}</nav>`}</header>
+<header class="eml-top"><a class="brand" href="${up}" aria-label="EaseMyLease home">${o.logo}</a>${o.bare ? '' : `<nav aria-label="Main">${nav('homes', '/browse', 'Homes', ' class="wide-only"')}${nav('ai', `${up}ai/`, 'Use your AI', ' class="wide-only"')}${nav('owners', `${up}owners/`, 'For owners', ' class="wide-only"')}${nav('list', '/app/', 'List your home')}</nav>`}</header>
 <main id="main">${o.body}</main>
-<footer class="eml-foot"><p>Straight from owners. No brokerage.</p><nav aria-label="More"><a href="/browse">Homes</a><a href="${up}owners/">For owners</a><a href="${up}privacy/">Privacy</a></nav></footer>
+<footer class="eml-foot"><p>Straight from owners. No brokerage.</p><nav aria-label="More"><a href="/browse">Homes</a><a href="${up}ai/">Use your AI</a><a href="${up}owners/">For owners</a><a href="${up}privacy/">Privacy</a></nav></footer>
 ${o.dock ?? ''}</div><script src="${up}eml.js?v=${o.version}" defer></script></body></html>
 `;
 }

@@ -1,10 +1,11 @@
 // Builds the static EaseMyLease website into dist/.
 //   dist/index.html                     home (tenants): search, homes
 //   dist/owners/index.html              for owners (the only page with WhatsApp)
+//   dist/ai/index.html                  how to connect your own AI app
 //   dist/privacy/index.html             privacy policy (required by Google sign-in)
 //   dist/<city>/index.html              homes in one city
 //   dist/<city>/<category>/index.html   homes of one type in one city
-//   dist/<slug>/index.html              one page per property (+ media/)
+//   dist/<slug>/index.html              one page per property (+ media/, and index.md: the same in plain text)
 //   dist/listings.json                  listings index the pages are built from
 //   dist/eml.css, dist/eml.js           the design system, shared with the listing pages (worker/src/views.ts)
 //   dist/404.html                       shown for any address that does not exist
@@ -17,6 +18,7 @@ import { inlineSvg } from '../scripts/brand.mjs';
 import { css, js, mapJs, version } from '../scripts/design.mjs';
 import * as F from '../design/draw.ts';
 import * as D from '../design/html.ts';
+import { homeLd, homeText } from '../design/text.ts';
 
 const { esc, has, inr } = D;
 const SITE = readJson(join(ROOT, 'site', 'site.config.json'));
@@ -36,14 +38,14 @@ const checked = (what, d) => (has(d) ? `${what}, checked ${D.longDate(d)}.` : `$
 // Links between static pages are relative so the site also works from a sub-path (GitHub Pages mirror).
 const upTo = (depth) => (depth ? '../'.repeat(depth) : './');
 // Search and the owner app need the Worker. A build without it (the mirror) sends people to the main site for those.
-const toMainSite = (html) => (process.env.STATIC_ONLY === '1' ? html.replace(/(href|action)="\/(?=browse|app\/)/g, `$1="${abs('')}`) : html);
+const toMainSite = (html) => (process.env.STATIC_ONLY === '1' ? html.replace(/(href|action)="\/(?=browse|app\/|llms\.txt)/g, `$1="${abs('')}`) : html);
 const page = ({ path, depth, image, ...o }) => toMainSite(D.page({ logo: LOGO, version, up: upTo(depth), canonical: abs(path), image: abs(image ?? 'icons/share.png'), ...o }));
 
 // ---------- cities and categories ----------
 const CAT = Object.fromEntries(SITE.categories.map((c) => [c.slug, c]));
 const TYPES = SITE.categories.map((c) => [c.slug, c.name]);
 let CITIES = []; // filled in the build step: config cities plus any city a property uses
-const RESERVED = new Set(['owners', 'privacy', 'icons', 'app', 'browse', 'l', 'listings.json', 'sitemap.xml', 'eml.css', 'eml.js', 'eml-map.js']);
+const RESERVED = new Set(['owners', 'ai', 'privacy', 'icons', 'app', 'browse', 'l', 'listings.json', 'sitemap.xml', 'eml.css', 'eml.js', 'eml-map.js']);
 const cityOf = (p) => ({ slug: slugify(p.location.address.city), name: p.location.address.city });
 const search = (values, rent) => D.searchForm({ cities: CITIES.map((c) => c.name), types: TYPES, values, rent });
 
@@ -148,45 +150,32 @@ function propertyPage({ slug, property: p, listings }) {
   const map = `<section><h2 class="eml-heading eml-gap">Where it is</h2><iframe class="eml-map" title="Map of ${esc(proj.name ?? p.title)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&amp;z=14&amp;output=embed"></iframe>${loc.mapsUrl ? `<p class="eml-hint">${D.link('Open in Google Maps', loc.mapsUrl, 'rel="noopener"')}</p>` : ''}</section>`;
   const phone = c.publishPhone && c.phone ? c.phone : null;
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'Apartment',
-    name: p.title,
-    description: p.summary ?? undefined,
-    url: abs(`${slug}/`),
-    numberOfRooms: u.bedrooms ?? undefined,
-    numberOfBathroomsTotal: u.bathrooms ?? undefined,
-    floorSize: has(u.carpetWithBalconiesSqft ?? u.carpetAreaSqft) ? { '@type': 'QuantitativeValue', value: u.carpetWithBalconiesSqft ?? u.carpetAreaSqft, unitCode: 'FTK' } : undefined,
-    address: { '@type': 'PostalAddress', streetAddress: loc.address.line ?? undefined, addressLocality: loc.address.city, addressRegion: loc.address.state, postalCode: loc.address.pincode ?? undefined, addressCountry: 'IN' },
-    geo: has(loc.geo.lat) ? { '@type': 'GeoCoordinates', latitude: loc.geo.lat, longitude: loc.geo.lng } : undefined,
-    image: imgs.map((i) => abs(`${slug}/media/${i.file}`)),
-    amenityFeature: p.amenities.society.map((a) => ({ '@type': 'LocationFeatureSpecification', name: a, value: true })),
-    offers: has(r.expectedRent) ? { '@type': 'Offer', price: r.expectedRent, priceCurrency: 'INR', availability: open ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' } : undefined,
+  const url = abs(`${slug}/`);
+  const home = {
+    title: nameOf(p), lead,
+    back: { label: `All homes in ${city.name}`, href: `../${city.slug}/` },
+    photos: D.arrange(imgs.map((i) => ({ src: `media/${i.file}`, alt: i.alt, room: i.room }))),
+    videos: p.media.videos,
+    unit: u, rental: r, project: proj,
+    inside: labels(th.flatFeatures) ?? u.furnishingItems ?? [],
+    society: { name: proj.name, amenities: labels(th.societyFeatures) ?? p.amenities.society },
+    nearby: near, nearbyNote: near.some((n) => has(n.travelMinutes)) ? checked('Driving times from Google Maps', sourceDate('location.nearby')) : undefined,
+    phone, portals: live.map((l) => ({ name: D.PORTALS[l.platform] ?? l.platform, url: l.url })),
+    open, state: open ? undefined : (STATE[p.status] ?? 'Not available'),
   };
-
-  return page({
+  const address = { streetAddress: loc.address.line ?? undefined, addressLocality: loc.address.city, addressRegion: loc.address.state, postalCode: loc.address.pincode ?? undefined };
+  const html = page({
     title: `${p.title} | ${SITE.name}`,
     description: p.summary ?? p.title,
     path: `${slug}/`,
     image: cover ? `${slug}/media/${cover.file}` : undefined,
-    jsonLd,
+    jsonLd: homeLd(home, { url, summary: p.summary, type: 'Apartment', address, geo: has(loc.geo.lat) ? loc.geo : undefined }),
+    copy: 'index.md',
     depth: 1,
     dock: open && phone && has(r.expectedRent) ? D.callBar(D.monthlyOf(r), phone) : '',
-    body: D.homeBody({
-      title: nameOf(p), lead,
-      back: { label: `All homes in ${city.name}`, href: `../${city.slug}/` },
-      photos: D.arrange(imgs.map((i) => ({ src: `media/${i.file}`, alt: i.alt, room: i.room }))),
-      videos: p.media.videos,
-      unit: u, rental: r, project: proj,
-      inside: labels(th.flatFeatures) ?? u.furnishingItems ?? [],
-      society: { name: proj.name, amenities: labels(th.societyFeatures) ?? p.amenities.society },
-      nearby: near, nearbyNote: near.some((n) => has(n.travelMinutes)) ? checked('Driving times from Google Maps', sourceDate('location.nearby')) : undefined,
-      folds, map,
-      phone, portals: live.map((l) => ({ name: D.PORTALS[l.platform] ?? l.platform, url: l.url })),
-      open, state: open ? undefined : (STATE[p.status] ?? 'Not available'),
-      saveAs: open ? toCard(listing, '../') : undefined,
-    }),
+    body: D.homeBody({ ...home, folds, map, saveAs: open ? toCard(listing, '../') : undefined }),
   });
+  return { html, text: homeText(home, url) };
 }
 
 // ---------- home (tenants) ----------
@@ -204,6 +193,49 @@ function rentQuestion(all) {
   return `<div class="eml-wrap" data-ask="${esc(JSON.stringify({ rent, area, says }))}"><section class="eml-ask">${title}<div class="words"><p class="eml-lead" data-says>${esc(says)}</p>${D.unitKey()}</div>
 <div class="art">${F.rentScene(most, F.coinsIn(D.SLIDER.max), F.tilesIn(area), F.coinsIn(rent))}<p class="read" aria-hidden="true"></p></div></section>
 ${search({ city: home.city }, rent)}</div>`;
+}
+
+// ---------- your own AI ----------
+const MCP = abs('mcp');
+const ASKS = [
+  ['Find', 'Find a 2 BHK in Pune under ₹30,000. Which one is the most space for the money?'],
+  ['List', 'Draft a listing for my flat in Baner, and check what similar homes ask.'],
+  ['Keep it true', 'My flat in Wakad is let. Take it off the list.'],
+];
+const askAi = (up) => `<section class="eml-ai" aria-labelledby="ai"><div class="say"><h2 class="eml-heading" id="ai">Or ask your own AI</h2><p class="eml-lead">Give Claude, or another AI app that takes MCP servers, this address. Searching needs no account.</p>${D.address(MCP)}<div class="eml-row">${D.link('How to connect it', `${up}ai/`)}</div></div>
+<ul class="asks">${ASKS.map(([t, q]) => `<li><h3 class="eml-subheading">${esc(t)}</h3><p>“${esc(q)}”</p></li>`).join('')}</ul></section>`;
+
+function aiPage() {
+  const step = ([t, d]) => `<li class="eml-cell"><h3 class="eml-subheading">${esc(t)}</h3><p>${d}</p></li>`;
+  const can = (title, list) => `<section><h2 class="eml-heading">${esc(title)}</h2>${D.items(list, true)}</section>`;
+  const out = (label, href) => D.link(label, href, 'rel="noopener"');
+  return page({
+    title: `Use your own AI | ${SITE.name}`,
+    description: 'Connect Claude or another AI app to EaseMyLease. It searches homes without an account, and drafts and updates your own listing once you sign in.',
+    path: 'ai/',
+    depth: 1,
+    current: 'ai',
+    body: `
+<section class="eml-wrap"><div class="eml-split eml-hello"><div class="eml-stack words"><h1 class="eml-title">Use your own AI</h1><p class="eml-lead">Let Claude, or another AI app that takes MCP servers, look for a home or write your listing. This is the address it needs.</p>
+${D.address(MCP)}</div>
+<div class="art">${F.keys()}</div></div></section>
+<section class="eml-wrap eml-section"><h2 class="eml-heading eml-gap">Connect Claude</h2><ol class="eml-cells c3">${[
+      ['Open your connectors', `In Claude, open ${out('Customize, then Connectors', 'https://claude.ai/customize/connectors')}. The free plan has room for one connector of your own.`],
+      ['Add the address', 'Press Add custom connector, paste the address and press Add. If Claude asks about signing in, pick “Sign in when needed”.'],
+      ['Ask', 'Searching works at once. The first time you list or change a home, Claude shows a Connect button and you sign in with Google.'],
+    ].map(step).join('')}</ol>
+<div class="eml-under"><div class="eml-folds">${[
+      D.more('Claude at work', '<p>On a Team or Enterprise plan, an owner of the organization adds the address under Organization settings, then Connectors. After that each person connects it for themselves.</p>'),
+      D.more('ChatGPT', `<p>ChatGPT takes an address like this on the web, on some paid plans: open Plugins, press the plus, then Add custom MCP server. On its Pro plan it can search here but not list a home. OpenAI changes this often, so look at ${out('their guide', 'https://help.openai.com/articles/12584461')} first.</p>`),
+      D.more('Claude Code', `<p>Run <code>claude mcp add --transport http easymylease ${esc(MCP)}</code></p>`),
+    ].join('')}</div></div></section>
+<div class="eml-wrap eml-section"><div class="eml-columns">${[
+      can('Without an account', ['Search the homes that are open', 'Open a home: size, rent, terms and photos', 'Check what similar homes ask']),
+      can('Once you sign in', ['Draft a home and change it', 'Send it for review', 'Pause it, open it again or mark it as let', 'Remove it']),
+      can('Never', ['Put a home on the site: a person reads each one first', 'Call or write to anybody', 'See another owner’s private phone or flat number', 'Open agreements, papers or personal details']),
+    ].join('')}</div></div>
+<div class="eml-wrap eml-section"><div class="eml-still"><div><h2 class="eml-heading">Photos are quicker by hand</h2><p>Let your AI write the words, then add the photos from your phone in My homes.</p></div>${D.button('My homes', { href: '/app/', size: 'lg' })}</div></div>`,
+  });
 }
 
 function homePage(all) {
@@ -224,6 +256,7 @@ function homePage(all) {
 <section class="eml-wrap eml-section"><div class="eml-head"><h2 class="eml-heading">${title}</h2><span data-live-show${open.length ? '' : ' hidden'}>${D.link('See all homes', '/browse')}</span></div>
 ${D.homes(cards, ' data-live="" data-max="4"')}</section>
 ${D.keptHomes()}
+<div class="eml-wrap eml-section">${askAi(up)}</div>
 <section class="eml-wrap eml-section" aria-labelledby="why"><h2 class="eml-heading eml-gap" id="why">Three things you can count on</h2><ul class="eml-cells c3">${[
       [F.keys(), 'The owner, not a broker', 'You talk to the person who owns the home. There is no brokerage, for you or for them.'],
       [F.stamp(), 'Read by a person', 'We check every listing by hand before it goes live.'],
@@ -312,7 +345,11 @@ function privacyPage() {
       'The registered agreement, its papers and the payments the owner writes down can be opened by the owner and the tenants who said yes. We note who opened a paper and when.',
       'A request that comes to nothing is deleted after 30 days. A registered agreement stays for its owner and tenants. The owner can delete its papers, and to have the rest deleted you can write to us.',
     ]],
-    ['Connecting an AI app', ['If you connect an app such as Claude, it can read or draft your listings within the access you approve. That app then handles the data under its own policy.']],
+    ['Using an AI app', [
+      'An AI app can search the open homes without an account. We do not store what it looks for.',
+      'If you sign in from an app such as Claude, it can read, draft and change your own listings within the access you approve. That app then handles the data under its own policy.',
+      'An admin’s AI app can also read homes that wait for review, as they would look on the site. It is not told who owns them.',
+    ]],
     ['Cookies', ['We use one cookie to keep you signed in, for up to 30 days, and a short-lived one while you sign in.']],
     ['Where data is kept', ['The site and its database run on Cloudflare, which processes data for us and may do so outside India.', 'Your details for agreements, the terms and the papers are encrypted with a key of our own before they are stored.']],
     ['Your choices', [`To see, correct or delete your data, write to ${mail}. We keep account data until you ask us to delete it, unless the law requires us to keep it longer.`, 'You can also remove EaseMyLease from your Google Account under third-party connections.']],
@@ -354,7 +391,9 @@ if (clash) throw new Error(`property slug "${clash.slug}" clashes with a site pa
 for (const prop of all) {
   const out = join(DIST, prop.slug);
   mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, 'index.html'), propertyPage(prop));
+  const { html, text } = propertyPage(prop);
+  writeFileSync(join(out, 'index.html'), html);
+  writeFileSync(join(out, 'index.md'), text);
   const media = join(prop.dir, 'media', 'images');
   if (existsSync(media)) cpSync(media, join(out, 'media', 'images'), { recursive: true, filter: (s) => !s.endsWith('.gitkeep') });
   console.log(`built ${prop.slug}/`);
@@ -369,6 +408,7 @@ const write = (rel, html) => {
 };
 write('', homePage(index));
 write('owners', ownersPage());
+write('ai', aiPage());
 write('privacy', privacyPage());
 for (const city of CITIES) {
   write(city.slug, cityPage(city, index));
@@ -385,7 +425,7 @@ writeFileSync(join(DIST, 'eml.css'), css);
 writeFileSync(join(DIST, 'eml.js'), js);
 writeFileSync(join(DIST, 'eml-map.js'), mapJs);
 // Pages link these with ?v=<content hash>, so they can be kept for a year.
-writeFileSync(join(DIST, '_headers'), ['/eml.css', '/eml.js', '/eml-map.js'].map((f) => `${f}\n  Cache-Control: public, max-age=31536000, immutable\n`).join(''));
+writeFileSync(join(DIST, '_headers'), ['/eml.css', '/eml.js', '/eml-map.js'].map((f) => `${f}\n  Cache-Control: public, max-age=31536000, immutable\n`).join('') + '/*/index.md\n  Content-Type: text/markdown; charset=utf-8\n');
 mkdirSync(join(DIST, 'icons'), { recursive: true });
 for (const f of ICONS) cpSync(join(ROOT, 'brand', f), join(DIST, 'icons', f.split('/').pop()));
 writeFileSync(join(DIST, '.nojekyll'), '');
@@ -400,4 +440,4 @@ writeFileSync(
     .map((p) => `<url><loc>${abs(`${p.slug}/`)}</loc><lastmod>${p.property.lastUpdated}</lastmod></url>`)
     .join('\n')}\n</urlset>\n`,
 );
-console.log(`built home, owners, privacy, ${CITIES.length} cities, ${urls.length - 3 - CITIES.length} category pages (${all.length} properties) -> dist/`);
+console.log(`built home, owners, ai, privacy, ${CITIES.length} cities, ${urls.length - 4 - CITIES.length} category pages (${all.length} properties) -> dist/`);
