@@ -4,6 +4,7 @@ import type { Env } from './env';
 import { loadActor } from './services/users';
 import { READ, WRITE, handleMcp, needs } from './mcp';
 import { ensureSchema } from './services/migrate';
+import { readUpTo } from './util';
 
 const SCOPES = [READ, WRITE];
 
@@ -13,8 +14,15 @@ const MAX_OPEN_BODY = 64 * 1024; // a search is tiny; anything larger is a photo
 
 /** The JSON-RPC calls in a request, without using up its body; null when it cannot be read as such. */
 async function callsIn(request: Request): Promise<Call[] | null> {
-  if (request.method !== 'POST' || Number(request.headers.get('content-length') ?? 0) > MAX_OPEN_BODY) return null;
-  const body = await request.clone().json().catch(() => null);
+  if (request.method !== 'POST' || !request.body || Number(request.headers.get('content-length') ?? 0) > MAX_OPEN_BODY) return null;
+  const bytes = await readUpTo(request.clone().body!, MAX_OPEN_BODY); // the header can be missing
+  if (!bytes) return null;
+  let body: unknown;
+  try {
+    body = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return null;
+  }
   const calls = (Array.isArray(body) ? body : [body]) as Call[];
   return calls.length && calls.every((c) => typeof c === 'object' && c !== null && typeof c.method === 'string') ? calls : null;
 }
@@ -50,7 +58,7 @@ async function withoutAccount(request: Request, env: Env, signIn: () => Promise<
 }
 
 const mcpHandler = {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext & { props?: { userId: string }; auth?: { scope: string[] } }) {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext & { props?: { userId: string; review?: boolean }; auth?: { scope: string[] } }) {
     const userId = ctx.props?.userId;
     const actor = userId ? await loadActor(env, userId, 'mcp') : null;
     if (!actor) return new Response('Account not available', { status: 403 });
@@ -59,7 +67,7 @@ const mcpHandler = {
     // The person allowed reading only, and now asks for a change: their AI app can ask them again.
     const calls = await callsIn(request);
     if (calls?.some((c) => permission(c) === WRITE) && !scopes.includes(WRITE)) return insufficientScope(ctx.auth as any, SCOPES);
-    return handleMcp(request, env, actor, scopes);
+    return handleMcp(request, env, actor, scopes, ctx.props?.review === true);
   },
 };
 

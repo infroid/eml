@@ -11,7 +11,7 @@ const fetchApp = (req: Request) => (exports as any).default.fetch(req) as Promis
 const REDIRECT = 'https://client.example/callback';
 
 /** Full OAuth 2.1 + PKCE dance, as an MCP client would do it, signed in via the web session cookie. */
-async function mcpToken(cookie: string, scope: string) {
+async function mcpToken(cookie: string, scope: string, review = true) {
   const reg = await (await fetchApp(new Request(`${BASE}/oauth/register`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ client_name: 'Test AI', redirect_uris: [REDIRECT], token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'] }),
@@ -29,6 +29,7 @@ async function mcpToken(cookie: string, scope: string) {
   const uid = /name="uid" value="([^"]+)"/.exec(html)![1];
   const form = new URLSearchParams({ handle, uid, decision: 'approve' });
   for (const s of scope.split(' ')) form.append('scope', s);
+  if (review && html.includes('name="review"')) form.set('review', 'on');
   const approved = await fetchApp(new Request(`${BASE}/authorize`, {
     method: 'POST', redirect: 'manual',
     headers: { Cookie: [cookie, ...setCookies].join('; '), 'Content-Type': 'application/x-www-form-urlencoded', Origin: BASE },
@@ -190,10 +191,17 @@ describe('MCP server', () => {
     expect(saved.data).toMatchObject({ status: 'published', edit: 'waiting', title: 'Changed by my own AI' });
     expect((await call(theirs, 'get_home', { home: id })).data.listing.title).toBe(FULL.title);
     expect((await call(theirs, 'search_homes', {})).data.results.map((r: any) => r.title)).toEqual([FULL.title]);
-    // "available" on a live home answers the 30-day question.
+    // The owner's link goes to the version the answer describes; everybody else's to the page that is live.
+    expect((await call(mine, 'get_home', { home: id })).data.listing.url).toMatch(/\/preview$/);
+    expect((await call(theirs, 'get_home', { home: id })).data.listing.url).not.toContain('preview');
     await E.DB.prepare("UPDATE listings SET last_confirmed_at = '2026-01-01T00:00:00.000Z' WHERE id = ?").bind(id).run();
     expect((await call(mine, 'my_homes')).data[0]).toMatchObject({ confirmDue: true, edit: 'waiting' });
-    expect((await call(mine, 'set_status', { home_id: id, to: 'available' })).data).toMatchObject({ status: 'published', confirmDue: false });
+    expect((await call(mine, 'set_status', { home_id: id, to: 'still_free' })).data).toMatchObject({ status: 'published', confirmDue: false });
+    // Confirming never opens a home that its owner closed in the meantime. Opening it again has to be asked for.
+    await api(f.cookie, 'POST', `/api/listings/${id}/availability`, { to: 'rented' });
+    expect(await call(mine, 'set_status', { home_id: id, to: 'still_free' })).toMatchObject({ error: true, data: { error: 'bad_state' } });
+    expect((await call(mine, 'my_homes')).data[0].status).toBe('rented');
+    expect((await call(mine, 'set_status', { home_id: id, to: 'available' })).data.status).toBe('published');
   });
 });
 
@@ -262,6 +270,11 @@ describe('without an account', () => {
     // One closed call in a batch closes the batch.
     const batch = await fetchApp(new Request(`${BASE}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, body: JSON.stringify([{ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'search_homes', arguments: {} } }, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'my_homes', arguments: {} } }]) }));
     expect(batch.status).toBe(401);
+    // A body that does not say how long it is gets read only as far as a search could need.
+    let sent = 0;
+    const body = new ReadableStream({ pull(c) { sent += 1; if (sent > 200) c.close(); else c.enqueue(new Uint8Array(32 * 1024).fill(32)); } });
+    expect((await fetchApp(new Request(`${BASE}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }))).status).toBe(401);
+    expect(sent).toBeLessThan(20);
     // A token that is not ours is an error, not a visitor.
     expect((await rpc('nonsense', 'tools/call', { name: 'search_homes', arguments: {} })).status).toBe(401);
     expect((await E.DB.prepare('SELECT COUNT(*) AS n FROM listings').first<{ n: number }>())!.n).toBe(0);
@@ -282,6 +295,21 @@ describe('homes that wait, for an admin\'s own AI', () => {
     const member = await mcpToken(f.cookie, 'mcp:read');
     expect((await call(member, 'waiting')).error).toBe(true);
     await expect(waitingHomes(E, { ...f.actor, via: 'mcp' })).rejects.toMatchObject({ code: 'admin_only' });
+  });
+
+  it('opens only to an app that was allowed to read them, not to one connected before or without it', async () => {
+    const f = await user('friend@example.com');
+    const admin = await user('admin@example.com');
+    const names = async (t: string) => (await rpc(t, 'tools/list')).json.result.tools.map((x: any) => x.name);
+    const before = await mcpToken(f.cookie, 'mcp:read'); // connected as a member, and an admin since
+    await setRole(E, admin.actor, f.actor.id, 'admin');
+    expect(await names(before)).not.toContain('waiting');
+    expect((await call(before, 'waiting')).error).toBe(true);
+    expect(await names(await mcpToken(f.cookie, 'mcp:read', false))).not.toContain('waiting');
+    const allowed = await mcpToken(f.cookie, 'mcp:read');
+    expect((await call(allowed, 'waiting')).data.homes).toEqual([]);
+    await setRole(E, admin.actor, f.actor.id, 'member');
+    expect(await names(allowed)).not.toContain('waiting');
   });
 });
 

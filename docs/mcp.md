@@ -10,13 +10,13 @@ Sign-in is OAuth 2.1 with PKCE: the AI app opens `/authorize`, you sign in with 
 
 ## Never possible through MCP
 - Publishing or approving a listing. Approval is web-only and needs a signed-in admin (`assertHumanAdmin`), and is bound to the exact revision the admin was looking at: if the owner changes anything meanwhile, approval is refused. There is no such tool, and the service refuses an MCP-origin actor even if one were added.
-- Anything else an admin does: reading all homes or people, taking a home down, blocking, naming admins, the history. An assistant connected by an admin gets one thing more than a member's: `waiting`, which reads the homes that wait for review as they would look on the site, with the checks, and without the owner or the contact.
+- Anything else an admin does: reading all homes or people, taking a home down, blocking, naming admins, the history. An admin can allow one thing more, by its own tick on the approval page and for each app: `waiting`, which reads the homes that wait for review as they would look on the site, with the checks, and without the owner or the contact. An app connected before that tick existed, or before the person became an admin, does not get it: connect it again.
 - Posting to a portal, sending a message, or contacting a tenant. No such tool exists.
 - Anything about rent agreements: requests for a home, ID details, drafts and papers. There is no tool, and `partIn` and `assertInPerson` refuse an MCP-origin actor.
 - Reading another owner's drafts or private fields (owner phone, flat number, notes).
 
 ## Scopes
-- `mcp:read`: `my_homes`, private fields of your own home in `get_home`, and `waiting` for admins.
+- `mcp:read`: `my_homes`, private fields of your own home in `get_home`, and `waiting` for an admin who ticked it.
 - `mcp:write`: every tool that changes something.
 
 The server asks for both, and the approval page lets you untick `mcp:write`. Claude requests exactly what the server names ([Claude docs](https://claude.com/docs/connectors/building/authentication)), so naming only read would hide every editing tool. If you unticked it and later ask for a change, the app gets a `403` that lets it ask you again.
@@ -28,12 +28,12 @@ The server asks for both, and the approval page lets you untick `mcp:write`. Cla
 | `get_home` | nothing | One home by slug, id or page address. Your own, when signed in: any state, private fields and what is missing |
 | `fair_rent` | nothing | Range from homes on EML that were approved (live or let) in the same city and BHK; says how many; no market scraping |
 | `my_homes` | read | State, review note, missing fields, "30-day confirm due" flag. Short: `get_home` has the rest |
-| `waiting` | read, admin | The review queue, read only |
+| `waiting` | read, admin, own tick | The review queue, read only |
 | `create_home` | write | Private draft |
 | `update_home` | write | On an approved home, rent, deposit, negotiable and available-from are instant. Any other edit waits for an admin beside the live version, which stays as it is |
 | `add_photo` / `remove_photo` | write | Base64 or https URL; 2 MB max; JPEG, PNG or WebP; 25 per home. On an approved home the change waits like an edit. Photos in a chat are better added by hand in the web app: an AI would have to write out the whole file |
 | `send_for_review` | write | Fails with the missing fields if incomplete. Also sends an edit again that came back with a note |
-| `set_status` | write | Pause, mark rented, re-open a previously approved home. `available` on a live home answers the 30-day check |
+| `set_status` | write | Pause, mark rented, re-open a previously approved home. `still_free` answers the 30-day check on a live home, and is refused if the owner closed it meanwhile |
 | `remove_home` | write | Removes it from view |
 
 The [plan](https://github.com/infroid/eml/pull/33) has 17. The other five wait for what they work on: `prepare_request` and `my_requests` (step 4, requests to owners), `my_leads`, `answer_lead` and `add_contribution` (step 5, brokers).

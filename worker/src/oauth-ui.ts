@@ -13,12 +13,16 @@ export const SCOPE_TEXT: Record<string, string> = {
   'mcp:read': 'Read your homes and search the open ones',
   'mcp:write': 'Draft and change your homes, add photos, send them for review, pause, reopen or remove them',
 };
-const ADMIN_READ = 'Read your homes and the ones that wait for review, and search the open ones';
+
+const tick = (name: string, value: string, text: string, hint: string) =>
+  `<label class="eml-check"><input type="checkbox" name="${name}" value="${esc(value)}" checked><span>${esc(text)}<span class="eml-hint">${esc(hint)}</span></span></label>`;
 
 function page(d: ConsentDescription, handle: string, actor: Actor) {
   const origin = d.clientDomain ? `Published by <b>${esc(d.clientDomain)}</b>.` : 'This app registered itself; its name is not verified.';
   const scopes = d.scope
-    .map((s) => `<label class="eml-check"><input type="checkbox" name="scope" value="${esc(s)}" checked><span>${esc(s === 'mcp:read' && actor.role === 'admin' ? ADMIN_READ : (SCOPE_TEXT[s] ?? s))}<span class="eml-hint">${esc(s)}</span></span></label>`)
+    .map((s) => tick('scope', s, SCOPE_TEXT[s] ?? s, s))
+    // Other people's homes, so an admin allows it by name, for each app.
+    .concat(actor.role === 'admin' && d.scope.includes('mcp:read') ? tick('review', 'on', 'Read the homes that wait for review', 'Because you are an admin. Without the owner\'s name or phone, and without approving.') : [])
     .join('');
   return shell({
     title: `Allow ${d.clientName} · EaseMyLease`, logo: LOGO, version: DESIGN, noindex: true, bare: true,
@@ -85,7 +89,7 @@ export function mountOAuthUi(app: Hono<{ Bindings: Env }>) {
         userId: actor.id,
         metadata: { email: actor.email },
         scope,
-        props: { userId: actor.id },
+        props: { userId: actor.id, review: actor.role === 'admin' && form.get('review') === 'on' },
       });
       approved.headers.set('Location', redirectTo);
       return new Response(null, { status: 302, headers: approved.headers });

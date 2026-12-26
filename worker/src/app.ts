@@ -154,7 +154,7 @@ app.get('/llms.txt', (c) =>
     return markdown(siteText(c.env.BASE_URL, results, hasMore));
   }),
 );
-app.get('/l/:page{.+\.md}', (c) =>
+app.get('/l/:page{.+\\.md}', (c) =>
   edgeCached(c, 60, async () => {
     try {
       const l = await L.getPublicListing(c.env, c.req.param('page').slice(0, -3));

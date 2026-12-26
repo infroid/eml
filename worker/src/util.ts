@@ -48,6 +48,27 @@ export function fromB64url(s: string) {
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }
 
+/** The bytes of a body, or null once it turns out longer than `max`: it is read in pieces, so an endless one is cut off early. */
+export async function readUpTo(body: ReadableStream<Uint8Array>, max: number) {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > max) {
+      reader.cancel().catch(() => {}); // not awaited: on one half of a cloned body it settles only with the other half
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) (out.set(c, off), (off += c.length));
+  return out;
+}
+
 /** Constant-time string compare, for secrets. */
 export function safeEqual(a: string, b: string) {
   const x = new TextEncoder().encode(a);

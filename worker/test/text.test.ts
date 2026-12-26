@@ -1,6 +1,6 @@
 // What a home looks like to readers that are not people: /llms.txt, the text copy and JSON-LD.
 import { describe, expect, it } from 'vitest';
-import { FULL, api, approve, completeListing, user } from './helpers';
+import { E, FULL, api, approve, completeListing, user } from './helpers';
 
 async function liveHome(overrides = {}) {
   const f = await user('friend@example.com');
@@ -37,6 +37,18 @@ describe('for AI apps', () => {
     const preview = (await api(owner.cookie, 'GET', `/l/${slug}/preview`)).text;
     expect(preview).not.toContain('ld+json');
     expect(preview).not.toContain('text/markdown');
+  });
+
+  it('keeps a portal link in one piece, whatever its address holds', async () => {
+    const { slug } = await liveHome({ portalLinks: [{ platform: 'nobroker', url: 'https://www.nobroker.in/a_b#[Other](https://other.example)\n## Heading' }] });
+    expect((await api(null, 'GET', `/l/${slug}.md`)).text).toContain('- NoBroker: https://www.nobroker.in/a_b#%5BOther%5D(https://other.example)##%20Heading\n');
+  });
+
+  it('opens the page, not the text copy, of a home whose name ends in "md"', async () => {
+    const { id } = await liveHome();
+    await E.DB.prepare("UPDATE listings SET slug = 'flat-md' WHERE id = ?").bind(id).run();
+    expect((await api(null, 'GET', '/l/flat-md')).headers.get('content-type')).toContain('text/html');
+    expect((await api(null, 'GET', '/l/flat-md.md')).headers.get('content-type')).toContain('text/markdown');
   });
 
   it('describes a live home to search engines', async () => {

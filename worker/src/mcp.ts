@@ -7,11 +7,11 @@ import { z } from 'zod';
 import { type Actor, type Env, HttpError } from './env';
 import { ListingInput, ListingPatch, SearchFilters, CATEGORIES, FURNISHING, SORTS } from './schemas';
 import {
-  archiveListing, createListing, getListingForActor, myListings, searchPublic, setAvailability, submitListing,
+  archiveListing, confirmStillAvailable, createListing, getListingForActor, myListings, searchPublic, setAvailability, submitListing,
   suggestRent, updateListing, waitingHomes, MAX_PHOTO_BYTES,
 } from './services/listings';
 import { addPhoto, deletePhoto } from './services/photos';
-import { fromB64url } from './util';
+import { fromB64url, readUpTo } from './util';
 
 type Result = { content: { type: 'text'; text: string }[]; isError?: boolean };
 const ok = (data: unknown): Result => ({ content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] });
@@ -28,7 +28,7 @@ const run = (fn: () => Promise<unknown>) => async (): Promise<Result> => {
   }
 };
 
-/** https only on every hop, and the body is read in chunks so an oversized or unbounded response is cut off early. */
+/** https only on every hop, and an oversized or unbounded response is cut off early. */
 async function fetchImage(url: string) {
   let u = new URL(url);
   let res: Response | null = null;
@@ -45,23 +45,9 @@ async function fetchImage(url: string) {
   if (!res || (res.status >= 300 && res.status < 400)) throw new HttpError(400, 'invalid_input', 'Too many redirects');
   if (!res.ok || !res.body) throw new HttpError(400, 'invalid_input', `Could not fetch image (HTTP ${res.status})`);
   if (Number(res.headers.get('content-length') ?? 0) > MAX_PHOTO_BYTES) throw new HttpError(413, 'too_large', 'Image is too large');
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.length;
-    if (total > MAX_PHOTO_BYTES) {
-      await reader.cancel();
-      throw new HttpError(413, 'too_large', 'Image is too large');
-    }
-    chunks.push(value);
-  }
-  const out = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) (out.set(c, off), (off += c.length));
-  return out;
+  const bytes = await readUpTo(res.body, MAX_PHOTO_BYTES);
+  if (!bytes) throw new HttpError(413, 'too_large', 'Image is too large');
+  return bytes;
 }
 
 export const READ = 'mcp:read', WRITE = 'mcp:write';
@@ -78,7 +64,8 @@ export const needs = (tool: unknown) => (Object.hasOwn(NEEDS, String(tool)) ? NE
 /** A home by its slug, its id, or the address of its page. */
 const homeKey = (s: string) => s.trim().replace(/^(https?:\/\/[^/]+)?\/l\//, '').replace(/[/?#].*$/, '').replace(/\.md$/, '');
 
-export function buildMcpServer(env: Env, actor: Actor | null, scopes: string[]) {
+/** `review`: the person allowed this app, by name, to read the homes that wait for review (oauth-ui.ts). */
+export function buildMcpServer(env: Env, actor: Actor | null, scopes: string[], review = false) {
   const server = new McpServer(
     { name: 'easymylease', title: 'EaseMyLease', version: '0.2.0', websiteUrl: env.BASE_URL },
     {
@@ -123,7 +110,7 @@ export function buildMcpServer(env: Env, actor: Actor | null, scopes: string[]) 
     'Everything about one home: size, rent, deposit, terms, amenities, photos and how to reach the owner. For your own home, in any state, also its private fields and what is still missing.',
     { home: z.string().describe('The slug, the id or the address of its page') }, read, async ({ home }) => {
       const { scope, listing } = await getListingForActor(env, actor, homeKey(home));
-      return { scope, listing: { ...listing, url: link(`/l/${listing.slug}${scope === 'owner' && listing.status !== 'published' ? '/preview' : ''}`), photos: listing.photos.map((p) => ({ ...p, url: link(p.url) })) } };
+      return { scope, listing: { ...listing, url: link(`/l/${listing.slug}${scope === 'owner' && (listing.status !== 'published' || listing.edit) ? '/preview' : ''}`), photos: listing.photos.map((p) => ({ ...p, url: link(p.url) })) } };
     });
 
   tool('fair_rent', 'Check a fair rent',
@@ -140,7 +127,7 @@ export function buildMcpServer(env: Env, actor: Actor | null, scopes: string[]) 
       rent: h.rental.expectedRent ?? null, photos: h.photos.length, updatedAt: h.updatedAt,
     })));
 
-  if (actor?.role === 'admin') {
+  if (actor?.role === 'admin' && review) {
     tool('waiting', 'Homes that wait for review',
       'For admins: the homes and changes that wait, oldest first, as they would look on the site, with the checks already done. Read only. Approving and sending back happen in the web app.',
       {}, read, async () => ({ review_at: link('/app/#/admin'), homes: await waitingHomes(env, me()) }));
@@ -172,8 +159,9 @@ export function buildMcpServer(env: Env, actor: Actor | null, scopes: string[]) 
     { home_id: z.string() }, mutate, ({ home_id }) => submitListing(env, me(), home_id));
 
   tool('set_status', 'Set the state of a home',
-    'Works at once on a home that was approved before: paused, rented, or available to open it again. "available" on a live home confirms that it is still free. Never publishes something new.',
-    { home_id: z.string(), to: z.enum(['available', 'paused', 'rented']) }, mutate, ({ home_id, to }) => setAvailability(env, me(), home_id, to));
+    'Works at once on a home that was approved before: paused, rented, or available to open it again. "still_free" answers the 30-day question on a live home (confirmDue) and never opens a closed one. Never publishes something new.',
+    { home_id: z.string(), to: z.enum(['available', 'still_free', 'paused', 'rented']) }, mutate,
+    ({ home_id, to }) => (to === 'still_free' ? confirmStillAvailable(env, me(), home_id) : setAvailability(env, me(), home_id, to)));
 
   tool('remove_home', 'Remove a home',
     'Takes the home off your list and off the site.',
@@ -183,8 +171,8 @@ export function buildMcpServer(env: Env, actor: Actor | null, scopes: string[]) 
 }
 
 /** Stateless: a fresh server and transport per request, JSON responses, no sessions to store. */
-export async function handleMcp(request: Request, env: Env, actor: Actor | null, scopes: string[]) {
-  const server = buildMcpServer(env, actor, scopes);
+export async function handleMcp(request: Request, env: Env, actor: Actor | null, scopes: string[], review = false) {
+  const server = buildMcpServer(env, actor, scopes, review);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
   return transport.handleRequest(request);

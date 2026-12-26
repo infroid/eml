@@ -5,6 +5,8 @@ import { type HomeView, type Row, areaOf, areaKind, cap, has, homeRows, inr, lon
 
 /** One line, whatever the owner typed: nothing in it can start a heading, a list or a link of its own. */
 const line = (s: unknown) => String(s ?? '').replace(/\s+/g, ' ').trim().replace(/([\\[\]<>`*_])/g, '\\$1').replace(/^(#+|[+-]|\d+[.)])(?=\s)/, '\\$1');
+/** An address as browsers write it, with no bracket that could start a link of its own. */
+const plainUrl = (s: string) => new URL(s).href.replace(/[[\]]/g, encodeURIComponent);
 const list = (rows: string[]) => rows.map((x) => `- ${x}`).join('\n');
 const section = (title: string, body: string) => (body ? `\n## ${title}\n\n${body}\n` : '');
 
@@ -23,7 +25,7 @@ export function homeText(h: HomeView, url: string) {
     ['Floor', has(u.floor) ? (has(u.totalFloors) ? `${u.floor} of ${u.totalFloors}` : u.floor) : null],
   ];
   const near = h.nearby.map((n) => [line(n.name), has(n.travelMinutes) ? `${n.travelMinutes} min` : '', has(n.distanceKm) ? `${n.distanceKm} km` : ''].filter(Boolean).join(', '));
-  const reach = [h.phone ? `Phone: ${line(h.phone)}` : '', ...h.portals.map((x) => `${x.name}: ${x.url}`), h.ask ? `Ask to visit or rent: ${at(h.ask)}` : '', `Page with photos: ${url}`].filter(Boolean);
+  const reach = [h.phone ? `Phone: ${line(h.phone)}` : '', ...h.portals.map((x) => `${x.name}: ${plainUrl(x.url)}`), h.ask ? `Ask to visit or rent: ${at(h.ask)}` : '', `Page with photos: ${url}`].filter(Boolean);
   return `# ${line(h.title)}
 
 ${h.open ? 'Open now.' : `${h.state ?? 'Not open'}.`} ${line(h.lead)}
