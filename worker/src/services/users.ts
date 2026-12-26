@@ -98,8 +98,8 @@ export async function setBlocked(env: Env, actor: Actor, userId: string, blocked
 
 const ROLE_ACTION = { admin: ['make_admin', 'remove_admin'], broker: ['make_partner', 'remove_partner'] } as const;
 /** The columns of `partners o`. Without a row a partner does both services and has named no fee. */
-const OFFER = 'COALESCE(o.registers, 1) AS registers, COALESCE(o.police, 1) AS police, o.fee_registration, o.fee_police, o.fee_both, o.includes';
-const offerOf = (o: any) => ({ registers: !!o.registers, police: !!o.police, fees: { registration: o.fee_registration, police: o.fee_police, both: o.fee_both }, includes: o.includes });
+const OFFER = 'COALESCE(o.registers, 1) AS registers, COALESCE(o.police, 1) AS police, o.fee_registration, o.fee_police, o.fee_both, COALESCE(o.charges, 0) AS charges, o.includes';
+const offerOf = (o: any) => ({ registers: !!o.registers, police: !!o.police, fees: { registration: o.fee_registration, police: o.fee_police, both: o.fee_both }, charges: !!o.charges, includes: o.includes });
 /** Everybody an owner can hand a service to, with what they do and ask for. */
 export async function allPartners(env: Env): Promise<Partner[]> {
   const { results } = await env.DB.prepare(`SELECT u.id, u.name, u.email, ${OFFER} FROM users u LEFT JOIN partners o ON o.user_id = u.id WHERE u.role = 'broker' AND u.disabled = 0 ORDER BY u.name`).all<any>();
@@ -111,11 +111,11 @@ export async function setOffer(env: Env, actor: Actor, userId: string, body: unk
   const p = await person(env, userId), o = Offer.safeParse(body);
   if (!o.success) throw new HttpError(400, 'invalid_input', o.error.issues[0].message, o.error.issues);
   if (p.role !== 'broker') throw new HttpError(409, 'not_partner', 'Make this person a partner first');
-  const { registers, police, fees, includes } = o.data;
+  const { registers, police, fees, charges, includes } = o.data;
   await env.DB.batch([
-    env.DB.prepare(`INSERT INTO partners (user_id, registers, police, fee_registration, fee_police, fee_both, includes, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-      ON CONFLICT (user_id) DO UPDATE SET registers = ?2, police = ?3, fee_registration = ?4, fee_police = ?5, fee_both = ?6, includes = ?7, updated_at = ?8`)
-      .bind(userId, registers ? 1 : 0, police ? 1 : 0, registers ? fees.registration : null, police ? fees.police : null, registers && police ? fees.both : null, includes || null, now()),
+    env.DB.prepare(`INSERT INTO partners (user_id, registers, police, fee_registration, fee_police, fee_both, charges, includes, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+      ON CONFLICT (user_id) DO UPDATE SET registers = ?2, police = ?3, fee_registration = ?4, fee_police = ?5, fee_both = ?6, charges = ?7, includes = ?8, updated_at = ?9`)
+      .bind(userId, registers ? 1 : 0, police ? 1 : 0, registers ? fees.registration : null, police ? fees.police : null, registers && police ? fees.both : null, registers && charges ? 1 : 0, includes || null, now()),
     record(env, actor, 'partner_services', userId),
   ]);
   return { ok: true };

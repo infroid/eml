@@ -36,7 +36,7 @@ export const closedBefore = () => new Date(Date.now() - 30 * 86_400_000).toISOSt
 interface Row extends PoliceRow {
   id: string; listing_id: string; status: Status; visit_on: string | null; visit_slot: string | null; visit_ok: number | null;
   wish: string; terms: string | null; partner_id: string | null; frozen: string | null; note: string | null; move_in: string | null;
-  created_at: string; updated_at: string; sent_at: string | null; registered_at: string | null; partner_name: string | null; partner_fee: number | null;
+  created_at: string; updated_at: string; sent_at: string | null; registered_at: string | null; partner_name: string | null; partner_fee: number | null; partner_charges: number | null;
   police_name: string | null; police_fee: number | null; police_note: string | null;
   owner_done: string | null; tenants_done: string | null; ended_at: string | null;
 }
@@ -96,7 +96,7 @@ async function dealNow(env: Env, c: Ctx, terms: Stored, lines?: Line[]): Promise
 }
 /** Changes with any word of the draft, also when we reword a clause, with any person in it, and with who registers it or tells the police and for how much. People agree to one version. */
 async function versionOf(c: Ctx, deal: Deal): Promise<string> {
-  const all = JSON.stringify([deal, complete(gapsOf(c, deal)) ? buildDraft(deal, false) : null, c.people.map((p) => p.email), c.r.partner_id, c.r.partner_fee, c.r.police_id ?? c.owner.id, c.r.police_fee]);
+  const all = JSON.stringify([deal, complete(gapsOf(c, deal)) ? buildDraft(deal, false) : null, c.people.map((p) => p.email), c.r.partner_id, c.r.partner_fee, c.r.partner_charges, c.r.police_id ?? c.owner.id, c.r.police_fee]);
   return b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(all))).slice(0, 22);
 }
 /** What keeps the draft from going to the tenants, by whose it is to fix. */
@@ -151,7 +151,7 @@ export async function getRental(env: Env, actor: Actor, id: string) {
   if (part === 'partner') {
     await log(env, actor, 'rental:open_sheet', r);
     const both = r.police_id === actor.id;
-    return { ...base, service, both, fee: r.partner_fee, policeFee: both ? r.police_fee : undefined, papers, partnerName: r.partner_name, mayFile, draft: frozen!.words.full, sheet: filingSheet(deal, both), how: filingSteps(deal.terms, both) };
+    return { ...base, service, both, fee: r.partner_fee, chargesIn: !!r.partner_charges, policeFee: both ? r.police_fee : undefined, papers, partnerName: r.partner_name, mayFile, draft: frozen!.words.full, sheet: filingSheet(deal, both), how: filingSteps(deal.terms, both) };
   }
 
   const drafting = ['chosen', 'reading', 'filing'].includes(r.status);
@@ -165,7 +165,7 @@ export async function getRental(env: Env, actor: Actor, id: string) {
   const inTouch = !r.ended_at && (!last || today() <= plusDays(last, CONTACT_DAYS)); // the owner's number is for the time of the stay
   const asked = r.status !== 'open'; // before that the owner knows who would like to visit, and no more
   return {
-    ...base, papers, partnerName: r.partner_name, partnerId: part === 'owner' ? r.partner_id : undefined, fee: r.partner_fee, police: drafting || (stay && !r.ended_at) ? await policeOf(env, actor, c, deal, terms, papers) : null, mayFile, version,
+    ...base, papers, partnerName: r.partner_name, partnerId: part === 'owner' ? r.partner_id : undefined, fee: r.partner_fee, chargesIn: !!r.partner_charges, police: drafting || (stay && !r.ended_at) ? await policeOf(env, actor, c, deal, terms, papers) : null, mayFile, version,
     lead: !!me?.lead, wish: parse(r.wish) as Wish, visit: r.visit_on ? { on: r.visit_on, slot: r.visit_slot, ok: r.visit_ok == null ? null : !!r.visit_ok } : null,
     people: people.map((p, i) => {
       const d = deal.tenants[i] ?? {}, mine = p.email === actor.email;
@@ -256,9 +256,9 @@ export async function myRentals(env: Env, actor: Actor) {
       const todo = stays && !r.ended_at ? openSteps(inPhase(await stepsOf(env, r), exit!.leaving ? 'out' : 'in'), JSON.parse(r.ticks), actor.id, part === 'owner') : 0;
       const police = r.status === 'registered' && !r.ended_at ? policeTurn(part, r) : null;
       const lines: number = movesIn(part) && !r.ended_at ? r.lines : 0;
-      const move = !!exit?.turn || todo > 0 || lines > 0 || !!police || (part === 'owner' ? r.status === 'sent' || r.status === 'chosen' || (r.status === 'open' && r.visit_ok == null) || (r.status === 'reading' && (!r.unread || r.asks > 0)) || (r.status === 'filing' && !r.partner_id)
+      const move = !!exit?.turn || todo > 0 || !!police || (part === 'owner' ? r.status === 'sent' || r.status === 'chosen' || (r.status === 'open' && r.visit_ok == null) || (r.status === 'reading' && (!r.unread || r.asks > 0)) || (r.status === 'filing' && !r.partner_id)
         : part === 'partner' ? true : part === 'invited' ? TO_ANSWER.includes(r.status) : (r.status === 'open' && !!r.lead) || (r.status === 'reading' && !r.agreed));
-      return { id: r.id, status: r.status as Status, part, yourMove: move, todo, police, lines, exit, listingId: r.listing_id, title: r.title, first: r.first, people: r.people, visitOn: r.visit_on, visitOk: r.visit_ok == null ? null : !!r.visit_ok, updatedAt: r.updated_at };
+      return { id: r.id, status: r.status as Status, part, turn: move, yourMove: move || lines > 0, todo, police, lines, exit, listingId: r.listing_id, title: r.title, first: r.first, people: r.people, visitOn: r.visit_on, visitOk: r.visit_ok == null ? null : !!r.visit_ok, updatedAt: r.updated_at };
     })),
   };
 }
@@ -294,7 +294,7 @@ const logIfChanged = (env: Env, a: Actor, action: string, r: { id: string; listi
 const conflict = () => new HttpError(409, 'conflict', 'This changed in the meantime. Here is how it stands now.');
 const laterThan = (t: string) => (now() > t ? now() : new Date(Date.parse(t) + 1).toISOString());
 
-type Set = Partial<Record<'status' | 'visit_on' | 'visit_slot' | 'visit_ok' | 'wish' | 'terms' | 'partner_id' | 'partner_fee' | 'frozen' | 'note' | 'sent_at' | 'registered_at' | 'move_in' | 'owner_done' | 'tenants_done' | 'ended_at', string | number | null>>;
+type Set = Partial<Record<'status' | 'visit_on' | 'visit_slot' | 'visit_ok' | 'wish' | 'terms' | 'partner_id' | 'partner_fee' | 'partner_charges' | 'frozen' | 'note' | 'sent_at' | 'registered_at' | 'move_in' | 'owner_done' | 'tenants_done' | 'ended_at', string | number | null>>;
 /** Moves the deal on from exactly the version that was read. What goes with it lands in the same batch, or not at all. */
 async function move(env: Env, actor: Actor, r: Row, action: string, set: Set, also: D1PreparedStatement[] = []) {
   const t = laterThan(r.updated_at), keys = Object.keys(set) as (keyof Set)[];
@@ -516,7 +516,7 @@ const steps: Record<string, Step> = {
   },
   async unchoose(env, actor, c) {
     need(c, 'owner', ['chosen', 'reading']);
-    await move(env, actor, c.r, 'unchoose', { status: 'sent', partner_id: null, partner_fee: null }, [readAgain(env, c.r.id), env.DB.prepare(`DELETE FROM police WHERE rental_id = ?1 AND ${NOW_IN('sent')}`).bind(c.r.id)]);
+    await move(env, actor, c.r, 'unchoose', { status: 'sent', partner_id: null, partner_fee: null, partner_charges: null }, [readAgain(env, c.r.id), env.DB.prepare(`DELETE FROM police WHERE rental_id = ?1 AND ${NOW_IN('sent')}`).bind(c.r.id)]);
   },
   async decline(env, actor, c, b) {
     need(c, 'owner', ['open', 'sent']);
@@ -529,7 +529,7 @@ const steps: Record<string, Step> = {
     if (!t.success) throw invalid(t.error.issues);
     const all = await allPartners(env), partner = pick(all, b.partner, 'registers'), police = pick(all, b.police, 'police'), fees = feesOf(partner, police);
     const { depositPaid: _, ...terms } = t.data; // what was paid stands in the record
-    await move(env, actor, c.r, 'terms', { terms: await seal(env, terms, inTerms(c.r.id)), partner_id: partner?.id ?? null, partner_fee: fees.registration }, [namePolice(env, c.r.id, police?.id ?? c.owner.id, fees.police), askAgain(env, c.r.id)]);
+    await move(env, actor, c.r, 'terms', { terms: await seal(env, terms, inTerms(c.r.id)), partner_id: partner?.id ?? null, partner_fee: fees.registration, partner_charges: fees.charges ? 1 : 0 }, [namePolice(env, c.r.id, police?.id ?? c.owner.id, fees.police), askAgain(env, c.r.id)]);
   },
   async share(env, actor, c) {
     need(c, 'owner', ['chosen']);

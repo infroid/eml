@@ -1,5 +1,6 @@
 // The record of payments: both sides write, both see everything, and nothing in it can go away unseen.
 import { describe, expect, it } from 'vitest';
+import { lineOf as sentence } from '../../web/src/words';
 import { sweepClosed } from '../src/services/papers';
 import { seal } from '../src/services/seal';
 import { E, api, approve, completeListing, user } from './helpers';
@@ -109,6 +110,16 @@ describe('the record of payments', () => {
     expect((await step(p.lead, p.id, 'line', { id: 'nothing', say: 'yes' })).status).toBe(404);
     expect((await step(p.owner, p.id, 'unpay', { id })).status).toBe(404); // there is no way to delete
     expect((await see(p.owner, p.id)).record.lines).toMatchObject([{ id, state: 'open' }]);
+  });
+
+  it('does not call a payment that waits an answer to the draft', async () => {
+    const p = await chosen(), said = async (who: Who) => sentence(await row(who, p.id));
+    await step(p.owner, p.id, 'share');
+    await step(p.lead, p.id, 'pay', { ...TOKEN, what: 'rent' });
+    expect(await said(p.owner)).toBe('Meera Kale is reading the draft. 1 payment waits for your answer.');
+    await step(p.lead, p.id, 'agree', { version: (await see(p.lead, p.id)).version });
+    await step(p.owner, p.id, 'pay', { ...REST, what: 'rent' });
+    expect(await said(p.lead)).toBe('You agreed. The others are still reading. 1 payment waits for your answer.');
   });
 
   it('two answers in the same moment: one wins, and nothing is said twice', async () => {

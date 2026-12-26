@@ -2,9 +2,9 @@ import type { Costs as Sums, Draft as Words, SheetPart } from '../../worker/src/
 import { inr } from '../../design/html';
 import { Button, Facts } from './ui';
 
-/** What it costs to register, as far as it can be known before the state's form says so. */
-export const Costs = ({ costs }: { costs: Sums }) => (
-  <div><Facts rows={[...costs.rows.map(([what, n]): [string, string] => [what, inr(n)]), ...(costs.rows.length > 1 ? [['Together', inr(costs.total)] as [string, string]] : [])]} />
+/** What it costs to register, as far as it can be known before the state's form says so. `part`: a broker pays this out of their fee. */
+export const Costs = ({ costs, part }: { costs: Sums; part?: boolean }) => (
+  <div><Facts rows={[...costs.rows.map(([what, n]): [string, string] => [what, inr(n)]), ...(costs.rows.length > 1 ? [[part ? 'Together, in the fee' : 'Together', inr(costs.total)] as [string, string]] : [])]} />
     <p class="eml-hint eml-gap">Our estimate from the rules of December 2026. The state’s office has the last word.</p></div>
 );
 

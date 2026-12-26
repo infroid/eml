@@ -39,7 +39,7 @@ everybody agreed ──► registration ──► agreement and number are here 
 | Ends | "It is registered", sent back, or taken back | "It is done" with a report, given back with a note, or somebody else is picked |
 
 - **Tenants say yes to a person, not to a service.** The draft names both brokers and their fees, so agreeing to it is the yes. If the owner picks somebody else after registration, each tenant is asked again, and that person sees nothing before.
-- **Fees:** an admin writes down what a partner said, under Waiting > People > Services and fees: a fee for each service, one for both, and what it includes. The owner sees it when picking, the tenants with the draft. A running agreement keeps the fee it started with. No money goes through the app. Fees of real partners live in the app, never in this repo.
+- **Fees:** an admin writes down what a partner said, under Waiting > People > Services and fees: a fee for each service, one for both, whether the stamp duty and the state’s charges are in it, and what else it includes. If they are in it, the form says that nothing comes on top. The owner sees it when picking, the tenants with the draft. A running agreement keeps the fee it started with. No money goes through the app. Fees of real partners live in the app, never in this repo.
 - **Outside Maharashtra, whoever only registers does not get what only the police ask for** (work, previous address, family member, police station). In Maharashtra the state's own form asks for it.
 - **An agreement added from elsewhere** has nobody named. The owner picks somebody, or adds the report under Papers.
 
