@@ -1,7 +1,9 @@
 import { type Actor, type Env, HttpError, type Role, type Via } from '../env';
 import { assertHumanAdmin } from '../permissions';
+import { Offer } from '../schemas';
 import { likeAny, now, uuid } from '../util';
 import { audit } from './audit';
+import type { Partner } from './fees';
 
 interface UserRow {
   id: string;
@@ -53,14 +55,14 @@ export async function listUsers(env: Env, actor: Actor, f: { q?: string; page?: 
   const { results } = await env.DB.prepare(
     `SELECT u.id, u.email, u.name, u.role, u.disabled, u.created_at, u.last_login_at,
        (SELECT COUNT(*) FROM listings l WHERE l.owner_id = u.id AND l.status != 'archived') AS homes,
-       (SELECT COUNT(*) FROM listings l WHERE l.owner_id = u.id AND l.status = 'published') AS live
-     FROM users u WHERE ${find.sql} ORDER BY u.created_at DESC, u.id LIMIT ? OFFSET ?`,
+       (SELECT COUNT(*) FROM listings l WHERE l.owner_id = u.id AND l.status = 'published') AS live, ${OFFER}
+     FROM users u LEFT JOIN partners o ON o.user_id = u.id WHERE ${find.sql} ORDER BY u.created_at DESC, u.id LIMIT ? OFFSET ?`,
   )
     .bind(...find.args, PAGE + 1, ((f.page ?? 1) - 1) * PAGE)
     .all<any>();
   return {
     hasMore: results.length > PAGE,
-    results: results.slice(0, PAGE).map((u) => ({ id: u.id, email: u.email, name: u.name, role: u.role as Role, blocked: !!u.disabled, homes: u.homes, live: u.live, createdAt: u.created_at, lastSeenAt: u.last_login_at })),
+    results: results.slice(0, PAGE).map((u) => ({ id: u.id, email: u.email, name: u.name, role: u.role as Role, blocked: !!u.disabled, homes: u.homes, live: u.live, createdAt: u.created_at, lastSeenAt: u.last_login_at, ...(u.role === 'broker' ? { offer: offerOf(u) } : {}) })),
   };
 }
 
@@ -95,6 +97,30 @@ export async function setBlocked(env: Env, actor: Actor, userId: string, blocked
 }
 
 const ROLE_ACTION = { admin: ['make_admin', 'remove_admin'], broker: ['make_partner', 'remove_partner'] } as const;
+/** The columns of `partners o`. Without a row a partner does both services and has named no fee. */
+const OFFER = 'COALESCE(o.registers, 1) AS registers, COALESCE(o.police, 1) AS police, o.fee_registration, o.fee_police, o.fee_both, o.includes';
+const offerOf = (o: any) => ({ registers: !!o.registers, police: !!o.police, fees: { registration: o.fee_registration, police: o.fee_police, both: o.fee_both }, includes: o.includes });
+/** Everybody an owner can hand a service to, with what they do and ask for. */
+export async function allPartners(env: Env): Promise<Partner[]> {
+  const { results } = await env.DB.prepare(`SELECT u.id, u.name, u.email, ${OFFER} FROM users u LEFT JOIN partners o ON o.user_id = u.id WHERE u.role = 'broker' AND u.disabled = 0 ORDER BY u.name`).all<any>();
+  return results.map((p) => ({ id: p.id, name: p.name ?? p.email, ...offerOf(p) }));
+}
+/** What a partner does and asks for. An agreement that is running keeps the fee its owner was shown. */
+export async function setOffer(env: Env, actor: Actor, userId: string, body: unknown) {
+  assertHumanAdmin(actor);
+  const p = await person(env, userId), o = Offer.safeParse(body);
+  if (!o.success) throw new HttpError(400, 'invalid_input', o.error.issues[0].message, o.error.issues);
+  if (p.role !== 'broker') throw new HttpError(409, 'not_partner', 'Make this person a partner first');
+  const { registers, police, fees, includes } = o.data;
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO partners (user_id, registers, police, fee_registration, fee_police, fee_both, includes, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+      ON CONFLICT (user_id) DO UPDATE SET registers = ?2, police = ?3, fee_registration = ?4, fee_police = ?5, fee_both = ?6, includes = ?7, updated_at = ?8`)
+      .bind(userId, registers ? 1 : 0, police ? 1 : 0, registers ? fees.registration : null, police ? fees.police : null, registers && police ? fees.both : null, includes || null, now()),
+    record(env, actor, 'partner_services', userId),
+  ]);
+  return { ok: true };
+}
+
 /** Name an admin or a partner broker, or make one a member again. A partner sees only the agreements an owner hands to them. */
 export async function setRole(env: Env, actor: Actor, userId: string, role: Role) {
   assertHumanAdmin(actor);

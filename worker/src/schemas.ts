@@ -192,6 +192,13 @@ export type Terms = z.infer<typeof Terms>;
 export const PAID_FOR = ['deposit', 'rent', 'other'] as const;
 export const Payment = z.strictObject({ what: z.enum(PAID_FOR), amount: money.min(1), on: day, by: z.enum(PAID_BY), ref: reference.optional(), note: words(200).optional() });
 export type Payment = z.infer<typeof Payment>;
+const fee = money.nullable().default(null);
+/** What a partner broker does and asks for. An admin writes it down as the broker said it. */
+export const Offer = z.strictObject({
+  registers: z.boolean(), police: z.boolean(),
+  fees: z.strictObject({ registration: fee, police: fee, both: fee }),
+  includes: words(200).nullable().default(null),
+}).refine((o) => o.registers || o.police, { path: ['registers'], message: 'Pick at least one service' });
 export const Registration = z.strictObject({ number: str(60).min(3), on: day });
 export const PAPER_KINDS = ['agreement', 'index2', 'police', 'other'] as const;
 export type PaperKind = (typeof PAPER_KINDS)[number];

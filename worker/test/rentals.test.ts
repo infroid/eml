@@ -477,7 +477,7 @@ describe('switched off', () => {
 describe('partners', () => {
   it('are named by an admin, and an admin is not turned into one by accident', async () => {
     const p = await people();
-    expect((await api(p.owner.cookie, 'GET', '/api/partners')).json).toEqual([{ id: p.partner.actor.id, name: 'Nikhil Papers' }]);
+    expect((await api(p.owner.cookie, 'GET', '/api/partners')).json).toMatchObject([{ id: p.partner.actor.id, name: 'Nikhil Papers', registers: true, police: true }]);
     expect((await post(p.owner, `/api/admin/users/${p.other.actor.id}/role`, { role: 'broker' })).status).toBe(403);
     expect((await post(p.admin, `/api/admin/users/${p.partner.actor.id}/role`, { role: 'admin' })).json.error).toBe('has_role');
     const h = (await api(p.admin.cookie, 'GET', '/api/admin/history')).json.results;

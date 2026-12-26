@@ -16,10 +16,11 @@ const cleanName = (s: string) => `${s.replace(/\.pdf$/i, '').replace(/[^\p{L}\p{
 const missing = () => new HttpError(404, 'not_found', 'This paper is not here, or it is not yours to open');
 
 export async function addPaper(env: Env, actor: Actor, rentalId: string, bytes: Uint8Array, meta: { kind?: string; name?: string }) {
-  const { rental, mayAdd } = await paperRights(env, actor, rentalId);
+  const { rental, mayAdd, only } = await paperRights(env, actor, rentalId);
   if (!mayAdd) throw new HttpError(403, 'not_yours', 'Papers are added by whoever files the agreement, or by the owner');
   const kind = PAPER_KINDS.find((k) => k === meta.kind) as PaperKind | undefined;
   if (!kind) throw new HttpError(400, 'invalid_input', 'Say which paper this is');
+  if (only && kind !== only) throw new HttpError(403, 'not_yours', 'Only the police report is yours to add');
   if (bytes.length > MAX_PAPER_BYTES) throw new HttpError(413, 'too_large', `This file is over ${MAX_PAPER_BYTES / 1024 / 1024} MB`);
   if (!isPdf(bytes)) throw new HttpError(400, 'invalid_input', 'Only PDF files');
   const id = uuid(), key = keyOf(rentalId, id);
@@ -40,8 +41,8 @@ export async function addPaper(env: Env, actor: Actor, rentalId: string, bytes: 
 }
 
 export async function readPaper(env: Env, actor: Actor, rentalId: string, id: string) {
-  const { rental, mayOpen } = await paperRights(env, actor, rentalId);
-  const row = mayOpen ? await env.DB.prepare('SELECT name FROM papers WHERE id = ? AND rental_id = ?').bind(id, rentalId).first<{ name: string }>() : null;
+  const { rental, mayOpen, only } = await paperRights(env, actor, rentalId);
+  const row = mayOpen ? await env.DB.prepare('SELECT name FROM papers WHERE id = ?1 AND rental_id = ?2 AND (?3 IS NULL OR kind = ?3)').bind(id, rentalId, only).first<{ name: string }>() : null;
   const key = keyOf(rentalId, id);
   const sealed = row ? await env.MEDIA.get(key, 'arrayBuffer') : null;
   if (!row || !sealed) throw missing();
@@ -50,12 +51,12 @@ export async function readPaper(env: Env, actor: Actor, rentalId: string, id: st
   return { name: row.name, bytes };
 }
 
-/** The owner removes any paper. Whoever files it can take back what they added themselves, while they are filing. */
+/** The owner removes any paper. A partner can take back what they added themselves, while that service is theirs to do. */
 export async function deletePaper(env: Env, actor: Actor, rentalId: string, id: string) {
-  const { rental, part, mayAdd } = await paperRights(env, actor, rentalId);
+  const { rental, part, mayAdd, only } = await paperRights(env, actor, rentalId);
   if (!mayAdd) throw missing();
   const [res] = await env.DB.batch([
-    env.DB.prepare('DELETE FROM papers WHERE id = ?1 AND rental_id = ?2 AND (?3 = 1 OR added_by = ?4)').bind(id, rentalId, part === 'owner' ? 1 : 0, actor.id),
+    env.DB.prepare('DELETE FROM papers WHERE id = ?1 AND rental_id = ?2 AND (?3 = 1 OR added_by = ?4) AND (?5 IS NULL OR kind = ?5)').bind(id, rentalId, part === 'owner' ? 1 : 0, actor.id, only),
     env.DB.prepare("INSERT INTO audit (at, actor_id, via, action, listing_id, detail) SELECT ?, ?, ?, 'rental:remove_paper', ?, ? WHERE changes() > 0").bind(now(), actor.id, actor.via, rental.listing_id, JSON.stringify({ rental: rentalId, paper: id })),
   ]);
   if (!res.meta.changes) throw missing();

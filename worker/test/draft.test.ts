@@ -146,13 +146,20 @@ describe('the draft', () => {
     expect(buildDraft(deal, false).signers).toEqual([]); // Maharashtra signs on the state's site
   });
   it('gives the filer every field, in full, and the steps of that state', () => {
-    const s = filingSheet(deal);
+    const s = filingSheet(deal, true);
     expect(s.map((x) => x.title)).toEqual(['Property', 'Terms', 'Owner (licensor)', 'Tenant 1 (licensee)', 'Tenant 2 (licensee)', 'Witnesses']);
     expect(Object.fromEntries(s[4].rows)).toMatchObject({ PAN: 'KLMPR9876Z', 'Previous address': 'Same as permanent', 'Family member': 'Leela Kale, 58, Mother', 'Permanent address: police station': 'Shivajinagar' });
-    for (const { state } of LAWS) expect(JSON.stringify([filingSheet({ ...deal, terms: inState(state) }), filingSteps(inState(state))]), state).not.toMatch(/undefined|null|NaN|false/);
-    expect(filingSteps(TERMS)).toMatchObject({ number: 'Registration number', link: [expect.stringContaining('igrmaharashtra.gov.in'), expect.any(String)] });
-    expect(filingSteps(inState('Goa')).steps.join(' ')).toMatch(/₹500.*two witnesses.*Form I within 5 days/);
-    expect(filingSteps(inState('Tamil Nadu')).steps.join(' ')).toContain('tenancy.tn.gov.in');
+    for (const { state } of LAWS) expect(JSON.stringify([filingSheet({ ...deal, terms: inState(state) }, true), filingSteps(inState(state), true)]), state).not.toMatch(/undefined|null|NaN|false/);
+    expect(filingSteps(TERMS, true)).toMatchObject({ number: 'Registration number', link: [expect.stringContaining('igrmaharashtra.gov.in'), expect.any(String)] });
+    expect(filingSteps(inState('Goa'), true).steps.join(' ')).toMatch(/₹500.*two witnesses.*Form I within 5 days/);
+    expect(filingSteps(inState('Tamil Nadu'), true).steps.join(' ')).toContain('tenancy.tn.gov.in');
+  });
+  it('leaves out what only the police want for a broker who only registers, except where the state’s site asks for it', () => {
+    const tenant = (state: string) => filingSheet({ ...deal, terms: inState(state) }, false).find((x) => x.title.startsWith('Tenant 1'))!.rows.map(([k]) => k);
+    expect(tenant('Maharashtra')).toEqual(expect.arrayContaining(['Work', 'Previous address', 'Family member', 'Permanent address: police station']));
+    expect(tenant('Goa')).toContain('PAN');
+    expect(tenant('Goa').join()).not.toMatch(/Work|Previous|Family|police/);
+    expect(filingSteps(inState('Goa'), false).steps.join(' ')).not.toContain('Form I');
   });
 });
 

@@ -2,22 +2,25 @@
 //
 //   open ──► sent ──► chosen ──► reading ──► filing ──► registered
 //   tenant   owner     owner      tenants     partner or owner
-//   asks     looks     writes     agree       files, adds the papers
+//   asks     looks     writes     agree       files, adds the papers     then the police: services/police.ts
 //
 // Any of them can end in `closed`. Who may look is decided by partIn (permissions.ts), and every move below names the
 // states it starts from, in the UPDATE itself, so two people acting at once cannot both win.
 import SITE from '../../../site/site.config.json';
 import { type Actor, type Env, HttpError } from '../env';
-import { type Part, assertInPerson, partIn } from '../permissions';
+import { type Part, assertInPerson, partIn, serviceOf } from '../permissions';
 import { type Details, Email, Payment, Registration, Terms, Visit, Wish } from '../schemas';
 import { b64url, now, uuid } from '../util';
 import { openDetails, readDetails } from './details';
 import { type Deal, type Draft, buildDraft, cautionsIn, costs, differencesFrom, filingSheet, filingSteps, gapsIn, gapsInTerms, problemsIn } from './draft';
 import { parse, workingRow } from './edits';
+import { type Partner, feesOf } from './fees';
 import { stateOfPin } from './law';
 import type { ListingRow } from './listings';
 import { type Tick, copyPlan, editSteps, moveInFor, openSteps, ownStep, stepsOf } from './move-in';
+import { type PoliceRow, allowed, namePolice, openPolice, policeSheet, policeState, policeSteps, withBroker } from './police';
 import { agreementsOn, seal, unseal } from './seal';
+import { allPartners } from './users';
 
 export type Status = 'open' | 'sent' | 'chosen' | 'reading' | 'filing' | 'registered' | 'closed';
 export const MAX_TENANTS = 6;
@@ -26,12 +29,13 @@ export const MAX_ASKS = 5;
 /** A request that came to nothing stays readable this long, then services/papers.ts sweeps it away. */
 export const closedBefore = () => new Date(Date.now() - 30 * 86_400_000).toISOString();
 
-interface Row {
+interface Row extends PoliceRow {
   id: string; listing_id: string; status: Status; visit_on: string | null; visit_slot: string | null; visit_ok: number | null;
   wish: string; terms: string | null; partner_id: string | null; frozen: string | null; note: string | null; move_in: string | null;
-  created_at: string; updated_at: string; sent_at: string | null; registered_at: string | null; partner_name: string | null;
+  created_at: string; updated_at: string; sent_at: string | null; registered_at: string | null; partner_name: string | null; partner_fee: number | null;
+  police_name: string | null; police_fee: number | null; police_note: string | null;
 }
-interface Person { email: string; lead: number; state: 'invited' | 'joined'; agreed: string | null; note: string | null; user_id: string | null; name: string | null; sealed: string | null }
+interface Person { email: string; lead: number; state: 'invited' | 'joined'; agreed: string | null; note: string | null; user_id: string | null; name: string | null; sealed: string | null; police_ok: string | null }
 /** The terms as stored, with what was written down when it was registered and since. */
 type Stored = Terms & { registration?: { number: string; on: string }; payments?: (Payment & { id: string })[] };
 export const MAX_PAYMENTS = 200;
@@ -47,10 +51,17 @@ const inTerms = (id: string) => `terms:${id}`, inFrozen = (id: string) => `froze
 
 // ---------- reading ----------
 
+/** Who tells the police, from `police v` and `users q`. */
+const POLICE = "v.who_id AS police_id, v.state AS police_state, (q.role = 'broker' AND q.disabled = 0) AS police_able";
+const brokersOf = (r: PoliceRow & { partner_id: string | null; status: string }) => ({ partnerId: r.partner_id, status: r.status, policeId: r.police_id, policeState: r.police_state });
+
 /** The deal and the actor's part in it. Somebody without a part gets the same 404 as for a deal that does not exist. */
 async function load(env: Env, actor: Actor, id: string): Promise<Ctx> {
   assertInPerson(actor);
-  const r = await env.DB.prepare('SELECT r.*, p.name AS partner_name FROM rentals r LEFT JOIN users p ON p.id = r.partner_id WHERE r.id = ?').bind(id).first<Row>();
+  const r = await env.DB.prepare(
+    `SELECT r.*, COALESCE(p.name, p.email) AS partner_name, ${POLICE}, v.fee AS police_fee, v.note AS police_note, COALESCE(q.name, q.email) AS police_name
+     FROM rentals r LEFT JOIN users p ON p.id = r.partner_id LEFT JOIN police v ON v.rental_id = r.id LEFT JOIN users q ON q.id = v.who_id WHERE r.id = ?`,
+  ).bind(id).first<Row>();
   if (!r) throw gone();
   const [home, people] = await env.DB.batch([
     env.DB.prepare('SELECT l.*, u.name AS owner_name FROM listings l JOIN users u ON u.id = l.owner_id WHERE l.id = ?').bind(r.listing_id),
@@ -59,7 +70,7 @@ async function load(env: Env, actor: Actor, id: string): Promise<Ctx> {
   const row = home.results[0] as ListingRow & { owner_name: string | null };
   const list = people.results as unknown as Person[];
   const me = list.find((p) => p.email === actor.email);
-  const part = partIn(actor, { ownerId: row.owner_id, partnerId: r.partner_id, status: r.status }, me);
+  const part = partIn(actor, { ownerId: row.owner_id, ...brokersOf(r) }, me);
   // Until a visit is asked for or the request is sent, an unfinished request is the tenant's own business.
   if (!part || (part === 'owner' && r.status === 'open' && !r.visit_on)) throw gone();
   return { r, home: workingRow(row), owner: { id: row.owner_id, name: row.owner_name }, people: list, part, me };
@@ -74,9 +85,9 @@ async function dealNow(env: Env, c: Ctx, terms: Stored): Promise<Deal> {
   const [owner, ...tenants] = await Promise.all([readDetails(env, c.owner.id), ...c.people.map((p) => detailsOf(env, p))]);
   return { terms: agreed, owner: owner ?? {}, tenants: tenants.map((d) => d ?? {}) };
 }
-/** Changes with any word of the draft, also when we reword a clause, with any person in it and with whoever files it. People agree to one version. */
+/** Changes with any word of the draft, also when we reword a clause, with any person in it, and with who registers it or tells the police and for how much. People agree to one version. */
 async function versionOf(c: Ctx, deal: Deal): Promise<string> {
-  const all = JSON.stringify([deal, complete(gapsOf(c, deal)) ? buildDraft(deal, false) : null, c.people.map((p) => p.email), c.r.partner_id]);
+  const all = JSON.stringify([deal, complete(gapsOf(c, deal)) ? buildDraft(deal, false) : null, c.people.map((p) => p.email), c.r.partner_id, c.r.partner_fee, c.r.police_id ?? c.owner.id, c.r.police_fee]);
   return b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(all))).slice(0, 22);
 }
 /** What keeps the draft from going to the tenants, by whose it is to fix. */
@@ -106,16 +117,20 @@ export async function getRental(env: Env, actor: Actor, id: string) {
   const base = { id: r.id, status: r.status, part, home: homeOf(home), updatedAt: r.updated_at, note: r.note, ownerName: c.owner.name, leadName: lead?.name ?? null };
   if (part === 'invited') return base;
 
-  const terms = await termsOf(env, r);
-  const papers = part === 'partner' || part === 'owner' || r.status === 'registered'
-    ? (await env.DB.prepare('SELECT id, kind, name, bytes, added_by, created_at FROM papers WHERE rental_id = ? ORDER BY created_at').bind(id).all<any>()).results.map((p) => ({ id: p.id, kind: p.kind, name: p.name, bytes: p.bytes, at: p.created_at, mine: p.added_by === actor.id }))
-    : [];
+  const terms = await termsOf(env, r), service = serviceOf(actor, brokersOf(r));
+  if (part === 'partner' && service === 'police') {
+    await log(env, actor, 'rental:open_sheet', r);
+    const { rent: _, deposit: __, ...where } = base.home;
+    return { ...base, home: where, service, fee: r.police_fee, papers: (await papersOf(env, actor, id)).filter((p) => p.kind === 'police'), ...sheetForPolice(c, await dealNow(env, c, terms), terms) };
+  }
+  const papers = part === 'partner' || part === 'owner' || r.status === 'registered' ? await papersOf(env, actor, id) : [];
   const mayFile = r.status === 'filing' && (part === 'partner' || (part === 'owner' && !r.partner_id));
   const frozen = r.status === 'filing' && r.frozen ? await unseal<Frozen>(env, r.frozen, inFrozen(id)) : null;
   const deal = frozen?.deal ?? (await dealNow(env, c, terms));
   if (part === 'partner') {
     await log(env, actor, 'rental:open_sheet', r);
-    return { ...base, papers, partnerName: r.partner_name, mayFile, draft: frozen!.words.full, sheet: filingSheet(deal), how: filingSteps(deal.terms) };
+    const both = r.police_id === actor.id;
+    return { ...base, service, both, fee: r.partner_fee, papers, partnerName: r.partner_name, mayFile, draft: frozen!.words.full, sheet: filingSheet(deal, both), how: filingSteps(deal.terms, both) };
   }
 
   const drafting = ['chosen', 'reading', 'filing'].includes(r.status);
@@ -127,7 +142,7 @@ export async function getRental(env: Env, actor: Actor, id: string) {
   const moveIn = r.status === 'registered' && movesIn(part) ? await moveInOf(env, actor, c, deal, terms) : null;
   const asked = r.status !== 'open'; // before that the owner knows who would like to visit, and no more
   return {
-    ...base, papers, partnerName: r.partner_name, partnerId: part === 'owner' ? r.partner_id : undefined, mayFile, version,
+    ...base, papers, partnerName: r.partner_name, partnerId: part === 'owner' ? r.partner_id : undefined, fee: r.partner_fee, police: drafting || r.status === 'registered' ? await policeOf(env, actor, c, deal, terms, papers) : null, mayFile, version,
     lead: !!me?.lead, wish: parse(r.wish) as Wish, visit: r.visit_on ? { on: r.visit_on, slot: r.visit_slot, ok: r.visit_ok == null ? null : !!r.visit_ok } : null,
     people: people.map((p, i) => {
       const d = deal.tenants[i] ?? {}, mine = p.email === actor.email;
@@ -142,7 +157,30 @@ export async function getRental(env: Env, actor: Actor, id: string) {
     moveIn, gaps: part === 'owner' ? gaps : null, costs: part === 'owner' && drafting ? costs(terms) : null,
     differences: readable || (part === 'owner' && drafting) ? differences(home, deal.terms) : [], cautions: part === 'owner' && drafting ? cautionsIn(deal.terms) : [],
     draft: frozen ? (mayFile ? frozen.words.full : frozen.words.hidden) : readable ? buildDraft(deal, false) : null,
-    sheet: mayFile ? filingSheet(deal) : null, how: mayFile ? filingSteps(deal.terms) : null,
+    sheet: mayFile ? filingSheet(deal, !withBroker(r, c.owner.id)) : null, how: mayFile ? filingSteps(deal.terms, !withBroker(r, c.owner.id)) : null,
+  };
+}
+
+const papersOf = async (env: Env, actor: Actor, id: string) =>
+  (await env.DB.prepare('SELECT id, kind, name, bytes, added_by, created_at FROM papers WHERE rental_id = ? ORDER BY created_at').bind(id).all<any>()).results.map((p) => ({ id: p.id, kind: p.kind as string, name: p.name, bytes: p.bytes, at: p.created_at, mine: p.added_by === actor.id }));
+
+/** For the person who tells the police. Somebody who was added later is on it once they have said yes too. */
+function sheetForPolice(c: Ctx, deal: Deal, { registration, premises }: Stored) {
+  const at = { ...placeOf(c.home), ...premises }, tenants = deal.tenants.filter((_, i) => allowed(c.people[i].police_ok, c.r.police_id));
+  return { sheet: policeSheet({ ...deal, terms: { ...deal.terms, premises: at } }, tenants, registration), how: policeSteps(at.state) };
+}
+/** Who tells the police and how far that is, for the owner and the tenants. The owner gets the sheet when it is theirs to do. */
+async function policeOf(env: Env, actor: Actor, c: Ctx, deal: Deal, terms: Stored, papers: { kind: string }[]) {
+  const { r, part, me } = c, broker = withBroker(r, c.owner.id), owner = part === 'owner';
+  const state = policeState(r, c.owner.id, papers.some((p) => p.kind === 'police'));
+  const base = { state, who: r.police_id, name: broker ? r.police_name : null, fee: r.police_fee };
+  if (!owner) return { ...base, allowed: allowed(me?.police_ok, r.police_id) };
+  const doing = !broker && state === 'open';
+  if (doing) await log(env, actor, 'rental:open_sheet', r);
+  return {
+    ...base, note: state !== 'returned' ? null : r.police_state === 'returned' ? r.police_note : `${r.police_name} is not a partner any more.`,
+    waiting: state === 'picked' ? c.people.flatMap((p, i) => (allowed(p.police_ok, r.police_id) ? [] : [deal.tenants[i]?.name ?? p.name ?? p.email])) : [],
+    ...(doing ? sheetForPolice(c, deal, terms) : {}),
   };
 }
 
@@ -162,12 +200,13 @@ export async function myRentals(env: Env, actor: Actor) {
   assertInPerson(actor);
   if (!agreementsOn(env)) return { on: false, owns: false, results: [] };
   const { results } = await env.DB.prepare(
-    `SELECT r.id, r.status, r.visit_on, r.visit_ok, r.partner_id, r.note, r.updated_at, r.registered_at, r.move_in, l.id AS listing_id, l.title, l.slug, l.owner_id, me.state, me.lead, me.agreed,
+    `SELECT r.id, r.status, r.visit_on, r.visit_ok, r.partner_id, r.note, r.updated_at, r.registered_at, r.move_in, l.id AS listing_id, l.title, l.slug, l.owner_id, me.state, me.lead, me.agreed, me.police_ok, ${POLICE},
+       EXISTS (SELECT 1 FROM papers x WHERE x.rental_id = r.id AND x.kind = 'police') AS report,
        (SELECT COUNT(*) FROM rental_people x WHERE x.rental_id = r.id) AS people, (SELECT COUNT(*) FROM rental_people x WHERE x.rental_id = r.id AND x.agreed IS NULL) AS unread, (SELECT COUNT(*) FROM rental_people x WHERE x.rental_id = r.id AND x.note IS NOT NULL) AS asks,
        (SELECT COALESCE(CASE x.state WHEN 'joined' THEN u.name END, x.email) FROM rental_people x LEFT JOIN users u ON u.email = x.email WHERE x.rental_id = r.id ORDER BY x.lead DESC, x.created_at LIMIT 1) AS first,
        (SELECT json_group_array(json_object('step_id', t.step_id, 'user_id', t.user_id)) FROM move_ticks t WHERE t.rental_id = r.id) AS ticks
-     FROM rentals r JOIN listings l ON l.id = r.listing_id LEFT JOIN rental_people me ON me.rental_id = r.id AND me.email = ?1
-     WHERE (me.email IS NOT NULL OR (l.owner_id = ?2 AND (r.status != 'open' OR r.visit_on IS NOT NULL)) OR (r.partner_id = ?2 AND r.status = 'filing' AND ?3 = 'broker'))
+     FROM rentals r JOIN listings l ON l.id = r.listing_id LEFT JOIN rental_people me ON me.rental_id = r.id AND me.email = ?1 LEFT JOIN police v ON v.rental_id = r.id LEFT JOIN users q ON q.id = v.who_id
+     WHERE (me.email IS NOT NULL OR (l.owner_id = ?2 AND (r.status != 'open' OR r.visit_on IS NOT NULL)) OR (?3 = 'broker' AND ((r.partner_id = ?2 AND r.status = 'filing') OR (v.who_id = ?2 AND v.state = 'open' AND r.status = 'registered'))))
        AND (r.status != 'closed' OR r.updated_at > ?4)
      ORDER BY r.updated_at DESC LIMIT 100`,
   ).bind(actor.email, actor.id, actor.role, closedBefore()).all<any>();
@@ -175,20 +214,35 @@ export async function myRentals(env: Env, actor: Actor) {
   return {
     on: true, owns: !!owns,
     results: await Promise.all(results.map(async (r) => {
-      const part = partIn(actor, { ownerId: r.owner_id, partnerId: r.partner_id, status: r.status }, r.state ? { state: r.state } : undefined)!;
+      const part = partIn(actor, { ownerId: r.owner_id, ...brokersOf(r) }, r.state ? { state: r.state } : undefined)!;
       const todo = r.status === 'registered' && movesIn(part) ? openSteps(await stepsOf(env, r), JSON.parse(r.ticks), actor.id, part === 'owner') : 0;
-      const move = todo > 0 || (part === 'owner' ? r.status === 'sent' || r.status === 'chosen' || (r.status === 'open' && r.visit_ok == null) || (r.status === 'reading' && (!r.unread || r.asks > 0)) || (r.status === 'filing' && !r.partner_id)
+      const police = r.status === 'registered' ? policeTurn(part, r) : null;
+      const move = todo > 0 || !!police || (part === 'owner' ? r.status === 'sent' || r.status === 'chosen' || (r.status === 'open' && r.visit_ok == null) || (r.status === 'reading' && (!r.unread || r.asks > 0)) || (r.status === 'filing' && !r.partner_id)
         : part === 'partner' ? true : part === 'invited' ? TO_ANSWER.includes(r.status) : (r.status === 'open' && !!r.lead) || (r.status === 'reading' && !r.agreed));
-      return { id: r.id, status: r.status as Status, part, yourMove: move, todo, listingId: r.listing_id, title: r.title, first: r.first, people: r.people, visitOn: r.visit_on, visitOk: r.visit_ok == null ? null : !!r.visit_ok, updatedAt: r.updated_at };
+      return { id: r.id, status: r.status as Status, part, yourMove: move, todo, police, listingId: r.listing_id, title: r.title, first: r.first, people: r.people, visitOn: r.visit_on, visitOk: r.visit_ok == null ? null : !!r.visit_ok, updatedAt: r.updated_at };
     })),
   };
 }
 
-/** Partner brokers an owner can hand an agreement to. */
+/** Is it this person's turn in telling the police? `do` it, `allow` somebody to have your details, or it was `returned`. */
+function policeTurn(part: Part, r: PoliceRow & { owner_id: string; report: number; state: string | null; police_ok: string | null }) {
+  const state = policeState(r, r.owner_id, !!r.report);
+  if (part === 'partner' || (part === 'owner' && state === 'open' && !withBroker(r, r.owner_id))) return 'do';
+  if (part === 'owner' && state === 'returned') return 'returned';
+  return part === 'tenant' && (state === 'picked' || state === 'open') && !allowed(r.police_ok, r.police_id) ? 'allow' : null;
+}
+
+/** Partner brokers an owner can pick, with the services each one does and what they ask for them. */
 export async function partners(env: Env, actor: Actor) {
   assertInPerson(actor);
-  const { results } = await env.DB.prepare("SELECT id, name, email FROM users WHERE role = 'broker' AND disabled = 0 ORDER BY name").all<{ id: string; name: string | null; email: string }>();
-  return results.map((p) => ({ id: p.id, name: p.name ?? p.email }));
+  return allPartners(env);
+}
+/** The partner behind an id the owner picked for a service, or nobody: then the owner does it. */
+function pick(all: Partner[], id: unknown, does: 'registers' | 'police'): Partner | null {
+  if (!id) return null;
+  const found = all.find((p) => p.id === String(id) && p[does]);
+  if (!found) throw new HttpError(400, 'invalid_input', 'This partner is not available for that any more. Pick another one.');
+  return found;
 }
 
 // ---------- writing ----------
@@ -201,7 +255,7 @@ const logIfChanged = (env: Env, a: Actor, action: string, r: { id: string; listi
 const conflict = () => new HttpError(409, 'conflict', 'This changed in the meantime. Here is how it stands now.');
 const laterThan = (t: string) => (now() > t ? now() : new Date(Date.parse(t) + 1).toISOString());
 
-type Set = Partial<Record<'status' | 'visit_on' | 'visit_slot' | 'visit_ok' | 'wish' | 'terms' | 'partner_id' | 'frozen' | 'note' | 'sent_at' | 'registered_at' | 'move_in', string | number | null>>;
+type Set = Partial<Record<'status' | 'visit_on' | 'visit_slot' | 'visit_ok' | 'wish' | 'terms' | 'partner_id' | 'partner_fee' | 'frozen' | 'note' | 'sent_at' | 'registered_at' | 'move_in', string | number | null>>;
 /** Moves the deal on from exactly the version that was read. What goes with it lands in the same batch, or not at all. */
 async function move(env: Env, actor: Actor, r: Row, action: string, set: Set, also: D1PreparedStatement[] = []) {
   const t = laterThan(r.updated_at), keys = Object.keys(set) as (keyof Set)[];
@@ -283,16 +337,20 @@ export async function addExisting(env: Env, actor: Actor, body: Record<string, a
   return { id };
 }
 
+/** The home as its listing describes it, in the words of an agreement. */
+function placeOf(h: ListingRow): NonNullable<Terms['premises']> {
+  const d = parse(h.data), state = SITE.cities.find((x) => x.name.toLowerCase() === h.city?.toLowerCase())?.state ?? stateOfPin(d.location?.pincode);
+  return Object.fromEntries(Object.entries({
+    flat: parse(h.private).flatNumber, floor: d.unit?.floor, building: h.society, areaSqft: d.unit?.carpetAreaSqft ? Math.round(d.unit.carpetAreaSqft) : null, address: d.location?.line || [h.society, h.locality, h.city].filter(Boolean).join(', '), district: h.city, state, pincode: d.location?.pincode,
+  }).filter(([, v]) => v !== undefined && v !== null && v !== ''));
+}
+
 /** What we know about the home already, and what the last agreement on it said: a first draft of the terms. */
 async function startingTerms(env: Env, c: Ctx): Promise<Terms> {
-  const d = parse(c.home.data), flat = parse(c.home.private).flatNumber, wish = parse(c.r.wish) as Wish;
+  const d = parse(c.home.data), wish = parse(c.r.wish) as Wish, known = placeOf(c.home);
   const last = await env.DB.prepare("SELECT id, terms FROM rentals WHERE listing_id = ? AND id != ? AND terms IS NOT NULL ORDER BY updated_at DESC LIMIT 1").bind(c.home.id, c.r.id).first<{ id: string; terms: string }>();
   const old: Terms = last ? await unseal<Stored>(env, last.terms, inTerms(last.id)).catch(() => ({})) : {};
-  const state = SITE.cities.find((x) => x.name.toLowerCase() === c.home.city?.toLowerCase())?.state ?? stateOfPin(d.location?.pincode);
   const tenantsPay = d.rental?.maintenanceIncluded !== true && !!d.rental?.maintenanceMonthly;
-  const known = Object.fromEntries(Object.entries({
-    flat, floor: d.unit?.floor, building: c.home.society, areaSqft: d.unit?.carpetAreaSqft ? Math.round(d.unit.carpetAreaSqft) : null, address: d.location?.line || [c.home.society, c.home.locality, c.home.city].filter(Boolean).join(', '), district: c.home.city, state, pincode: d.location?.pincode,
-  }).filter(([, v]) => v !== undefined && v !== null && v !== ''));
   const draft = {
     months: 11, dueDay: 5, notice: 1, lockIn: 0, maintenanceBy: tenantsPay ? 'tenant' : 'owner', ...(tenantsPay ? { maintenance: d.rental.maintenanceMonthly } : {}), costsBy: 'both', depositBy: 'bank', refundDays: 7, repairLimit: 1000, lateInterest: 12, pets: d.rental?.petsAllowed ?? false, place: c.home.city ?? undefined, items: [...(d.unit?.furnishingItems ?? []), ...(d.amenities?.unit ?? [])],
     ...(d.rental?.leaseTermMonths ? { months: d.rental.leaseTermMonths } : {}), ...(d.rental?.lockInMonths != null ? { lockIn: d.rental.lockInMonths } : {}), ...(d.rental?.noticeMonths != null ? { notice: d.rental.noticeMonths } : {}),
@@ -361,7 +419,7 @@ const steps: Record<string, Step> = {
     const p = c.people.find((x) => x.email === String(b.email ?? '').toLowerCase());
     if (!p || p.lead) throw new HttpError(404, 'not_found', 'This person is not on the list');
     if (c.part === 'owner' && c.people.length === 1) throw new HttpError(409, 'last', 'An agreement needs at least one tenant');
-    await move(env, actor, c.r, 'remove', {}, [env.DB.prepare('DELETE FROM rental_people WHERE rental_id = ? AND email = ? AND lead = 0 AND changes() > 0').bind(c.r.id, p.email)]);
+    await move(env, actor, c.r, 'remove', {}, [env.DB.prepare('DELETE FROM rental_people WHERE rental_id = ? AND email = ? AND lead = 0 AND changes() > 0').bind(c.r.id, p.email), openPolice(env, c.r.id)]);
   },
   async join(env, actor, c) {
     need(c, 'invited', TO_ANSWER);
@@ -370,7 +428,7 @@ const steps: Record<string, Step> = {
   async leave(env, actor, c) {
     need(c, ['invited', 'tenant'], ['open', 'sent', 'chosen', 'reading', ...(c.part === 'invited' ? (['registered', 'closed'] as Status[]) : [])]);
     if (c.me?.lead) throw new HttpError(409, 'lead', 'You asked for this home, so withdraw the request instead');
-    await move(env, actor, c.r, 'leave', c.r.status === 'reading' ? { status: 'chosen' } : {}, [env.DB.prepare('DELETE FROM rental_people WHERE rental_id = ? AND email = ? AND changes() > 0').bind(c.r.id, actor.email), readAgain(env, c.r.id)]);
+    await move(env, actor, c.r, 'leave', c.r.status === 'reading' ? { status: 'chosen' } : {}, [env.DB.prepare('DELETE FROM rental_people WHERE rental_id = ? AND email = ? AND changes() > 0').bind(c.r.id, actor.email), readAgain(env, c.r.id), openPolice(env, c.r.id)]);
     return { left: true };
   },
   async withdraw(env, actor, c) {
@@ -411,7 +469,7 @@ const steps: Record<string, Step> = {
   },
   async unchoose(env, actor, c) {
     need(c, 'owner', ['chosen', 'reading']);
-    await move(env, actor, c.r, 'unchoose', { status: 'sent', partner_id: null }, [readAgain(env, c.r.id)]);
+    await move(env, actor, c.r, 'unchoose', { status: 'sent', partner_id: null, partner_fee: null }, [readAgain(env, c.r.id), env.DB.prepare(`DELETE FROM police WHERE rental_id = ?1 AND ${NOW_IN('sent')}`).bind(c.r.id)]);
   },
   async decline(env, actor, c, b) {
     need(c, 'owner', ['open', 'sent']);
@@ -422,9 +480,8 @@ const steps: Record<string, Step> = {
     need(c, 'owner', ['chosen', 'reading']);
     const t = Terms.safeParse(b.terms);
     if (!t.success) throw invalid(t.error.issues);
-    const partner = b.partner ? String(b.partner) : null;
-    if (partner && !(await partners(env, actor)).some((p) => p.id === partner)) throw new HttpError(400, 'invalid_input', 'This partner is not available any more. Pick another one.');
-    await move(env, actor, c.r, 'terms', { terms: await seal(env, t.data, inTerms(c.r.id)), partner_id: partner }, [askAgain(env, c.r.id)]);
+    const all = await allPartners(env), partner = pick(all, b.partner, 'registers'), police = pick(all, b.police, 'police'), fees = feesOf(partner, police);
+    await move(env, actor, c.r, 'terms', { terms: await seal(env, t.data, inTerms(c.r.id)), partner_id: partner?.id ?? null, partner_fee: fees.registration }, [namePolice(env, c.r.id, police?.id ?? c.owner.id, fees.police), askAgain(env, c.r.id)]);
   },
   async share(env, actor, c) {
     need(c, 'owner', ['chosen']);
@@ -436,7 +493,8 @@ const steps: Record<string, Step> = {
     need(c, 'owner', ['reading']);
     const deal = await dealNow(env, c, await termsOf(env, c.r)), version = await versionOf(c, deal);
     if (!complete(gapsOf(c, deal)) || c.people.some((p) => p.agreed !== version)) throw new HttpError(409, 'not_agreed', 'Not every tenant has agreed to this version yet');
-    if (c.r.partner_id && !(await partners(env, actor)).some((p) => p.id === c.r.partner_id)) throw new HttpError(409, 'no_partner', 'This partner is not available any more. Pick another one.');
+    const all = await allPartners(env), there = (who: string | null, does: 'registers' | 'police') => all.some((p) => p.id === who && p[does]);
+    if ((c.r.partner_id && !there(c.r.partner_id, 'registers')) || (withBroker(c.r, c.owner.id) && !there(c.r.police_id, 'police'))) throw new HttpError(409, 'no_partner', 'A partner you picked is not available any more. Change the terms and pick another one.');
     await move(env, actor, c.r, 'file', { status: 'filing', frozen: await seal(env, { deal, words: { hidden: buildDraft(deal, false), full: buildDraft(deal, true) } } satisfies Frozen, inFrozen(c.r.id)), note: null });
   },
   async takeback(env, actor, c) {
@@ -505,10 +563,58 @@ const steps: Record<string, Step> = {
     const agreed = await termsOf(env, c.r);
     // What was paid of the deposit before the draft opens the list of payments.
     const terms: Stored = { ...agreed, registration: reg.data, payments: (agreed.depositPaid ?? []).map((p) => ({ id: uuid(), what: 'deposit', ...p })) };
-    await move(env, actor, c.r, 'done', { status: 'registered', terms: await seal(env, terms, inTerms(c.r.id)), move_in: await copyPlan(env, c.r.listing_id, c.r.id), frozen: null, note: null, registered_at: now() }, letHome(env, actor, c.r, now()));
-    return c.part === 'partner' ? { left: true } : undefined;
+    const t = now();
+    await move(env, actor, c.r, 'done', { status: 'registered', terms: await seal(env, terms, inTerms(c.r.id)), move_in: await copyPlan(env, c.r.listing_id, c.r.id), frozen: null, note: null, registered_at: t }, [
+      ...letHome(env, actor, c.r, t),
+      // The version everybody agreed to names who tells the police, so that person can start now.
+      env.DB.prepare('UPDATE rental_people SET police_ok = (SELECT who_id FROM police WHERE rental_id = ?1) WHERE rental_id = ?1 AND EXISTS (SELECT 1 FROM rentals WHERE id = ?1 AND registered_at = ?2)').bind(c.r.id, t),
+      openPolice(env, c.r.id),
+    ]);
+    return c.part === 'partner' && c.r.police_id !== actor.id ? { left: true } : undefined;
+  },
+
+  // ---- telling the police, once it is registered ----
+  /** The owner names who does it, or takes it back by naming somebody else. Tenants who never said yes to that person are asked first. */
+  async police(env, actor, c, b) {
+    need(c, 'owner', ['registered']);
+    const police = pick(await allPartners(env), b.who, 'police'), who = police?.id ?? c.owner.id;
+    if (who === c.r.police_id && ['picked', 'open'].includes(c.r.police_state!)) return;
+    // One price for both services was agreed with this broker before: the police are in it.
+    const paid = !!police && police.id === c.r.partner_id && police.fees.both != null && police.fees.both === c.r.partner_fee;
+    await move(env, actor, c.r, 'police', {}, [namePolice(env, c.r.id, who, paid ? 0 : feesOf(null, police).police), openPolice(env, c.r.id)]);
+  },
+  /** A tenant lets the person who was named have their details. */
+  async allow(env, actor, c, b) {
+    need(c, 'tenant', ['registered']);
+    if (!c.r.police_id || b.who !== c.r.police_id) throw conflict();
+    const gaps = gapsIn(await readDetails(env, actor.id), 'tenant');
+    if (gaps.length) throw new HttpError(400, 'incomplete', 'Finish your own details first', { gaps });
+    // Not through move(): two tenants may say yes in the same second.
+    const [res] = await env.DB.batch([
+      env.DB.prepare("UPDATE rental_people SET police_ok = CASE WHEN instr(COALESCE(police_ok, ''), ?3) THEN police_ok ELSE TRIM(COALESCE(police_ok, '') || ' ' || ?3) END WHERE rental_id = ?1 AND email = ?2 AND EXISTS (SELECT 1 FROM police WHERE rental_id = ?1 AND who_id = ?3 AND state IN ('picked','open'))").bind(c.r.id, actor.email, c.r.police_id),
+      logIfChanged(env, actor, 'rental:allow', c.r),
+      openPolice(env, c.r.id),
+    ]);
+    if (!res.meta.changes) throw conflict();
+  },
+  async policeReturn(env, actor, c, b) {
+    need(c, 'partner', ['registered']);
+    const note = text(b.note);
+    if (!note) throw new HttpError(400, 'invalid_input', 'Say what is wrong');
+    await endPolice(env, actor, c.r, 'returned', note);
+    return { left: true };
+  },
+  async policeDone(env, actor, c) {
+    need(c, 'partner', ['registered']);
+    if (!(await papersOf(env, actor, c.r.id)).some((p) => p.kind === 'police')) throw new HttpError(400, 'incomplete', 'Add what the police gave you as a PDF first');
+    await endPolice(env, actor, c.r, 'done', null);
+    return { left: true };
   },
 };
+
+/** The broker's part in telling the police is over. */
+const endPolice = (env: Env, actor: Actor, r: Row, state: 'returned' | 'done', note: string | null) =>
+  move(env, actor, r, state === 'done' ? 'police_done' : 'police_return', {}, [env.DB.prepare("UPDATE police SET state = ?, note = ?, updated_at = ? WHERE rental_id = ? AND who_id = ? AND state = 'open' AND changes() > 0").bind(state, note, now(), r.id, actor.id)]);
 
 /** One step of a deal. Returns how the deal looks to this person afterwards, or that it is no longer theirs to see. */
 export async function act(env: Env, actor: Actor, id: string, step: string, body: Body) {
@@ -520,6 +626,7 @@ export async function act(env: Env, actor: Actor, id: string, step: string, body
 /** For services/papers.ts: the deal, and whether this person may add or open its papers. */
 export async function paperRights(env: Env, actor: Actor, id: string) {
   const c = await load(env, actor, id), { status } = c.r;
-  const files = status === 'filing' && (c.part === 'partner' || c.part === 'owner');
-  return { rental: c.r, part: c.part, mayAdd: files || (status === 'registered' && c.part === 'owner'), mayOpen: files || (status === 'registered' && (c.part === 'owner' || c.part === 'tenant')) };
+  const files = (status === 'filing' || status === 'registered') && (c.part === 'partner' || c.part === 'owner');
+  // Whoever only tells the police has the report, and no other paper.
+  return { rental: c.r, part: c.part, mayAdd: files, mayOpen: files || (status === 'registered' && c.part === 'tenant'), only: c.part === 'partner' && status === 'registered' ? ('police' as const) : null };
 }

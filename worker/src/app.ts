@@ -18,7 +18,7 @@ import { agreementsOn } from './services/seal';
 import { tick } from './services/tick';
 import { checkUsage } from './services/usage';
 import { safeEqual } from './util';
-import { listUsers, setBlocked, setRole, upsertUser } from './services/users';
+import { listUsers, setBlocked, setOffer, setRole, upsertUser } from './services/users';
 import { browsePage, listingPage, listingText, messagePage, notFoundPage, siteText } from './views';
 import SITE from '../../site/site.config.json';
 
@@ -324,6 +324,7 @@ app.post('/api/admin/users/:id/role', async (c) => {
   if (b.role !== 'admin' && b.role !== 'broker' && b.role !== 'member') throw new HttpError(400, 'invalid_input', 'role must be admin, broker or member');
   return c.json(await setRole(c.env, actor, c.req.param('id'), b.role));
 });
+app.put('/api/admin/users/:id/offer', async (c) => c.json(await setOffer(c.env, await actorOr401(c), c.req.param('id'), await bodyObject(c))));
 app.get('/api/admin/history', async (c) => c.json(await history(c.env, await actorOr401(c), Number(c.req.query('before')) || undefined)));
 app.get('/api/admin/check', async (c) => c.json(await dailyCheck(c.env, await actorOr401(c))));
 app.get('/api/admin/usage', async (c) => {
