@@ -11,7 +11,7 @@ export const PAID_BY: [string, string][] = [['upi', 'UPI'], ['bank', 'Bank trans
 export const STAGES = ['Ask and choose', 'Agree on the draft', 'Sign and register'];
 export const stageOf = (status: string) => ({ open: 0, sent: 0, chosen: 1, reading: 1, filing: 2, registered: 3 } as Record<string, number>)[status] ?? 0;
 
-export interface RentalLine { id: string; status: string; part: 'owner' | 'tenant' | 'invited' | 'partner'; yourMove: boolean; listingId: string; title: string; first: string; people: number; visitOn: string | null; visitOk: boolean | null }
+export interface RentalLine { id: string; status: string; part: 'owner' | 'tenant' | 'invited' | 'partner'; yourMove: boolean; /** Move-in steps that wait for this person. */ todo: number; listingId: string; title: string; first: string; people: number; visitOn: string | null; visitOk: boolean | null }
 /** Where it stands, said to the person who reads it. */
 export function lineOf(r: RentalLine): string {
   const who = r.people > 1 ? `${r.first} and ${plural(r.people - 1, 'other')}` : r.first;
@@ -19,6 +19,7 @@ export function lineOf(r: RentalLine): string {
   if (r.part === 'invited') return r.status === 'registered' ? 'The owner says that you rent this home.' : `${r.first} would like to rent this home with you.`;
   if (r.part === 'partner') return 'Agreed by everybody. It is yours to register.';
   if (r.status === 'filing') return 'It is being signed and registered.';
+  if (r.status === 'registered' && r.todo) return `Signed. ${r.todo === 1 ? 'One move-in step waits' : `${r.todo} move-in steps wait`} for you.`;
   if (r.status === 'registered') return r.part === 'owner' ? (r.people ? `Signed. Rented by ${who}.` : 'Signed. No tenant is on the list.') : 'Signed. Your papers are here.';
   if (r.status === 'closed') return 'This one is over.';
   if (r.part === 'owner') {

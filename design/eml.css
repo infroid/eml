@@ -464,6 +464,15 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
 .eml-file:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
 .eml-list.num { counter-reset: n; gap: 10px; } .eml-list.num li { padding-left: 38px; counter-increment: n; }
 .eml-list.num li::before { content: counter(n); top: 0; left: 0; width: 26px; height: 26px; display: grid; place-items: center; font-size: 17px; font-weight: 600; line-height: 1; }
+.eml-moves > li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px 18px; align-items: start; padding: 20px 22px; }
+.eml-moves > li > i { font-style: normal; font-size: 22px; line-height: 30px; } .eml-moves > li > i .eml-icon { margin-top: 6px; }
+.eml-moves > li > div { min-width: 0; overflow-wrap: anywhere; } .eml-moves .do { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: flex-end; }
+.eml-moves > .done { background: var(--wash); }
+.eml-moves > li:has(.eml-form) { grid-template-columns: 26px minmax(0, 1fr); } .eml-moves > li:has(.eml-form) .do { grid-column: 2; justify-content: flex-start; }
+.eml .eml-letter textarea { min-height: 420px; }
+.eml-mail { border: var(--rule) solid var(--line); border-radius: var(--r); }
+.eml-mail summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 48px; padding: 0 16px; font-weight: 600; cursor: pointer; }
+.eml-mail summary::-webkit-details-marker { display: none; } .eml-mail[open] summary .eml-icon { transform: rotate(180deg); } .eml-mail > div { padding: 4px 16px 18px; }
 .eml-draft { max-width: 900px; }
 .eml-paper { display: grid; gap: 18px; border: var(--rule) solid var(--ink); border-radius: var(--r-box); padding: 40px 48px; }
 .eml-paper > * { max-width: 74ch; overflow-wrap: anywhere; }
@@ -657,12 +666,13 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
   .eml-empty { padding: 28px 22px; } .eml-empty > .art { justify-content: flex-start; } .eml-empty > .art .eml-fig { max-height: 180px; width: auto; }
   .eml-kept { grid-template-columns: minmax(0, 1fr); }
   .eml-door { padding: 18px 16px; } .eml-door > .art .eml-fig { width: 132px; }
-  .eml-facts.contacts > div { display: grid; gap: 4px; } .eml-facts.contacts dd { text-align: left; }
+  :is(.eml-facts.contacts, .eml-mail .eml-facts) > div { display: grid; gap: 4px; } :is(.eml-facts.contacts, .eml-mail .eml-facts) dd { text-align: left; }
   .eml-doors.one .eml-door { flex-direction: column; align-items: stretch; gap: 14px; padding: 22px 20px; } .eml-doors.one .eml-door > .art .eml-fig { width: 170px; } .eml-doors.one .eml-door .eml-subheading { font-size: 27px; }
   .eml-still { padding: 20px 18px; } .eml-still .eml-row { width: 100%; } .eml-still .eml-btn { flex: 1 1 auto; }
   .eml-now { order: -1; }
   .eml-form:not(.pair) { grid-template-columns: minmax(0, 1fr); }
   .eml-table { table-layout: fixed; } .eml-table :is(th, td) { padding-right: 10px; } .eml-table th:first-child { width: 50%; } .eml-table th { vertical-align: bottom; line-height: 1.25; }
+  .eml-moves > li { padding: 18px 16px; grid-template-columns: 22px minmax(0, 1fr); gap: 10px 12px; } .eml-moves .do { grid-column: 2; justify-content: flex-start; }
   .eml-queue > li { grid-template-columns: 58px minmax(0, 1fr); gap: 14px; padding: 16px; align-items: start; } .eml-queue > li > .eml-btn { grid-column: 2; justify-self: start; } .eml-queue .eml-fig { width: 56px; } .eml-checks { display: grid; }
   .eml-table.acts, .eml-table.acts tbody { display: block; } .eml-table.acts thead { position: absolute; clip-path: inset(50%); } .eml-table.acts tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); } .eml-table.acts tbody > :first-child { border-top: var(--rule) solid var(--ink); }
   .eml-table.acts td { padding: 0; border: 0; } .eml .eml-table.acts td:last-child { grid-area: 1 / 2 / span 2; width: auto; } .eml-table.acts td .eml-row { flex-direction: column; align-items: stretch; }

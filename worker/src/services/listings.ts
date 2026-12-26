@@ -178,7 +178,7 @@ async function rowById(env: Env, id: string) {
 }
 
 /** The listing if the actor may edit it; 404 otherwise (no hint that someone else's listing exists). */
-async function editableRow(env: Env, actor: Actor, id: string) {
+export async function editableRow(env: Env, actor: Actor, id: string) {
   const row = await rowById(env, id);
   if (!row) throw new HttpError(404, 'not_found', 'Listing not found');
   assertCanEdit(actor, row.owner_id);
