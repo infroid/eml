@@ -94,16 +94,19 @@ export async function setBlocked(env: Env, actor: Actor, userId: string, blocked
   return { ok: true, paused: homes.meta.changes };
 }
 
-/** Name an admin, or make one a member again. Brokers cannot be named yet. */
-export async function setRole(env: Env, actor: Actor, userId: string, role: 'admin' | 'member') {
+const ROLE_ACTION = { admin: ['make_admin', 'remove_admin'], broker: ['make_partner', 'remove_partner'] } as const;
+/** Name an admin or a partner broker, or make one a member again. A partner sees only the agreements an owner hands to them. */
+export async function setRole(env: Env, actor: Actor, userId: string, role: Role) {
   assertHumanAdmin(actor);
   const p = await person(env, userId);
   if (p.id === actor.id) throw new HttpError(409, 'yourself', 'You cannot change your own role. Another admin can.');
   if (p.disabled) throw new HttpError(409, 'blocked', 'Unblock this person first');
   if (p.role === role) return { ok: true };
+  if (role !== 'member' && p.role !== 'member') throw new HttpError(409, 'has_role', `Remove this person as ${p.role === 'admin' ? 'an admin' : 'a partner'} first`);
+  const action = role === 'member' ? ROLE_ACTION[p.role as 'admin' | 'broker'][1] : ROLE_ACTION[role][0];
   const [res] = await env.DB.batch([
-    env.DB.prepare(`UPDATE users SET role = ?3 WHERE id = ?2 AND disabled = 0 AND ${STILL_ADMIN}`).bind(actor.id, userId, role),
-    record(env, actor, role === 'admin' ? 'make_admin' : 'remove_admin', userId),
+    env.DB.prepare(`UPDATE users SET role = ?3 WHERE id = ?2 AND role = ?4 AND disabled = 0 AND ${STILL_ADMIN}`).bind(actor.id, userId, role, p.role),
+    record(env, actor, action, userId),
   ]);
   if (!res.meta.changes) throw refused();
   return { ok: true };

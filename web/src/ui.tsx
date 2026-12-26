@@ -78,7 +78,7 @@ function Field({ id, label, note, hint, error, children }: FieldProps & Kids & {
       {error ? <p class="eml-error" id={`${id}-m`}><Icon name="alert" size={17} />{error}</p> : hint && <p class="eml-hint" id={`${id}-m`}>{hint}</p>}</div>
   );
 }
-type InputProps = FieldProps & { value: string | number; onValue: (v: string, el: HTMLInputElement) => void; prefix?: string; suffix?: string; multiline?: boolean; disabled?: boolean; type?: string; placeholder?: string; maxLength?: number; inputMode?: 'numeric' | 'tel' | 'url' | 'text'; list?: string[]; autocomplete?: string };
+type InputProps = FieldProps & { value: string | number; onValue: (v: string, el: HTMLInputElement) => void; prefix?: string; suffix?: string; multiline?: boolean; disabled?: boolean; type?: string; placeholder?: string; maxLength?: number; inputMode?: 'numeric' | 'decimal' | 'tel' | 'url' | 'text'; list?: string[]; autocomplete?: string };
 export function TextField({ label, note, hint, error, value, onValue, prefix, suffix, multiline, list, ...rest }: InputProps) {
   const id = useId();
   const T: any = multiline ? 'textarea' : 'input';
@@ -211,7 +211,7 @@ export const DoorsSkeleton = () => (
 );
 
 // ---------- the page around it ----------
-type MenuItem = { label: string; icon: string; href?: string; onClick?: () => void };
+type MenuItem = { label: string; icon: string; href?: string; onClick?: () => void; narrow?: boolean };
 function Menu({ items }: { items: MenuItem[] }) {
   const [open, set] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -223,17 +223,17 @@ function Menu({ items }: { items: MenuItem[] }) {
   }, []);
   return (
     <div class="eml-menu" ref={ref}><IconButton icon="person" label="Account" expanded={open} onClick={() => set(!open)} />{open && <div class="list">{items.map((x) => (x.href
-      ? <a key={x.label} href={x.href}><Icon name={x.icon} />{x.label}</a>
+      ? <a key={x.label} href={x.href} class={x.narrow ? 'eml-phone-only' : undefined} onClick={() => set(false)}><Icon name={x.icon} />{x.label}</a>
       : <button type="button" key={x.label} onClick={() => (set(false), x.onClick?.())}><Icon name={x.icon} />{x.label}</button>))}</div>}</div>
   );
 }
 const Mark = ({ svg, class: c }: { svg: string; class: string }) => <span class={c} dangerouslySetInnerHTML={{ __html: svg }} />;
 /** Frame of every app screen. `links` is empty when signed out. */
-export function Shell({ children, links = [], menu, dock }: Kids & { links?: { label: string; href: string; on: boolean }[]; menu?: MenuItem[]; dock?: JSX.Element }) {
+export function Shell({ children, links = [], menu, dock }: Kids & { links?: { label: ComponentChildren; href: string; on: boolean; count?: number; wide?: boolean }[]; menu?: MenuItem[]; dock?: JSX.Element }) {
   return (
     <div class="eml eml-page"><div dangerouslySetInnerHTML={{ __html: SPRITE }} /><a class="eml-skip" href="#main" onClick={(e) => (e.preventDefault(), document.getElementById('main')?.focus())}>Skip to content</a>
       <header class="eml-top"><a class="brand" href={menu ? '#/' : '/'} aria-label="EaseMyLease home">{menu ? <><Mark svg={LOGO} class="wide-only" /><Mark svg={SYMBOL} class="phone-only symbol" /></> : <Mark svg={LOGO} class="" />}</a>
-        <nav aria-label="Main">{menu ? links.map((l) => <a key={l.href} href={l.href} aria-current={l.on ? 'page' : undefined}>{l.label}</a>) : <><a class="wide-only" href="/browse">Homes</a><a class="wide-only" href="/owners/">For owners</a><a href="/app/" aria-current="page">List your home</a></>}{menu && <Menu items={menu} />}</nav></header>
+        <nav aria-label="Main">{menu ? links.map((l) => <a key={l.href} href={l.href} class={l.wide ? 'wide-only' : undefined} aria-current={l.on ? 'page' : undefined}>{l.label}{!!l.count && <span class="n">{l.count}<span class="eml-sr"> waiting for you</span></span>}</a>) : <><a class="wide-only" href="/browse">Homes</a><a class="wide-only" href="/owners/">For owners</a><a href="/app/" aria-current="page">List your home</a></>}{menu && <Menu items={menu} />}</nav></header>
       <main id="main" tabIndex={-1} class="eml-wrap">{children}</main>
       <footer class="eml-foot"><p>Straight from owners. No brokerage.</p><nav aria-label="More"><a href="/browse">Homes</a><a href="/owners/">For owners</a><a href="/privacy/">Privacy</a></nav></footer>{dock}</div>
   );

@@ -300,11 +300,21 @@ function privacyPage() {
   const mail = D.link(SITE.contactEmail, `mailto:${SITE.contactEmail}`);
   const sections = [
     ['Browsing', ['You can browse listings without an account.', 'We do not run ads or advertising trackers.', 'Homes you save are kept in your browser only. We do not see them.', 'Pages load fonts from Google Fonts, maps from Google Maps and videos from YouTube, so Google receives your IP address when they load.']],
-    ['Signing in with Google', ['We receive your name, e-mail address and basic Google profile. We store only your name and e-mail address, with your account role and sign-in times.', 'We use them only to sign you in, show who owns a listing and run your account.', 'We do not get your Google password, Gmail, contacts or files.', 'We do not sell Google data, use it for ads or share it, except with the hosting provider below or if the law requires it.']],
+    ['Signing in with Google', ['We receive your name, e-mail address and basic Google profile. We store only your name and e-mail address, with your account role and sign-in times.', 'We use them only to sign you in, show who owns a listing or takes part in an agreement, and run your account.', 'We do not get your Google password, Gmail, contacts or files.', 'We do not sell Google data, use it for ads or share it, except with the hosting provider below or if the law requires it.']],
     ['Listing a property', ['We store the details and photos you add. Approved listings are public.', 'Your phone number is public only if you choose to publish it. Flat number and private notes are not shown publicly.', 'We keep a log of actions on listings and accounts, such as edits, approvals, a new role or a block.']],
+    ['Asking for a home and making an agreement', [
+      'If you ask to visit or rent a home, or let one, we ask for what the state’s registration form needs: name, age, gender, mobile number, PAN and address. Tenants also give their work, police station and the name, age and relation of one family member. Please tell that person.',
+      'We never ask for your Aadhaar number. You type it yourself on the state’s own website when you sign.',
+      'You type your own details, and we keep them only after you tick the box. You can change or delete them under My details at any time.',
+      'The owner sees your name and mobile number when you ask to visit, and your age and work once you send a request. The owner and the tenants of one agreement read each other’s name, age, gender, address and mobile number in the draft, with most of the PAN hidden.',
+      'The person who registers the agreement, a partner broker or the owner, sees all of it, the PAN too, until it is registered or handed back. Our admin pages and AI apps cannot open it.',
+      'If somebody adds your email address as a tenant, only that address is kept with the request until you say yes or no.',
+      'The registered agreement and its papers can be opened by the owner and the tenants who said yes. We note who opened a paper and when.',
+      'A request that comes to nothing is deleted after 30 days. A registered agreement stays for its owner and tenants. The owner can delete its papers, and to have the rest deleted you can write to us.',
+    ]],
     ['Connecting an AI app', ['If you connect an app such as Claude, it can read or draft your listings within the access you approve. That app then handles the data under its own policy.']],
     ['Cookies', ['We use one cookie to keep you signed in, for up to 30 days, and a short-lived one while you sign in.']],
-    ['Where data is kept', ['The site and its database run on Cloudflare, which processes data for us and may do so outside India.']],
+    ['Where data is kept', ['The site and its database run on Cloudflare, which processes data for us and may do so outside India.', 'Your details for agreements, the terms and the papers are encrypted with a key of our own before they are stored.']],
     ['Your choices', [`To see, correct or delete your data, write to ${mail}. We keep account data until you ask us to delete it, unless the law requires us to keep it longer.`, 'You can also remove EaseMyLease from your Google Account under third-party connections.']],
     ['Contact', [`EaseMyLease, India. Questions or complaints: ${mail}. If this policy changes, we will update this page and its date.`]],
   ];
@@ -313,7 +323,7 @@ function privacyPage() {
     description: `What ${SITE.name} collects, why, and how to have it deleted.`,
     path: 'privacy/',
     depth: 1,
-    body: `<article class="eml-wrap"><div class="eml-legal"><div class="eml-intro"><h1 class="eml-title">Privacy policy</h1><p class="eml-lead">Updated 25 December 2026</p></div>
+    body: `<article class="eml-wrap"><div class="eml-legal"><div class="eml-intro"><h1 class="eml-title">Privacy policy</h1><p class="eml-lead">Updated 26 December 2026</p></div>
 ${sections.map(([h, items]) => `<h2 class="eml-heading">${h}</h2><ul class="eml-list">${items.map((t) => `<li>${t}</li>`).join('')}</ul>`).join('\n')}</div></article>`,
   });
 }
