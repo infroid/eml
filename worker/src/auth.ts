@@ -46,7 +46,7 @@ export async function setSession(c: Context, env: Env, userId: string) {
 
 export const clearSession = (c: Context) => deleteCookie(c, COOKIE, { path: '/' });
 
-/** The signed-in person on the web, or null. Loaded fresh from D1 so role changes and disabling apply at once. */
+/** The signed-in person on the web, or null. Loaded fresh from D1 so role changes and blocking apply at once. */
 export async function sessionActor(c: Context, env: Env): Promise<Actor | null> {
   const uid = await verifySession(env, getCookie(c, COOKIE));
   return uid ? loadActor(env, uid, 'web') : null;
@@ -115,7 +115,7 @@ export async function googleCallback(c: Context, env: Env) {
   if (!okIss || claims.aud !== env.GOOGLE_CLIENT_ID || claims.exp < Date.now() / 1000 || !claims.email || claims.email_verified !== true) {
     throw new HttpError(400, 'google_failed', 'Google account could not be verified');
   }
-  const actor = await upsertUser(env, claims.email, claims.name ?? null);
+  const actor = await upsertUser(env, claims.email, claims.name ?? null); // refuses a blocked account
   await setSession(c, env, actor.id);
   return c.redirect(safeNext(decodeURIComponent(next ?? '')));
 }

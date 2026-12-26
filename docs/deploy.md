@@ -13,6 +13,7 @@ Without the secrets the site still works and sign-in shows "not switched on yet"
 
 - IDs are in `wrangler.jsonc` (not secrets). Same `-preview` pattern as `raunak-club`.
 - Schema (`migrations/0001_init.sql`) applied to both databases on 24 Dec. Later migrations apply **by themselves**: the Worker runs any new file in `migrations/` once, atomically, on its first request after a deploy (`worker/src/services/migrate.ts`). No wrangler login or API token needed. Same `d1_migrations` table as wrangler, so both agree.
+- `migrations/0002_three_roles.sql` (step 1 of the AI-native plan) runs this way on the first request after its deploy. Rehearsed on a database made and filled by the build before it: every person, home and photo was still there. It also changes how to go back, see "Rollback".
 - PR previews use the `-preview` storage and have no secrets: public pages work, sign-in does not. A PR can never touch live data.
 - `npm run build` builds everything when Cloudflare Pages runs it (`CF_PAGES=1`): static site, owner app (`/app/`), Worker. GitHub Pages (`portfolio.yml`) still gets the static site only. If the Pages project uses another build command, set it to `npm run build`, output `dist`.
 
@@ -31,15 +32,16 @@ Without the secrets the site still works and sign-in shows "not switched on yet"
 4. **Check:** `https://easymylease.in/api/health` says `ready: true` when sign-in is set up.
 5. **Connect Claude:** Settings > Connectors > Add custom connector > `https://easymylease.in/mcp`. See `docs/mcp.md`.
 
-## Invite owners
+## Who can do what
 
-Admin > Users, or set `ALLOWED_EMAILS` (comma separated) in `wrangler.jsonc`. Owners can draft and submit; only Aman approves, on the web.
+Everybody who signs in is a member and may list homes; an admin reads each one before it goes live. Admins are named and removed under Waiting > People. `ADMIN_EMAILS` in `wrangler.jsonc` is the way back in: whoever it names is an admin again, and unblocked, at their next sign-in.
 
 ## Rollback and backups
 
-- Bad deploy: Pages > Deployments > pick the last good one > Rollback. The database is untouched.
+- Bad deploy: Pages > Deployments > pick the last good one > Rollback. This does not touch the database.
+- **Going back to a build from before `0002_three_roles.sql`:** that build cannot sign anybody in on the new database (public pages keep working). So also restore the database to the minute before the deploy, with Time Travel below. Changes made since then are lost.
 - Data: D1 Time Travel keeps 7 days of point-in-time restore on the Free plan (30 on Paid) (`wrangler d1 time-travel restore eml --timestamp=...`).
 
 ## Limits that protect the shared free plan
 
-Static pages and assets bypass the Worker (`dist/_routes.json`). Public lists are edge-cached 10 min and listing pages 1 min (so a withdrawn phone number disappears within a minute). Photo uploads: 100 per owner and 600 in total per day (KV allows 1,000 writes a day, shared with foundation). The daily tick (GitHub Action) pauses live listings nobody has confirmed for 37 days and fails, so GitHub e-mails Aman, when any shared limit reaches 70%.
+Static pages and assets bypass the Worker (`dist/_routes.json`). Public lists are edge-cached 10 min and listing pages 1 min (so a withdrawn phone number disappears within a minute). Photo uploads: 100 per owner and 600 in total per day (KV allows 1,000 writes a day, shared with foundation). The daily check (GitHub Action) fails, so GitHub e-mails Aman, when any shared limit reaches 70%. It also lists live homes nobody has confirmed for 30 days, as the admin page does. It pauses none until owners can be reminded by e-mail.

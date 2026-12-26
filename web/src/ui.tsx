@@ -201,8 +201,9 @@ export function Meter({ label, used, limit, status }: { label: string; used: num
       {(over || status === 'warn') && <span class="eml-hint">{over ? 'Limit reached for today' : 'Close to today’s limit'}</span>}</div>
   );
 }
-export const Table = ({ caption, columns, rows }: { caption: string; columns: string[]; rows: { key: string; cells: ComponentChildren[] }[] }) => (
-  <div class="eml-tablewrap" tabIndex={0} role="region" aria-label={caption}><table class="eml-table"><caption class="eml-sr">{caption}</caption><thead><tr>{columns.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead><tbody>{rows.map((r) => <tr key={r.key}>{r.cells.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody></table></div>
+/** `acts`: the last column holds buttons, and on a phone each row stacks its first two cells beside them. The roles keep it a table for screen readers there. */
+export const Table = ({ caption, columns, rows, acts }: { caption: string; columns: string[]; rows: { key: string; cells: ComponentChildren[] }[]; acts?: boolean }) => (
+  <div class="eml-tablewrap" tabIndex={0} role="region" aria-label={caption}><table class={cx('eml-table', acts && 'acts')} role="table"><caption class="eml-sr">{caption}</caption><thead role="rowgroup"><tr role="row">{columns.map((c) => <th key={c} scope="col" role="columnheader">{c || <span class="eml-sr">What you can do</span>}</th>)}</tr></thead><tbody role="rowgroup">{rows.map((r) => <tr key={r.key} role="row">{r.cells.map((c, i) => <td key={i} role="cell">{c}</td>)}</tr>)}</tbody></table></div>
 );
 /** Doors that are only marked out, while the real ones load. */
 export const DoorsSkeleton = () => (

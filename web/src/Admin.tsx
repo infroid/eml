@@ -1,92 +1,139 @@
-import { useEffect, useState } from 'preact/hooks';
-import { tray } from '../../design/draw';
-import { PORTALS, cap, inr, longDate, measures, plural, roomName, sqft } from '../../design/html';
-import { api } from './api';
-import { Button, Checkbox, Dialog, DoorsSkeleton, EmptyState, Facts, Gallery, Meter, More, Notice, Table, TextField, Toast, useToast } from './ui';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { door, tray } from '../../design/draw';
+import { cap, plural } from '../../design/html';
+import { History } from './History';
+import { Checks, NoteDialog, Review } from './Review';
+import { type Me, api } from './api';
+import { changedWords, changesOf, day, when } from './changes';
+import { Button, Dialog, DoorsSkeleton, EmptyState, Figure, Meter, Notice, Table, TextField, Toast, useToast } from './ui';
 
 const NAMES: Record<string, string> = { workerRequests: 'Page requests', d1RowsRead: 'Database reads', d1RowsWritten: 'Database writes', kvReads: 'Photo reads', kvWrites: 'Photo saves' };
-const list = (a?: unknown[]) => a?.filter(Boolean).join(', ');
+type Page = { results: any[]; hasMore: boolean };
 
-export function Admin() {
+function stateOf(h: any) {
+  if (h.status === 'published') return h.edit === 'waiting' ? 'Open, a change waits for you' : h.edit ? 'Open, a change was sent back' : 'Open';
+  if (h.status === 'paused') return h.ownerBlocked ? 'Offline, its owner is blocked' : 'Paused';
+  if (h.status === 'rejected') return h.publishedAt ? 'Taken down' : 'Sent back';
+  return ({ submitted: 'Waiting for you', rented: 'Rented', draft: 'Draft', archived: 'Removed by its owner' } as Record<string, string>)[h.status] ?? h.status;
+}
+const Home = ({ slug, title, live, children }: { slug: string; title: string; live: boolean; children?: string }) => (
+  <><a class="eml-link" href={live ? `/l/${slug}` : `/l/${slug}/preview`} target="_blank" rel="noopener">{title}</a>{children && <span class="eml-hint">{children}</span>}</>
+);
+
+function Waiting({ queue }: { queue: any[] }) {
+  if (!queue.length) return <EmptyState art={tray()} title="All read">A home lands here as soon as its owner sends it, and so does every change to an approved one.</EmptyState>;
+  const line = (l: any) => (l.edit ? `Changed: ${changedWords(changesOf(l))}. ${l.status === 'published' ? 'The earlier version stays live meanwhile.' : 'The home is off the site.'}` : 'New home from its owner');
+  return (
+    <ul class="eml-cells eml-queue">{queue.map((l) => (
+      <li key={l.id}><Figure svg={door('ajar')} /><div><h2 class="eml-subheading">{l.title}</h2><p class="eml-soft">{line(l)}</p><Checks checks={l.checks} missing={l.missing} /></div><Button href={`#/admin/${l.id}`}>Read it</Button></li>
+    ))}</ul>
+  );
+}
+
+function Overdue({ check }: { check: any }) {
+  if (!check?.overdue.length) return null;
+  return (
+    <section class="eml-section"><h2 class="eml-heading">Are these still free?</h2><p class="eml-soft eml-gap">Their owners have not said so for 30 days. They stay on the site, and nobody is written to. You could ask, or take one down.</p>
+      <Table caption="Homes nobody confirmed for 30 days" columns={['Home', 'Last confirmed']} rows={check.overdue.map((h: any) => ({ key: h.id, cells: [<Home slug={h.slug} title={h.title} live>{h.email}</Home>, day(h.since)] }))} /></section>
+  );
+}
+
+function Today({ usage, check }: { usage: any; check: any }) {
+  return (
+    <section class="eml-stack"><h2 class="eml-heading">Today</h2>
+      {check && <p>{check.lastRun ? `The daily check last ran on ${when(check.lastRun)}.` : 'The daily check has not run yet. It starts once its secret is set.'}</p>}
+      {!usage?.configured && <p class="eml-soft">{usage?.note ?? 'Loading'}</p>}
+      {usage?.lines?.map((x: any) => <Meter key={x.metric} label={NAMES[x.metric] ?? x.metric} used={x.used} limit={x.limit} status={x.status} />)}
+      {usage?.errors?.length > 0 && <p class="eml-hint">Could not read: {usage.errors.join('; ')}</p>}
+      {usage?.configured && usage.note && <p class="eml-hint">{usage.note}</p>}</section>
+  );
+}
+
+type Ask = { title: string; text: string; action: string; run: () => void };
+/** What a tap on a person does, in the words of the question before it. */
+function personActions(u: any, me: Me, ask: (a: Ask) => void, send: (path: string, body: unknown, done: string) => void) {
+  const name = u.name ? `${u.name} (${u.email})` : u.email; // people choose their own name, so the address is always there
+  const role = (to: string, done: string) => () => send(`/api/admin/users/${u.id}/role`, { role: to }, done);
+  const block = (value: boolean, done: string) => () => send(`/api/admin/users/${u.id}/blocked`, { value }, done);
+  if (u.id === me.id) return <span class="eml-soft">You</span>;
+  if (u.blocked) return <Button size="sm" onClick={block(false, `${name} can sign in again. Their homes stay paused until they open them.`)}>Unblock</Button>;
+  if (u.role === 'admin') return <Button size="sm" onClick={() => ask({ title: `Remove ${name} as an admin?`, text: 'They keep their account and their own homes. You can name them again later.', action: 'Remove as admin', run: role('member', `${name} is no longer an admin.`) })}>Remove as admin</Button>;
+  return (<>
+    <Button size="sm" onClick={() => ask({ title: `Make ${name} an admin?`, text: 'They can do everything you can on this page: approve homes, take them down, read private details, block people and name admins.', action: 'Make admin', run: role('admin', `${name} is an admin now.`) })}>Make admin</Button>
+    <Button size="sm" onClick={() => ask({ title: `Block ${name}?`, text: `Their sign-in and any AI they connected stop at once. ${u.live ? `${plural(u.live, 'live home')} of theirs ${u.live === 1 ? 'goes' : 'go'} offline.` : 'They have no live home.'} You can unblock them later.`, action: 'Block', run: block(true, `${name} is blocked.`) })}>Block</Button></>);
+}
+
+export function Admin({ me, id }: { me: Me; id?: string }) {
   const [queue, setQueue] = useState<any[] | null>(null);
-  const [users, setUsers] = useState<any[]>([]);
+  const [homes, setHomes] = useState<Page | null>(null);
+  const [people, setPeople] = useState<Page | null>(null);
   const [usage, setUsage] = useState<any>(null);
+  const [check, setCheck] = useState<any>(null);
+  const [q, setQ] = useState('');
   const [err, setErr] = useState('');
-  const toast = useToast();
-  const [at, setAt] = useState(0);
-  const [back, setBack] = useState<{ id: string; title: string; note: string } | null>(null); // the send-back dialog, tied to the home it was opened for
-  const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
-  const load = async () => {
-    try {
-      setQueue(await api('GET', '/api/admin/queue'));
-      setUsers(await api('GET', '/api/admin/users'));
-      setUsage(await api('GET', '/api/admin/usage'));
-    } catch (e: any) { setErr(e.message); }
+  const [version, setVersion] = useState(0); // counts what was done here, so the history below knows to load again
+  const [down, setDown] = useState<any>(null);
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const toast = useToast();
+  const words = useRef('');
+  const fail = (e: any) => setErr(e.message);
+  /** One page of homes or people. An answer to an older search is dropped. */
+  const find = async (what: 'listings' | 'users', page = 1) => {
+    const asked = words.current;
+    const r = await api<Page>('GET', `/api/admin/${what}?${new URLSearchParams({ q: asked, page: String(page) })}`);
+    if (asked === words.current) (what === 'users' ? setPeople : setHomes)((was) => (page > 1 && was ? { ...r, results: [...was.results, ...r.results] } : r));
   };
-  useEffect(() => void load(), []);
-  // Show the error, and reload so a stale queue (another admin acted, or the owner edited) is replaced by the current one.
-  const act = async (fn: () => Promise<unknown>, done = '') => {
+  const load = () => Promise.all([api('GET', '/api/admin/queue').then(setQueue), find('listings'), find('users'), api('GET', '/api/admin/check').then(setCheck)]).catch(fail);
+  useEffect(() => { void load(); api('GET', '/api/admin/usage').then(setUsage).catch(fail); }, []);
+  useEffect(() => {
+    if (words.current === q.trim()) return;
+    const t = setTimeout(() => { words.current = q.trim(); Promise.all([find('listings'), find('users')]).catch(fail); }, 300);
+    return () => clearTimeout(t);
+  }, [q]);
+  // Show the error, and reload so a stale page (another admin acted, or the owner edited) is replaced by the current one.
+  const send = async (path: string, body: unknown, done: string) => {
     if (busy) return;
-    setErr(''); setBusy(true);
-    try { await fn(); toast.say(done); } catch (e: any) { setErr(e.message); window.scrollTo(0, 0); }
-    await load(); setBusy(false);
+    setErr(''); setBusy(true); toast.clear();
+    try { await api('POST', path, body); toast.say(done); if (id) location.hash = '#/admin'; } catch (e: any) { setErr(e.message); window.scrollTo(0, 0); }
+    await load(); setVersion((n) => n + 1); setBusy(false);
   };
-  const l = queue?.[Math.min(at, queue.length - 1)];
-  const left = queue?.length ?? 0;
-  // Approval names the exact version on screen; if the owner changed it since, the server refuses.
-  const approve = () => act(() => api('POST', `/api/admin/listings/${l.id}/approve`, { revision: l.updatedAt }), `Approved. ${l.title} is live.`).then(() => window.scrollTo(0, 0));
-  const close = () => (setBack(null), setTried(false));
-  const reject = async () => {
-    if (!back?.note.trim()) return setTried(true);
-    const { id, note } = back;
-    close();
-    await act(() => api('POST', `/api/admin/listings/${id}/reject`, { note: note.trim() }), 'Sent back to the owner with your note.');
-  };
-  const toggle = (u: any) => act(() => api('POST', `/api/admin/users/${u.id}/can-list`, { value: !u.can_list }), `${u.email} ${u.can_list ? 'can no longer' : 'can now'} list homes.`);
-  const u = l?.unit ?? {}, r = l?.rental ?? {};
+  const next = (what: 'listings' | 'users', list: Page) => list.hasMore && <div class="eml-under"><Button onClick={() => void find(what, list.results.length / 50 + 1).catch(fail)}>Show more</Button></div>;
+  const l = id ? queue?.find((x) => x.id === id) : null;
+  const n = queue?.length ?? 0;
+  const problem = err && <div class="eml-under"><Notice tone="wrong" title="That did not work">{err}</Notice></div>;
+  const said = toast.said && <Toast said={toast.said} onDone={toast.clear} />;
+  if (id) {
+    return (
+      <>{problem}
+        {l ? <Review key={l.id} l={l} busy={busy} onSendBack={(note) => send(`/api/admin/listings/${l.id}/reject`, { note }, 'Sent back to the owner with your note.')}
+          onApprove={() => send(`/api/admin/listings/${l.id}/approve`, { revision: l.updatedAt }, l.edit ? `Approved. The change to ${l.live.title} is in place.` : `Approved. ${l.title} is live.`)} /> // approval names the exact version on screen; if the owner changed it since, the server refuses
+          : queue && !busy ? <div class="eml-under"><EmptyState level="h1" art={tray()} title="This one no longer waits" action={<Button href="#/admin">See what waits</Button>}>It was decided already, or its owner took it back.</EmptyState></div> : <div class="eml-under" aria-busy="true"><DoorsSkeleton /></div>}
+        {said}</>
+    );
+  }
   return (
     <>
-      {err && <Notice tone="wrong" title="That did not work">{err}</Notice>}
-      {!l && <div class="eml-intro"><h1 class="eml-title">Review</h1></div>}
-      {!queue && !err && <DoorsSkeleton />}
-      {queue && !l && <EmptyState art={tray()} title="Nothing is waiting">A listing lands here as soon as its owner sends it.</EmptyState>}
-      {l && (<div key={l.id}>
-        <div class="eml-stack tight eml-intro"><h1 class="eml-title">{l.title}</h1><p class="eml-lead" role="status">{left === 1 ? 'The only one waiting.' : `${plural(left, 'home')} are waiting.${at ? '' : ' This one came first.'}`} Sent by {l.ownerEmail}.</p></div>
-        <Gallery photos={l.photos.map((p: any, i: number) => ({ src: p.url, alt: p.alt || roomName(p.room) || `Photo ${i + 1}` }))} />
-        <div class="eml-under" dangerouslySetInnerHTML={{ __html: measures(u, r) }} />
-        <div class="eml-split form eml-section"><div class="eml-stack wide">
-          <section class="eml-stack tight"><h2 class="eml-heading">What becomes public</h2>
-            {l.summary && <p class="eml-copy">{l.summary}</p>}
-            <Facts rows={[
-              ['Where', list([l.location?.society, l.location?.locality, l.location?.city, l.location?.pincode])],
-              ['Home', list([u.configuration, u.furnishing, u.bathrooms != null && plural(u.bathrooms, 'bathroom')])],
-              u.carpetWithBalconiesSqft ? ['Carpet with balconies', sqft(u.carpetWithBalconiesSqft)] : ['Carpet area', sqft(u.carpetAreaSqft)],
-              ['Rent', r.expectedRent != null && `${inr(r.expectedRent)} a month`], ['Deposit', r.securityDeposit != null && inr(r.securityDeposit)], ['Ready from', r.availableFrom && longDate(r.availableFrom)],
-              ['Phone number', l.contact?.publishPhone ? `${l.contact.phone}, the owner chose to show it` : 'Not shown'],
-              ['Also listed on', l.portalLinks?.length ? <>{l.portalLinks.map((p: any, i: number) => <span key={p.url}>{i > 0 && ', '}<a class="eml-link" href={p.url} target="_blank" rel="noopener">{PORTALS[p.platform] ?? 'Another site'}</a></span>)}</> : null],
-              ['Videos', l.videos?.length ? <>{l.videos.map((v: any, i: number) => <span key={v.youtubeId}>{i > 0 && ', '}<a class="eml-link" href={`https://youtu.be/${v.youtubeId}`} target="_blank" rel="noopener">Video {i + 1}</a></span>)}</> : null],
-            ]} />
-            {l.description && <p class="eml-copy eml-words">{l.description}</p>}
-            {(l.highlights?.length > 0 || l.amenities?.unit?.length > 0 || l.amenities?.society?.length > 0) && <More title="Highlights and amenities"><Facts rows={[['Highlights', list(l.highlights)], ['In the home', list(l.amenities?.unit)], ['In the society', list(l.amenities?.society)]]} /></More>}</section>
-          <section class="eml-stack tight"><h2 class="eml-heading">What stays private</h2><Facts rows={[['Flat number', l.flatNumber ?? 'Not given'], ['Phone number', l.contact?.publishPhone ? null : (l.contact?.phone ?? 'Not given')], ['Owner’s email', l.ownerEmail], ['Notes', l.notes ?? 'None']]} /></section></div>
-          <aside class="eml-stick eml-box eml-stack"><h2 class="eml-heading">Ready to go live?</h2><p>{l.contact?.publishPhone ? `The owner chose to show the phone number ${l.contact.phone}. Approving agrees to that.` : 'The phone number stays private.'}</p>
-            <div class="eml-stack tight"><Button variant="primary" size="lg" wide icon="check" busy={busy} onClick={approve}>Approve and publish</Button><Button size="lg" wide disabled={busy} onClick={() => setBack({ id: l.id, title: l.title, note: '' })}>Send back with a note</Button><Button size="lg" wide href={`/l/${l.slug}/preview`} target="_blank">See the full page</Button>
-              {left > 1 && <Button variant="plain" wide disabled={busy} onClick={() => (setAt((at + 1) % left), window.scrollTo(0, 0))}>Look at the next one</Button>}</div></aside></div></div>
-      )}
-      <section class="eml-section"><div class="eml-split form"><div><h2 class="eml-heading eml-gap">People</h2><Table caption="People who can sign in" columns={['Person', 'Role', 'May list homes']} rows={users.map((x) => ({ key: x.id, cells: [x.email, cap(x.role), <Checkbox label={x.can_list ? 'Yes' : 'No'} checked={!!x.can_list} disabled={busy} onValue={() => toggle(x)} />] }))} /></div>
-        <div class="eml-stack"><h2 class="eml-heading">Free limits today</h2>
-          {!usage?.configured && <p class="eml-soft">{usage?.note ?? 'Loading'}</p>}
-          {usage?.lines?.map((x: any) => <Meter key={x.metric} label={NAMES[x.metric] ?? x.metric} used={x.used} limit={x.limit} status={x.status} />)}
-          {usage?.errors?.length > 0 && <p class="eml-hint">Could not read: {usage.errors.join('; ')}</p>}
-          {usage?.configured && usage.note && <p class="eml-hint">{usage.note}</p>}</div></div></section>
-      {back && (
-        <Dialog title="Send it back?" onClose={close} actions={<><Button onClick={close}>Keep reviewing</Button><Button variant="primary" onClick={reject}>Send back</Button></>}>
-          <p class="eml-soft">{back.title} stays off the site. The owner sees your note and can send it again.</p>
-          <TextField label="What should they fix?" multiline value={back.note} onValue={(note) => setBack({ ...back, note })} error={tried && !back.note.trim() ? 'Write a line first. The owner needs to know what to change.' : undefined} />
-        </Dialog>
-      )}
-      {toast.said && <Toast said={toast.said} onDone={toast.clear} />}
+      {problem}
+      <div class="eml-intro"><h1 class="eml-title">{!queue ? 'Waiting' : n ? `${plural(n, 'home')} ${n === 1 ? 'waits' : 'wait'} for you` : 'Nothing waits for you'}</h1>{n > 0 && <p class="eml-lead">Oldest first. We looked for phone and flat numbers in the text before you opened this.</p>}</div>
+      {queue ? <Waiting queue={queue} /> : !err && <DoorsSkeleton />}
+      <Overdue check={check} />
+      <div class="eml-section eml-split form"><section>
+        <div class="eml-head"><h2 class="eml-heading">All homes</h2><div class="eml-find"><TextField label="Find a home or a person" type="search" value={q} onValue={setQ} /></div></div>
+        {homes?.results.length ? <Table acts caption="All homes" columns={['Home', 'State', '']} rows={homes.results.map((h) => ({ key: h.id, cells: [
+          <Home slug={h.slug} title={h.title} live={h.status === 'published'}>{h.ownerName ? `${h.ownerName}, ${h.ownerEmail}` : h.ownerEmail}</Home>, stateOf(h),
+          h.status === 'published' && <Button size="sm" disabled={busy} onClick={() => setDown(h)}>Take down</Button>] }))} /> : <p class="eml-soft" role="status">{!homes ? 'Loading' : words.current ? 'No home fits these words.' : 'No home has been added yet.'}</p>}
+        {homes && next('listings', homes)}</section>
+        <Today usage={usage} check={check} /></div>
+      <section class="eml-section"><h2 class="eml-heading eml-gap">People</h2>
+        {people?.results.length ? <Table acts caption="People with an account" columns={['Person', 'Role', '']} rows={people.results.map((u) => ({ key: u.id, cells: [
+          <>{u.name || u.email}<span class="eml-hint">{[u.name && u.email, u.homes ? `${plural(u.homes, 'home')}, ${u.live} live` : 'No homes'].filter(Boolean).join(', ')}</span></>, u.blocked ? 'Blocked' : cap(u.role), <div class="eml-row end">{personActions(u, me, setAsk, send)}</div>] }))} /> : <p class="eml-soft" role="status">{people ? 'Nobody fits these words.' : 'Loading'}</p>}
+        {people && next('users', people)}</section>
+      <History version={version} />
+      {down && <NoteDialog title="Take it down?" text={`${down.title} leaves the site: its page and photos within a minute, search within ten. The owner reads your reason under My homes, fixes it and sends it again. We do not write to them.`} label="Why?" empty="Write a line first. The owner needs to know what to fix." action="Take down"
+        onClose={() => setDown(null)} onSend={(reason) => (setDown(null), void send(`/api/admin/listings/${down.id}/take-down`, { reason }, `${down.title} is off the site.`))} />}
+      {ask && <Dialog title={ask.title} onClose={() => setAsk(null)} actions={<><Button onClick={() => setAsk(null)}>Cancel</Button><Button variant="primary" onClick={() => (setAsk(null), ask.run())}>{ask.action}</Button></>}><p>{ask.text}</p></Dialog>}
+      {said}
     </>
   );
 }

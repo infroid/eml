@@ -436,6 +436,23 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
 .eml-table :is(th, td):last-child { padding-right: 0; }
 .eml-table td:first-child { overflow-wrap: anywhere; }
 
+/* ---------- admin: what waits, and what was done ---------- */
+.eml-queue > li { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; gap: 20px; align-items: center; padding: 18px 22px; }
+.eml-queue .eml-fig { max-height: 74px; width: auto; margin-inline: auto; }
+.eml-checks { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 6px; font-size: 17px; line-height: 1.4; }
+.eml-checks li { display: flex; gap: 7px; } .eml-checks .eml-icon { margin-top: 3px; }
+.eml-checks .wrong { color: var(--wrong); font-weight: 600; }
+.eml-changes { margin-bottom: 40px; } .eml-changes td { vertical-align: top; }
+.eml-find { width: min(340px, 100%); }
+.eml-row.end { justify-content: flex-end; flex-wrap: nowrap; }
+.eml-log > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 32px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.eml-log > li:first-child { border-top: var(--rule) solid var(--ink); }
+.eml-log > li > span { overflow-wrap: anywhere; } .eml-log .eml-hint { display: block; }
+.eml-log time { color: var(--soft); font-size: 17px; line-height: 1.6; white-space: nowrap; }
+.eml-table .eml-hint { display: block; }
+.eml .eml-table.acts .eml-btn { white-space: nowrap; }
+.eml-table.acts td:last-child { text-align: right; width: 1%; }
+
 /* ---------- dialog, menu ---------- */
 .eml-scrim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); display: grid; place-items: center; padding: 20px; }
 .eml-dialog { width: min(560px, 100%); max-height: calc(100dvh - 40px); overflow: auto; background: var(--paper); border: var(--rule) solid var(--ink); border-radius: 14px; padding: 32px; display: grid; gap: var(--s4); animation: eml-rise 320ms var(--lift); }
@@ -560,6 +577,12 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
   .eml-now { order: -1; }
   .eml-form:not(.pair) { grid-template-columns: minmax(0, 1fr); }
   .eml-table { table-layout: fixed; } .eml-table :is(th, td) { padding-right: 10px; } .eml-table th:first-child { width: 50%; } .eml-table th { vertical-align: bottom; line-height: 1.25; }
+  .eml-queue > li { grid-template-columns: 58px minmax(0, 1fr); gap: 14px; padding: 16px; align-items: start; } .eml-queue > li > .eml-btn { grid-column: 2; justify-self: start; } .eml-queue .eml-fig { width: 56px; } .eml-checks { display: grid; }
+  .eml-table.acts, .eml-table.acts tbody { display: block; } .eml-table.acts thead { position: absolute; clip-path: inset(50%); } .eml-table.acts tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); } .eml-table.acts tbody > :first-child { border-top: var(--rule) solid var(--ink); }
+  .eml-table.acts td { padding: 0; border: 0; } .eml .eml-table.acts td:last-child { grid-area: 1 / 2 / span 2; width: auto; } .eml-table.acts td .eml-row { flex-direction: column; align-items: stretch; }
+  .eml-changes :is(table, thead, tbody) { display: block; } .eml-changes tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; padding: 12px 0; border-bottom: 1px solid var(--line); } .eml-changes thead tr { border-bottom: var(--rule) solid var(--ink); }
+  .eml-changes :is(th, td) { padding: 0; border: 0; } .eml-changes :is(th, td):first-child { grid-column: 1 / -1; width: auto; } .eml-changes th:first-child { display: none; }
+  .eml-log > li { grid-template-columns: minmax(0, 1fr); } .eml-find { width: 100%; }
   .eml-steps li { flex-direction: column; justify-content: center; gap: 3px; text-align: center; padding: 10px 6px 13px; line-height: 1.2; font-size: 17px; }
   .eml-drop { grid-template-columns: minmax(0, 1fr); padding: 24px 22px; }
   .eml-shots { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }

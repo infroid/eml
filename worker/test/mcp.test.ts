@@ -1,7 +1,10 @@
 import { exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { b64url } from '../src/util';
-import { FULL, JPEG, api, user } from './helpers';
+import { allHomes, dailyCheck, history, takeDown } from '../src/services/admin';
+import { approveListing, rejectListing, reviewQueue } from '../src/services/listings';
+import { listUsers, setBlocked, setRole } from '../src/services/users';
+import { E, FULL, JPEG, api, approve as approveHome, completeListing, user } from './helpers';
 
 const BASE = 'https://eml.test';
 const fetchApp = (req: Request) => (exports as any).default.fetch(req) as Promise<Response>;
@@ -121,16 +124,12 @@ describe('MCP server', () => {
     expect(names).toContain('usage_report');
     expect(names.some((n: string) => /approve|publish/.test(n))).toBe(false);
     // the service layer refuses an mcp-via admin even if some future tool called it
-    const { approveListing } = await import('../src/services/listings');
-    const { E } = await import('./helpers');
     await expect(approveListing(E, { ...admin.actor, via: 'mcp' }, created.data.id, 'x')).rejects.toMatchObject({ code: 'web_only' });
   });
 
   it('owners are isolated through MCP too', async () => {
     const a = await user('friend@example.com');
-    const admin = await user('admin@example.com');
     const b = await user('other@example.com');
-    await api(admin.cookie, 'POST', `/api/admin/users/${b.actor.id}/can-list`, { value: true });
     const ta = await mcpToken(a.cookie, 'mcp:read mcp:write');
     const tb = await mcpToken(b.cookie, 'mcp:read mcp:write');
     const mine = await call(ta, 'create_listing_draft', { title: 'Private draft of A' });
@@ -152,12 +151,44 @@ describe('MCP server', () => {
     expect((await api(f.cookie, 'GET', `/api/listings/${mine.json.id}`)).json.title).toBe('Friend flat for rent');
   });
 
-  it('a user with no listing rights is refused by the draft tool', async () => {
-    const s = await user('stranger@example.com');
-    const t = await mcpToken(s.cookie, 'mcp:read mcp:write');
-    const r = await call(t, 'create_listing_draft', { title: 'Stranger flat title' });
-    expect(r.error).toBe(true);
-    expect(r.data.error).toBe('invite_only');
+  it('gives an admin none of the admin powers: the same tools as before, and every service refuses', async () => {
+    const f = await user('friend@example.com');
+    const admin = await user('admin@example.com');
+    const t = await mcpToken(admin.cookie, 'mcp:read mcp:write');
+    expect((await rpc(t, 'tools/list')).json.result.tools.map((x: any) => x.name).sort()).toEqual([
+      'add_photo', 'archive_listing', 'check_listing', 'confirm_still_available', 'create_listing_draft', 'delete_photo', 'get_listing',
+      'my_listings', 'search_listings', 'set_availability', 'submit_listing_for_review', 'suggest_rent', 'update_listing', 'usage_report',
+    ]);
+    const ai = { ...admin.actor, via: 'mcp' as const };
+    for (const [name, act] of Object.entries({
+      reviewQueue: () => reviewQueue(E, ai), approve: () => approveListing(E, ai, 'x', 'x'), reject: () => rejectListing(E, ai, 'x', 'no'), takeDown: () => takeDown(E, ai, 'x', 'no'),
+      allHomes: () => allHomes(E, ai, {}), dailyCheck: () => dailyCheck(E, ai), history: () => history(E, ai), listUsers: () => listUsers(E, ai, {}),
+      setBlocked: () => setBlocked(E, ai, f.actor.id, true), setRole: () => setRole(E, ai, f.actor.id, 'admin'),
+    })) await expect(act(), name).rejects.toMatchObject({ code: 'web_only' });
+  });
+
+  it('stops at once when the person is blocked', async () => {
+    const f = await user('friend@example.com');
+    const admin = await user('admin@example.com');
+    const t = await mcpToken(f.cookie, 'mcp:read mcp:write');
+    expect((await call(t, 'my_listings')).error).toBe(false);
+    expect((await api(admin.cookie, 'POST', `/api/admin/users/${f.actor.id}/blocked`, { value: true })).status).toBe(200);
+    expect((await rpc(t, 'tools/call', { name: 'my_listings', arguments: {} })).status).toBe(403);
+  });
+
+  it('an edit made by an assistant waits beside the live version, and others keep seeing the approved one', async () => {
+    const f = await user('friend@example.com');
+    const other = await user('other@example.com');
+    const admin = await user('admin@example.com');
+    const id = await completeListing(f.cookie);
+    await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
+    await approveHome(admin.cookie, id);
+    const mine = await mcpToken(f.cookie, 'mcp:read mcp:write');
+    const theirs = await mcpToken(other.cookie, 'mcp:read');
+    const saved = await call(mine, 'update_listing', { listing_id: id, changes: { title: 'Changed by my own AI' } });
+    expect(saved.data).toMatchObject({ status: 'published', edit: 'waiting', title: 'Changed by my own AI' });
+    expect((await call(theirs, 'get_listing', { listing: id })).data.listing.title).toBe(FULL.title);
+    expect((await call(theirs, 'search_listings', {})).data.results.map((r: any) => r.title)).toEqual([FULL.title]);
   });
 });
 
