@@ -108,7 +108,11 @@ describe('MCP server', () => {
       const p = await call(t, 'add_photo', { home_id: id, image_base64: btoa(String.fromCharCode(...JPEG)), room: 'living' });
       expect(p.error, JSON.stringify(p.data)).toBe(false);
     }
-    expect((await call(t, 'my_homes')).data).toMatchObject([{ id, status: 'draft', missing: [], photos: 3 }]);
+    // A real photo is far longer than what is read to see which tool is called, and has to arrive whole.
+    const large = new Uint8Array(1_500_000);
+    large.set(JPEG);
+    expect((await call(t, 'add_photo', { home_id: id, image_base64: btoa(Array.from(large, (b) => String.fromCharCode(b)).join('')) })).error).toBe(false);
+    expect((await call(t, 'my_homes')).data).toMatchObject([{ id, status: 'draft', missing: [], photos: 4 }]);
     const sub = await call(t, 'send_for_review', { home_id: id });
     expect(sub.data.status).toBe('submitted');
     // still not public: only a human admin on the web can approve
