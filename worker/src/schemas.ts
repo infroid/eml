@@ -77,8 +77,8 @@ export const WebCreateListing = WebListingPatch.required({ title: true });
 const blankToUndefined = (v: unknown) => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== '')) : v);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
-/** How search results are ordered: newest first, lowest rent, largest carpet area, or most carpet area for the money. */
-export const SORTS = ['new', 'rent', 'size', 'space'] as const;
+/** How search results are ordered: newest first, lowest rent, largest carpet area, most carpet area for the money, ready soonest, or city and area from A to Z. */
+export const SORTS = ['new', 'rent', 'size', 'space', 'ready', 'az'] as const;
 const filters = z.object({
   city: z.string().trim().max(60).optional(),
   category: z.enum(CATEGORIES).optional(),

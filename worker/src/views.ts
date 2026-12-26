@@ -13,7 +13,7 @@ type Public = ReturnType<typeof publicView>;
 const { esc } = D;
 const page = (o: Omit<D.PageOptions, 'logo' | 'version'>) => D.page({ logo: LOGO, version: DESIGN, ...o });
 const TYPES = SITE.categories.map((c): [string, string] => [c.slug, c.name]);
-const SORT_NAMES: Record<(typeof SORTS)[number], string> = { new: 'Newest', space: 'Most space for the money', size: 'Largest', rent: 'Lowest rent' };
+const SORT_NAMES: Record<(typeof SORTS)[number], string> = { new: 'Newest', space: 'Most space for the money', size: 'Largest', rent: 'Lowest rent', ready: 'Ready soonest', az: 'City, A to Z' };
 
 /** `map` is there once Google's map is switched on: `view` when these homes go on it, `unplaced` how many more fit but have no place. */
 export function browsePage(items: D.LiveHome[], cities: string[], q: Record<string, string>, hasMore: boolean, pageNo: number, baseUrl: string, map?: { view: boolean; unplaced: number }) {
@@ -30,7 +30,7 @@ export function browsePage(items: D.LiveHome[], cities: string[], q: Record<stri
   const go = (change: Record<string, string>) => `/browse?${new URLSearchParams(Object.fromEntries(Object.entries({ ...q, ...change }).filter(([, v]) => v)))}`;
   const pager = pageNo > 1 || hasMore
     ? `<nav class="eml-row eml-under" aria-label="Pages">${pageNo > 1 ? D.button('Previous page', { href: go({ page: String(pageNo - 1) }), icon: 'left' }) : ''}${hasMore ? D.button('Next page', { href: go({ page: String(pageNo + 1) }) }) : ''}</nav>` : '';
-  const sorts = n > 1 ? `<nav class="eml-pills" aria-label="Sort by">${Object.entries(SORT_NAMES).map(([k, name]) => D.button(name, { href: go({ sort: k === 'new' ? '' : k, page: '' }), size: 'sm', attrs: (q.sort || 'new') === k ? 'aria-current="true"' : '' })).join('')}</nav>` : '';
+  const sorts = n > 1 ? `<nav class="eml-pills" aria-label="Sort by">${Object.entries(SORT_NAMES).map(([k, name]) => D.button(k === 'az' && city ? 'Area, A to Z' : name, { href: go({ sort: k === 'new' ? '' : k, page: '' }), size: 'sm', attrs: (q.sort || 'new') === k ? 'aria-current="true"' : '' })).join('')}</nav>` : '';
   const onMap = !!map?.view;
   const views = map && (n || onMap) ? D.viewSwitch(go({ view: '', page: '' }), go({ view: 'map', page: '' }), onMap) : '';
   const seek = onMap ? `<button type="button" class="eml-btn eml-phone-only find" data-map-find aria-expanded="false">${D.icon('search')}<span>${esc([q.box ? 'This area' : (city ?? 'Any city'), type, q.bedrooms && `${q.bedrooms} BHK`, q.q].filter(Boolean).join(', '))}</span></button>` : '';

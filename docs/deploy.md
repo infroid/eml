@@ -1,6 +1,6 @@
 # Deploy
 
-Status 26 Dec 2026: live on easymylease.in, Google sign-in included. Claude is connected (step 5). Still to do: the daily check (`TICK_SECRET`, steps 2 and 3), rent agreements (`DATA_KEY`, step 2) and the map (`MAPS_KEY`, [steps](#switching-the-map-on)).
+Status 26 Dec 2026: live on easymylease.in, Google sign-in included. Claude is connected (step 5). Still to do: the daily check (`TICK_SECRET`, steps 2 and 3) and rent agreements (`DATA_KEY`, step 2).
 Without the secrets the site still works and sign-in shows "not switched on yet".
 
 ## What is already done (Cloudflare account shared with infroid-foundation)
@@ -37,7 +37,7 @@ Without the secrets the site still works and sign-in shows "not switched on yet"
 
 ## Switching the map on
 
-Everything about the map stays hidden until `MAPS_KEY` is set. About 15 minutes, all in the Google project `easemylease` that sign-in already uses.
+**Parked on 26 Dec 2026:** Aman chose the list without a map for now, so there is nothing to do here. Everything about the map stays hidden until `MAPS_KEY` is set. About 15 minutes, all in the Google project `easemylease` that sign-in already uses.
 
 1. **Billing check.** Open [Google Cloud Billing](https://console.cloud.google.com/billing) > your account > Payment settings. Country must say **India**. If it says something else, make a new billing account with India as its country. Google asks for a card. Then link it to the project `easemylease`.
 2. **Switch on two services:** [Maps JavaScript API](https://console.cloud.google.com/apis/library/maps-backend.googleapis.com) and [Maps Embed API](https://console.cloud.google.com/apis/library/maps-embed-backend.googleapis.com) > Enable. If Google offers to switch on all map services, decline.

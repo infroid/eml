@@ -24,7 +24,7 @@ The server asks for both, and the approval page lets you untick `mcp:write`. Cla
 ## Tools: 12
 | Tool | Needs | What it does |
 |---|---|---|
-| `search_homes` | nothing | Live homes, public fields only, 20 at a time, each with a link to its page. Sorts by newest, lowest monthly cost, largest carpet area or most space for the money |
+| `search_homes` | nothing | Live homes, public fields only, 20 at a time, each with a link to its page. Sorts by newest, lowest monthly cost, largest carpet area, most space for the money, ready soonest or city and area from A to Z |
 | `get_home` | nothing | One home by slug, id or page address. Your own, when signed in: any state, private fields and what is missing |
 | `fair_rent` | nothing | Range from homes on EML that were approved (live or let) in the same city and BHK; says how many; no market scraping |
 | `my_homes` | read | State, review note, missing fields, "30-day confirm due" flag. Short: `get_home` has the rest |
