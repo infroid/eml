@@ -17,6 +17,7 @@ function useRoute() {
   useEffect(() => {
     const on = () => (setHash(location.hash || '#/'), window.scrollTo(0, 0));
     addEventListener('hashchange', on);
+    setHash(location.hash || '#/'); // it may have changed before we listened
     return () => removeEventListener('hashchange', on);
   }, []);
   return hash.replace(/^#/, '').split('/').filter(Boolean);
