@@ -31,7 +31,7 @@ export const FULL = {
   title: '2 BHK in Test Society, Baner',
   summary: 'Bright semi-furnished 2 BHK near the main road.',
   description: 'A bright 2 BHK on the 5th floor.\n\nClose to schools.',
-  location: { city: 'Pune', locality: 'Baner', society: 'Test Society' },
+  location: { city: 'Pune', locality: 'Baner', society: 'Test Society', pincode: '411045' },
   unit: { configuration: '2 BHK', bedrooms: 2, bathrooms: 2, carpetAreaSqft: 800, furnishing: 'semi-furnished' as const },
   rental: { expectedRent: 30000, securityDeposit: 90000, availableFrom: '2027-01-15' },
   contact: { name: 'Asha', phone: '+919800000001', publishPhone: false },

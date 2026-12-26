@@ -10,7 +10,7 @@ import { Button, CoinPile, Dialog, Door, DoorsSkeleton, EmptyState, MoneyField, 
 
 const MISSING: Record<string, string> = {
   title: 'a headline', summary: 'one line about it', description: 'a description', 'location.city': 'the city', 'location.locality': 'the area', 'unit.configuration': 'the size', 'unit.bedrooms': 'the number of bedrooms',
-  'unit.carpetAreaSqft': 'the carpet area', 'unit.furnishing': 'the furnishing', 'rental.expectedRent': 'the rent', 'rental.securityDeposit': 'the deposit', 'rental.availableFrom': 'a ready date', 'contact.name': 'your name', 'contact.phone': 'your phone number',
+  'location.pincode': 'the pin code', 'unit.carpetAreaSqft': 'the carpet area', 'unit.furnishing': 'the furnishing', 'rental.expectedRent': 'the rent', 'rental.securityDeposit': 'the deposit', 'rental.availableFrom': 'a ready date', 'contact.name': 'your name', 'contact.phone': 'your phone number',
 };
 /** The server's list of gaps in everyday words: "the rent, the deposit and 2 more photos". */
 export function missingWords(missing: string[]) {

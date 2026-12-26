@@ -32,7 +32,7 @@ The server asks for both, and the approval page lets you untick `mcp:write`. Cla
 | `create_home` | write | Private draft |
 | `update_home` | write | On an approved home, rent, deposit, negotiable and available-from are instant. Any other edit waits for an admin beside the live version, which stays as it is |
 | `add_photo` / `remove_photo` | write | Base64 or https URL; 2 MB max; JPEG, PNG or WebP; 25 per home. On an approved home the change waits like an edit. Photos in a chat are better added by hand in the web app: an AI would have to write out the whole file |
-| `send_for_review` | write | Fails with the missing fields if incomplete. Also sends an edit again that came back with a note |
+| `send_for_review` | write | Fails with the missing fields if incomplete (a pin code counts). Also sends an edit again that came back with a note |
 | `set_status` | write | Pause, mark rented, re-open a previously approved home. `still_free` answers the 30-day check on a live home, and is refused if the owner closed it meanwhile |
 | `remove_home` | write | Removes it from view |
 

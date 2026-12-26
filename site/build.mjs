@@ -15,7 +15,7 @@ import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, propertySlugs, loadProperty, readJson } from '../scripts/lib.mjs';
 import { inlineSvg } from '../scripts/brand.mjs';
-import { css, js, version } from '../scripts/design.mjs';
+import { css, js, mapJs, version } from '../scripts/design.mjs';
 import * as F from '../design/draw.ts';
 import * as D from '../design/html.ts';
 import { homeLd, homeText } from '../design/text.ts';
@@ -45,7 +45,7 @@ const page = ({ path, depth, image, ...o }) => toMainSite(D.page({ logo: LOGO, v
 const CAT = Object.fromEntries(SITE.categories.map((c) => [c.slug, c]));
 const TYPES = SITE.categories.map((c) => [c.slug, c.name]);
 let CITIES = []; // filled in the build step: config cities plus any city a property uses
-const RESERVED = new Set(['owners', 'ai', 'privacy', 'icons', 'app', 'browse', 'l', 'listings.json', 'sitemap.xml', 'eml.css', 'eml.js']);
+const RESERVED = new Set(['owners', 'ai', 'privacy', 'icons', 'app', 'browse', 'l', 'listings.json', 'sitemap.xml', 'eml.css', 'eml.js', 'eml-map.js']);
 const cityOf = (p) => ({ slug: slugify(p.location.address.city), name: p.location.address.city });
 const search = (values, rent) => D.searchForm({ cities: CITIES.map((c) => c.name), types: TYPES, values, rent });
 
@@ -332,9 +332,9 @@ function ownersPage() {
 function privacyPage() {
   const mail = D.link(SITE.contactEmail, `mailto:${SITE.contactEmail}`);
   const sections = [
-    ['Browsing', ['You can browse listings without an account.', 'We do not run ads or advertising trackers.', 'Homes you save are kept in your browser only. We do not see them.', 'Pages load fonts from Google Fonts, maps from Google Maps and videos from YouTube, so Google receives your IP address when they load.']],
+    ['Browsing', ['You can browse listings without an account.', 'We do not run ads or advertising trackers.', 'Homes you save are kept in your browser only. We do not see them.', 'Pages load fonts from Google Fonts, maps from Google Maps and videos from YouTube, so Google receives your IP address when they load.', `The maps are Google’s: ${D.link('their terms', 'https://maps.google.com/help/terms_maps/', 'rel="noopener"')} and ${D.link('privacy policy', 'https://policies.google.com/privacy', 'rel="noopener"')} apply when you use one. The map in search loads only when you open it. We count how many times a day it is opened, not by whom.`]],
     ['Signing in with Google', ['We receive your name, e-mail address and basic Google profile. We store only your name and e-mail address, with your account role and sign-in times.', 'We use them only to sign you in, show who owns a listing or takes part in an agreement, and run your account.', 'We do not get your Google password, Gmail, contacts or files.', 'We do not sell Google data, use it for ads or share it, except with the hosting provider below or if the law requires it.']],
-    ['Listing a property', ['We store the details and photos you add. Approved listings are public.', 'Your phone number is public only if you choose to publish it. Flat number and private notes are not shown publicly.', 'We keep a log of actions on listings and accounts, such as edits, approvals, a new role or a block.']],
+    ['Listing a property', ['We store the details and photos you add. Approved listings are public.', 'Your phone number is public only if you choose to publish it. Flat number and private notes are not shown publicly.', 'If you put your home on the map, its pin is public once the listing is approved. You can have it shown as an area of about 300 metres instead: then only you and the person who reviews it see the exact place.', '“Go to where I am now” asks your browser for your location only when you press it. It moves the map; nothing is kept unless you put the pin there.', 'We keep a log of actions on listings and accounts, such as edits, approvals, a new role or a block.']],
     ['Asking for a home and making an agreement', [
       'If you ask to visit or rent a home, or let one, we ask for what the state’s registration form needs: name, age, gender, mobile number, PAN and address. Tenants also give their work, police station and the name, age and relation of one family member. Please tell that person.',
       'We never ask for your Aadhaar number. You type it yourself on the state’s own website when you sign.',
@@ -423,8 +423,9 @@ const root = process.env.STATIC_ONLY === '1' ? abs('') : '/';
 writeFileSync(join(DIST, '404.html'), toMainSite(D.page({ logo: LOGO, version, up: root, noindex: true, title: 'This page is not here · EaseMyLease', body: D.message('This page is not here', 'The link may be old, or an address was mistyped.', D.button('See open homes', { href: '/browse', variant: 'primary', size: 'lg' }), F.door('shut')) })));
 writeFileSync(join(DIST, 'eml.css'), css);
 writeFileSync(join(DIST, 'eml.js'), js);
-// Pages link these two with ?v=<content hash>, so they can be kept for a year.
-writeFileSync(join(DIST, '_headers'), ['/eml.css', '/eml.js'].map((f) => `${f}\n  Cache-Control: public, max-age=31536000, immutable\n`).join('') + '/*/index.md\n  Content-Type: text/markdown; charset=utf-8\n');
+writeFileSync(join(DIST, 'eml-map.js'), mapJs);
+// Pages link these with ?v=<content hash>, so they can be kept for a year.
+writeFileSync(join(DIST, '_headers'), ['/eml.css', '/eml.js', '/eml-map.js'].map((f) => `${f}\n  Cache-Control: public, max-age=31536000, immutable\n`).join('') + '/*/index.md\n  Content-Type: text/markdown; charset=utf-8\n');
 mkdirSync(join(DIST, 'icons'), { recursive: true });
 for (const f of ICONS) cpSync(join(ROOT, 'brand', f), join(DIST, 'icons', f.split('/').pop()));
 writeFileSync(join(DIST, '.nojekyll'), '');

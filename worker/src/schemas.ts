@@ -67,13 +67,19 @@ export type ListingPatch = z.infer<typeof ListingPatch>;
 
 export const CreateListing = ListingInput.partial().required({ title: true });
 
+// In the web app the owner also drops a pin. Assistants have no such field: they would guess the place, or look it up.
+const degrees = (min: number, max: number) => z.number().min(min).max(max).transform((n) => Math.round(n * 1e5) / 1e5); // to a metre
+const Pin = z.strictObject({ lat: degrees(6, 38), lng: degrees(68, 98), about: z.boolean() }); // India
+export const WebListingPatch = ListingPatch.extend({ location: ListingInput.shape.location.extend({ pin: Pin.nullable().optional() }).optional() });
+export const WebCreateListing = WebListingPatch.required({ title: true });
+
 // A blank form field arrives as '' and must mean "no filter", not 0.
 const blankToUndefined = (v: unknown) => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== '')) : v);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 /** How search results are ordered: newest first, lowest rent, largest carpet area, or most carpet area for the money. */
 export const SORTS = ['new', 'rent', 'size', 'space'] as const;
-export const SearchFilters = z.preprocess(blankToUndefined, z.object({
+const filters = z.object({
   city: z.string().trim().max(60).optional(),
   category: z.enum(CATEGORIES).optional(),
   bedrooms: z.coerce.number().int().min(0).max(20).optional(),
@@ -83,8 +89,14 @@ export const SearchFilters = z.preprocess(blankToUndefined, z.object({
   q: z.string().trim().max(80).optional(),
   sort: z.enum(SORTS).default('new'),
   page: z.coerce.number().int().min(1).max(500).default(1),
-}));
+});
+export const SearchFilters = z.preprocess(blankToUndefined, filters);
 export type SearchFilters = z.infer<typeof SearchFilters>;
+/** The part of the map somebody searched: "south,west,north,east" in degrees. */
+const Box = z.string().regex(/^-?\d+(\.\d+)?(,-?\d+(\.\d+)?){3}$/).transform((s) => s.split(',').map(Number)).refine(([s, w, n, e]) => s < n && w < e);
+/** The same search on /browse, which can also show it on the map. */
+export const BrowseFilters = z.preprocess(blankToUndefined, filters.extend({ box: Box.optional(), view: z.enum(['map']).optional() }));
+export type Search = SearchFilters & { box?: number[] };
 
 export const LISTING_STATUS = ['draft', 'submitted', 'published', 'rejected', 'paused', 'rented', 'archived'] as const;
 export type ListingStatus = (typeof LISTING_STATUS)[number];

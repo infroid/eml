@@ -3,6 +3,7 @@ import { door, frames, stamp } from '../../design/draw';
 import { ROOMS, areaOf, cardLine, coinKey, homeCard, homes, inr, longDate, monthlyOf, perSqft, plural, sqft, tileKey } from '../../design/html';
 import { missingWords, place } from './Dashboard';
 import { FairRent } from './FairRent';
+import { PinField } from './PinMap';
 import { type Me, api, shrink, youtubeId } from './api';
 import { Button, Checkbox, Choice, CoinPile, DoorsSkeleton, EmptyState, Facts, Figure, Icon, IconButton, MoneyField, Notice, NumberField, SelectField, Steps, TextField, TileFloor, Toast, type Tone, useToast } from './ui';
 
@@ -23,7 +24,7 @@ const num = (v: string) => (v === '' ? undefined : Number(v));
 function toPayload(f: F) {
   const out: F = {
     title: headline(f), summary: f.summary || null, description: f.description || null,
-    location: { city: f.city, locality: f.locality, society: f.society || null },
+    location: { city: f.city, locality: f.locality, society: f.society || null, pincode: f.pincode?.trim() || null, pin: f.pin },
     unit: { configuration: f.configuration, bedrooms: num(f.bedrooms), bathrooms: num(f.bathrooms), carpetAreaSqft: num(f.carpet), furnishing: f.furnishing },
     rental: { expectedRent: num(f.rent), securityDeposit: num(f.deposit), availableFrom: f.availableFrom || undefined, negotiable: !!f.negotiable },
     contact: { name: f.contactName, phone: f.phone, publishPhone: !!f.publishPhone },
@@ -39,7 +40,7 @@ function changedOnly(now: F, before: F): F {
   const out: F = {};
   for (const [k, v] of Object.entries(now)) {
     const b = before[k];
-    if (v && typeof v === 'object' && !Array.isArray(v)) {
+    if (v && typeof v === 'object' && !Array.isArray(v) && k !== 'pin') { // a pin is one value
       const sub = changedOnly(v, (b && typeof b === 'object' ? b : {}) as F);
       if (Object.keys(sub).length) out[k] = sub;
     } else if (JSON.stringify(v) !== JSON.stringify(b)) out[k] = v;
@@ -58,7 +59,7 @@ function videosChange(f: F, existing: { youtubeId: string; title?: string }[]) {
 function fromListing(l: F, saved = false): F {
   return {
     title: l.title ?? '', summary: l.summary ?? '', description: l.description ?? '',
-    city: l.location?.city ?? '', locality: l.location?.locality ?? '', society: l.location?.society ?? '',
+    city: l.location?.city ?? '', locality: l.location?.locality ?? '', society: l.location?.society ?? '', pincode: l.location?.pincode ?? '', pin: l.location?.pin ?? null,
     configuration: l.unit?.configuration ?? (saved ? '' : '2 BHK'), bedrooms: l.unit?.bedrooms ?? (saved ? '' : bedroomsOf(l.unit?.configuration ?? '2 BHK')), bathrooms: l.unit?.bathrooms ?? '', carpet: whole(l.unit?.carpetAreaSqft),
     furnishing: l.unit?.furnishing ?? (saved ? '' : 'semi-furnished'),
     rent: l.rental?.expectedRent ?? '', deposit: l.rental?.securityDeposit ?? '', availableFrom: l.rental?.availableFrom ?? '', negotiable: !!l.rental?.negotiable,
@@ -223,7 +224,8 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
       {step === 0 && (
         <div class="eml-split form"><div class="eml-parts">
           {group('Where it is', '', <div class="eml-form"><TextField label="City" list={CITIES} {...text('city')} /><TextField label="Area" placeholder="Hinjewadi Phase 3" {...text('locality')} />
-            <div class="full"><TextField label="Society or building" {...text('society')} /></div>
+            <TextField label="Society or building" {...text('society')} /><TextField label="Pin code" inputMode="numeric" maxLength={6} placeholder="411057" {...text('pincode')} error={f.pincode && !/^\d{6}$/.test(f.pincode.trim()) ? 'A pin code has six digits.' : undefined} />
+            {me.map && <div class="full"><PinField key={listing?.id} value={f.pin} city={f.city} onValue={put('pin')} /></div>}
             <div class="full"><TextField label="Flat number" note="Private" placeholder="Only you and the reviewer see this" {...text('flatNumber')} /></div></div>)}
           {group('The home', '', <>
             <Choice label="Size" options={SIZES.includes(f.configuration) || !f.configuration ? SIZES : [...SIZES, f.configuration]} value={f.configuration} onValue={(v) => setF({ ...f, configuration: v, bedrooms: bedroomsOf(v) })} />
@@ -269,7 +271,7 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
       {step === 2 && listing && (
         <div class="eml-stack"><div dangerouslySetInnerHTML={{ __html: card(listing, live && !listing.edit ? `/l/${listing.slug}` : `/l/${listing.slug}/preview`) }} />
           <div class="eml-columns"><section><h2 class="eml-heading">What tenants will see</h2><Facts rows={[
-            ['Where', place(listing)], ['Home', [listing.unit?.configuration, listing.unit?.furnishing].filter(Boolean).join(', ')],
+            ['Where', [place(listing), listing.location?.pincode].filter(Boolean).join(', ')], ['On the map', !me.map ? null : !listing.location?.pin ? 'Not set, so only in the list' : listing.location.pin.about ? 'An area of about 300 m' : 'A pin at the gate'], ['Home', [listing.unit?.configuration, listing.unit?.furnishing].filter(Boolean).join(', ')],
             ['Rent', listing.rental?.expectedRent != null ? `${inr(listing.rental.expectedRent)} a month` : 'Not set'], ['Deposit', listing.rental?.securityDeposit != null ? inr(listing.rental.securityDeposit) : 'Not set'],
             ['Ready from', listing.rental?.availableFrom ? longDate(listing.rental.availableFrom) : 'Not set'], ['Photos', String(photos.length)], ['Your phone number', listing.contact?.publishPhone ? 'Shown, as you chose' : 'Not shown'],
           ]} /></section>

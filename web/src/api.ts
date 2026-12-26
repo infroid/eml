@@ -31,4 +31,4 @@ export function youtubeId(input: string): string | null {
   return m ? m[1] : null;
 }
 
-export interface Me { signedIn: boolean; id?: string; email?: string; name?: string; role?: 'member' | 'broker' | 'admin' }
+export interface Me { signedIn: boolean; id?: string; email?: string; name?: string; role?: 'member' | 'broker' | 'admin'; /** Google's map is switched on. */ map?: boolean }

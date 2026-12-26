@@ -32,6 +32,7 @@ function PublicPart({ l }: { l: any }) {
       {l.summary && <p class="eml-copy">{l.summary}</p>}
       <Facts rows={[
         ['Where', list([l.location?.society, l.location?.locality, l.location?.city, l.location?.pincode])],
+        ['On the map', l.location?.pin ? <><Links items={[[l.location.pin.about ? 'The house' : 'The gate', `https://www.google.com/maps/search/?api=1&query=${l.location.pin.lat},${l.location.pin.lng}`]]} />{l.location.pin.about && ', shown only as an area of about 300 m'}</> : null],
         ['Home', list([u.configuration, u.furnishing, u.bathrooms != null && plural(u.bathrooms, 'bathroom')])],
         u.carpetWithBalconiesSqft ? ['Carpet with balconies', sqft(u.carpetWithBalconiesSqft)] : ['Carpet area', sqft(u.carpetAreaSqft)],
         ['Rent', r.expectedRent != null && `${inr(r.expectedRent)} a month`], ['Deposit', r.securityDeposit != null && inr(r.securityDeposit)], ['Ready from', r.availableFrom && longDate(r.availableFrom)],

@@ -6,7 +6,7 @@ describe('permissions', () => {
     const s = await user('stranger@example.com');
     expect(s.actor.role).toBe('member');
     expect((await api(s.cookie, 'POST', '/api/listings', { title: 'My flat for rent' })).status).toBe(201);
-    expect((await api(s.cookie, 'GET', '/api/me')).json).toEqual({ signedIn: true, id: s.actor.id, email: 'stranger@example.com', name: 'stranger', role: 'member' });
+    expect((await api(s.cookie, 'GET', '/api/me')).json).toEqual({ signedIn: true, id: s.actor.id, email: 'stranger@example.com', name: 'stranger', role: 'member', map: false });
     expect((await user('admin@example.com')).actor.role).toBe('admin');
   });
 
@@ -307,7 +307,7 @@ describe('browse', () => {
   it('gives the size and the monthly cost of each home, and sorts by them', async () => {
     const [o, a] = [await user('friend@example.com'), await user('admin@example.com')];
     const add = async (title: string, unit: object, rental: object) => {
-      const id = await completeListing(o.cookie, { title, location: { city: 'Sortville', locality: 'Baner' }, unit: { ...FULL.unit, ...unit }, rental: { ...FULL.rental, ...rental } });
+      const id = await completeListing(o.cookie, { title, location: { city: 'Sortville', locality: 'Baner', pincode: '411045' }, unit: { ...FULL.unit, ...unit }, rental: { ...FULL.rental, ...rental } });
       await api(o.cookie, 'POST', `/api/listings/${id}/submit`);
       expect((await approve(a.cookie, id)).status).toBe(200);
     };
@@ -326,7 +326,7 @@ describe('browse', () => {
   it('offers every city with a live home, not only those on this page', async () => {
     const f = await user('friend@example.com');
     const admin = await user('admin@example.com');
-    const id = await completeListing(f.cookie, { location: { city: 'Nashik', locality: 'College Road' } });
+    const id = await completeListing(f.cookie, { location: { city: 'Nashik', locality: 'College Road', pincode: '422005' } });
     await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
     await approve(admin.cookie, id);
     expect((await api(null, 'GET', '/browse?city=Goa')).text).toContain('<option value="Nashik">Nashik</option>');

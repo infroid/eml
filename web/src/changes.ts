@@ -3,7 +3,7 @@ import { PORTALS, ROOMS, cap, inr, longDate, plural, sqft } from '../../design/h
 
 const LABELS: Record<string, string> = {
   title: 'Headline', summary: 'One line about it', description: 'Description', category: 'Type', highlights: 'Highlights',
-  'location.city': 'City', 'location.locality': 'Area', 'location.society': 'Society', 'location.line': 'Address', 'location.pincode': 'Pin code', 'location.mapsUrl': 'Map link',
+  'location.city': 'City', 'location.locality': 'Area', 'location.society': 'Society', 'location.line': 'Address', 'location.pincode': 'Pin code', 'location.mapsUrl': 'Map link', 'location.pin': 'Place on the map',
   'unit.configuration': 'Size', 'unit.bedrooms': 'Bedrooms', 'unit.bathrooms': 'Bathrooms', 'unit.carpetAreaSqft': 'Carpet area', 'unit.floor': 'Floor', 'unit.totalFloors': 'Floors in the building', 'unit.furnishing': 'Furnishing', 'unit.furnishingItems': 'What stays in it',
   'rental.maintenanceMonthly': 'Maintenance', 'rental.maintenanceIncluded': 'Maintenance included', 'rental.leaseTermMonths': 'Lease in months', 'rental.petsAllowed': 'Pets allowed', 'rental.preferredTenants': 'Suits',
   'amenities.unit': 'In the home', 'amenities.society': 'In the society', videos: 'Videos', portalLinks: 'Also listed on',
@@ -27,6 +27,7 @@ function say(key: string, v: any): string {
   if (typeof v === 'boolean') return v ? 'Yes' : 'No';
   if (key === 'videos') return v.map((x: any) => `youtu.be/${x.youtubeId}`).join(', ');
   if (key === 'portalLinks') return v.map((x: any) => `${PORTALS[x.platform] ?? 'Another site'}: ${x.url}`).join('\n');
+  if (key === 'location.pin') return `${v.lat}, ${v.lng}${v.about ? ', shown as an area of about 300 m' : ', shown as a pin'}`;
   if (key === 'unit.carpetAreaSqft') return sqft(v) ?? '0 sq ft';
   if (key === 'rental.maintenanceMonthly') return inr(v);
   return Array.isArray(v) ? v.map((x) => (typeof x === 'object' ? JSON.stringify(x) : x)).join(', ') : typeof v === 'object' ? JSON.stringify(v) : cap(v);

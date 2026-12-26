@@ -541,6 +541,46 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
 .eml-consent fieldset { border-block: 1px solid var(--line); padding-block: 8px; }
 @media (min-width: 821px) { .eml-phone-only { display: none !important; } }
 
+/* ---------- list or map ---------- */
+.eml-switch { display: inline-flex; border: var(--rule) solid var(--ink); border-radius: var(--r); overflow: clip; background: var(--paper); }
+.eml .eml-switch a { display: flex; align-items: center; gap: 9px; min-height: 46px; padding: 6px 18px; font-weight: 600; }
+.eml .eml-switch a + a { border-left: var(--rule) solid var(--ink); }
+.eml .eml-switch a:hover { background: var(--wash); }
+.eml .eml-switch a[aria-current] { background: var(--ink); color: var(--on-ink); }
+.eml .eml-switch a:focus-visible { outline-offset: -6px; outline-color: currentColor; }
+.eml-mapview > .box { display: none; }
+/* .eml-onmap sits on the page while there is a map. Without it the same markup is a plain list. */
+.eml-onmap .eml-mapview { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); height: clamp(520px, calc(100svh - 40px), 880px); border: var(--rule) solid var(--ink); border-radius: var(--r-box); overflow: clip; }
+.eml-onmap .eml-mapview > .box { display: block; position: relative; border-left: var(--rule) solid var(--ink); background: var(--wash); }
+.eml-onmap .eml-mapview > .list { overflow-y: auto; overscroll-behavior: contain; }
+.eml-mapview .canvas { position: absolute; inset: 0; } .eml .eml-mapview .canvas img, .eml .eml-place .canvas img { max-width: none; }
+.eml .eml-mapview .area { position: absolute; z-index: 1; top: 18px; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.eml-mapview .says:not(.eml-sr) { position: absolute; z-index: 1; bottom: 34px; left: 50%; transform: translateX(-50%); padding: 7px 16px; border: var(--rule) solid var(--ink); border-radius: var(--r); background: var(--paper); color: var(--ink); font-weight: 600; white-space: nowrap; pointer-events: none; }
+.eml-onmap .list .eml-cells { grid-template-columns: minmax(0, 1fr) !important; border: 0; border-radius: 0; }
+.eml-onmap .list .eml-cells > * { margin: 0; border-width: 0 0 var(--rule); }
+.eml-onmap .list > .eml-empty { border: 0; grid-template-columns: minmax(0, 1fr); padding: 32px; }
+.eml-onmap .list > .eml-hint { padding: 16px 24px; }
+.eml .eml-onmap .eml-home > a { grid-template: "draw photo" auto "text photo" 1fr / minmax(0, 1fr) 31%; min-height: 0; }
+.eml-onmap .eml-home .draw { padding: 22px 24px 0; min-height: 128px; } .eml-onmap .eml-home .text { padding: 12px 24px 22px; }
+.eml-onmap .eml-home .draw :is(.tiles, .coins) { transform: none; } .eml-onmap .eml-home .tiles { max-width: 190px; } .eml-onmap .eml-home .coins { max-height: 118px; width: auto; }
+.eml-onmap .eml-home .count { flex-wrap: wrap; gap: 0 12px; font-size: 19px; } .eml-onmap .eml-home .eml-subheading { font-size: 22px; margin-top: 8px; } .eml-onmap .eml-home .eml-subheading ~ p { font-size: 17px; }
+.eml-onmap .eml-home .eml-photo { border-top: 0; border-left: var(--rule) solid var(--ink); aspect-ratio: auto; min-height: 100%; } .eml-onmap .eml-home .eml-photo img { position: absolute; inset: 0; }
+.eml-onmap .eml-home:is(.on, .hot) > a { background: var(--wash); --plate: var(--wash); }
+.eml-onmap .eml-home.on > a { box-shadow: inset 8px 0 0 var(--ink); }
+/* a tag stands on a post at the place itself; an area carries its tag in the middle */
+.eml-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; } .eml-pin:is(:hover, :focus-within, :has(.hot)) { z-index: 1; }
+.eml .eml-pin button { position: absolute; left: 0; bottom: 17px; transform: translateX(-50%); min-height: 44px; padding: 4px 13px; border: var(--rule) solid var(--ink); border-radius: var(--r); background: var(--paper); color: var(--ink); font-family: var(--font); font-weight: 600; font-size: 18px; line-height: 1.2; white-space: nowrap; }
+.eml-pin button::before { content: ""; position: absolute; left: 50%; top: 100%; width: 3px; height: 12px; margin-left: -1.5px; background: var(--ink); }
+.eml-pin button::after { content: ""; position: absolute; left: 50%; top: calc(100% + 10px); width: 15px; height: 9px; margin-left: -7.5px; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); }
+.eml .eml-pin.many button { box-shadow: 3.5px 3.5px 0 -1.5px var(--paper), 3.5px 3.5px 0 0 var(--ink); }
+.eml .eml-pin.about button { bottom: auto; top: 0; transform: translate(-50%, -50%); } .eml-pin.about button::before, .eml-pin.about button::after { content: none; }
+.eml .eml-pin button:is(:hover, .hot, [aria-pressed="true"]) { background: var(--ink); color: var(--on-ink); } .eml-pin button:is(:hover, .hot, [aria-pressed="true"])::after { background: var(--ink); }
+/* the owner sets the place: the map moves, the pin stays in the middle */
+.eml-place { position: relative; height: 380px; border: var(--rule) solid var(--ink); border-radius: var(--r); overflow: clip; background: var(--wash); }
+.eml-place .canvas { position: absolute; inset: 0; }
+.eml-place > .eml-pin { left: 50%; top: 50%; pointer-events: none; z-index: 1; }
+.eml-place > .ring { position: absolute; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); border: var(--rule) solid var(--ink); border-radius: 50%; background: color-mix(in srgb, var(--ink) 8%, transparent); pointer-events: none; }
+
 /* ---------- smaller windows ---------- */
 @media (max-width: 1080px) {
   .eml-search { grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: clip; }
@@ -572,6 +612,20 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
   .eml-search .f > :is(span, .top) { left: 16px; right: 16px; top: 10px; } .eml-search .f > .eml-icon { right: 11px; bottom: 15px; }
   .eml .eml-search .go { min-height: 62px; }
   .eml input[type="range"] { width: calc(100% - 32px); margin-inline: 16px; }
+  /* the map fills the screen; the search folds into a button, and only the chosen homes lie over it */
+  .eml-onmap > .eml-intro { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .eml-onmap:not(.finding) > .eml-search { display: none; } .eml-onmap.finding > .eml-search { margin-block: 16px; }
+  .eml-onmap > .eml-under { position: relative; padding-top: 0; margin-inline: calc(var(--side) * -1); }
+  .eml-onmap .eml-head { position: absolute; z-index: 3; inset: 14px 14px auto; flex-wrap: nowrap; gap: 10px; margin: 0; }
+  .eml-onmap .eml-head .eml-pills { display: none; } .eml-onmap .eml-switch { margin-left: auto; } .eml .eml-onmap .eml-switch a { padding: 6px 13px; }
+  .eml .eml-onmap .find { flex: 1 1 auto; min-width: 0; min-height: 49px; justify-content: flex-start; padding-inline: 14px; } .eml-onmap .find span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .eml-onmap .eml-mapview { display: block; position: relative; height: calc(100svh - 67px); min-height: 460px; border-width: 0 0 var(--rule); border-radius: 0; }
+  .eml-onmap .eml-mapview > .box { position: absolute; inset: 0; border: 0; } .eml .eml-onmap .area { top: 76px; }
+  .eml-onmap .eml-mapview > .list { position: absolute; z-index: 2; inset: auto 0 32px; overflow: visible; } .eml-onmap .list > :not(.eml-homes) { display: none; }
+  .eml-onmap .list .eml-cells { display: flex; gap: 10px; padding-inline: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 14px; }
+  .eml-onmap .eml-home:not(.on) { display: none; }
+  .eml-onmap .list .eml-cells > .eml-home { flex: 0 0 100%; scroll-snap-align: start; border: var(--rule) solid var(--ink); border-radius: var(--r-box); background: var(--paper); overflow: clip; } .eml-onmap .list .eml-cells > .eml-home:has(~ .on), .eml-onmap .list .on ~ .on { flex-basis: 92%; }
+  .eml .eml-onmap .eml-home.on > a { background: none; box-shadow: none; } .eml-onmap .eml-home .draw { padding: 16px 16px 0; min-height: 96px; } .eml-onmap .eml-home .text { padding: 10px 16px 16px; } .eml-onmap .eml-home .coins { max-height: 84px; }
   .eml-cells.c3, .eml-homes > .eml-cells:has(> :not([hidden]) ~ :not([hidden])) { grid-template-columns: minmax(0, 1fr); }
   .eml-cell { padding: 22px 20px 24px; } .eml-cell > .art { height: 150px; margin-bottom: 16px; }
   .eml-home .draw { padding: 22px 20px 0; min-height: 176px; } .eml-home .text { padding: 12px 20px 22px; }
@@ -629,4 +683,4 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
   .eml-page > main:has(.eml-paper) :not(:has(.eml-paper), .eml-paper, .eml-paper *), .eml-page:has(.eml-paper) .eml-top { display: none !important; }
   .eml-paper { border: 0; padding: 0; } .eml-paper li { break-inside: avoid; } .eml-page:has(.eml-paper) { font-size: 12pt; }
 }
-@media print { .eml-top nav, .eml-foot, .eml-callbar, .eml-search, .eml-video, .eml-map { display: none !important; } }
+@media print { .eml-top nav, .eml-foot, .eml-callbar, .eml-search, .eml-video, .eml-map, .eml-mapview > .box, .eml-switch { display: none !important; } }
