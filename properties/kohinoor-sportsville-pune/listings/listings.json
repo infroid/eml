@@ -5,7 +5,7 @@
   "platforms": [
     {
       "platform": "99acres",
-      "status": "live",
+      "status": "removed",
       "listingId": "I96157794",
       "url": "https://www.99acres.com/I96157794",
       "plan": null,
@@ -14,11 +14,11 @@
       "lastRefreshedOn": null,
       "rentListed": 34000,
       "leads": null,
-      "notes": "Relisted 29 Nov 2026 at ₹38K with 897 carpet and 1,287 super built-up. Old listing W94548002 deleted. Rent cut to ₹33K on 7 Dec 2026, then set to ₹35K (deposit ₹70K) the same day to match the website. Set to ₹34K, deposit ₹68K (2x) on 9 Dec 2026."
+      "notes": "Relisted 29 Nov 2026 at ₹38K with 897 carpet and 1,287 super built-up. Old listing W94548002 deleted. Rent cut to ₹33K on 7 Dec 2026, then set to ₹35K (deposit ₹70K) the same day to match the website. Set to ₹34K, deposit ₹68K (2x) on 9 Dec 2026. Flat rented: deleted 23 Dec 2026 (99acres offers no separate deactivate)."
     },
     {
       "platform": "magicbricks",
-      "status": "not-started",
+      "status": "live",
       "listingId": null,
       "url": null,
       "plan": null,
@@ -27,11 +27,11 @@
       "lastRefreshedOn": null,
       "rentListed": null,
       "leads": null,
-      "notes": "Skipped on 29 Nov 2026."
+      "notes": "Skipped on 29 Nov 2026. A listing exists (photo requests 28 Nov and 3 Dec; not rechecked since 17 Dec, site blocked in the browser tool). Owner to deactivate."
     },
     {
       "platform": "nobroker",
-      "status": "live",
+      "status": "removed",
       "listingId": "8a9f82e2a0c46e2001a0c541228f21da",
       "url": "https://www.nobroker.in/property/3-bhk-apartment-for-rent-in-hinjewadi-pune-for-rs-38000/8a9f82e2a0c46e2001a0c541228f21da/detail",
       "plan": null,
@@ -40,7 +40,7 @@
       "lastRefreshedOn": null,
       "rentListed": 34000,
       "leads": null,
-      "notes": "Relisted 29 Nov 2026 at ₹38K. Earlier ₹42K listing (105 views, 2 contacts) was deactivated 2026-11-07. Rent cut to ₹33K on 7 Dec 2026, then set to ₹35K (deposit ₹70K) the same day to match the website. Set to ₹34K, deposit ₹68K (2x) on 9 Dec 2026."
+      "notes": "Relisted 29 Nov 2026 at ₹38K. Earlier ₹42K listing (105 views, 2 contacts) was deactivated 2026-11-07. Rent cut to ₹33K on 7 Dec 2026, then set to ₹35K (deposit ₹70K) the same day to match the website. Set to ₹34K, deposit ₹68K (2x) on 9 Dec 2026. Flat rented: found Inactive on 23 Dec 2026 (marked rented out on 21 Dec). An unpublished ₹33K draft remains."
     },
     {
       "platform": "housing",
@@ -53,7 +53,7 @@
       "lastRefreshedOn": null,
       "rentListed": 34000,
       "leads": null,
-      "notes": "Live 2 Dec 2026 at ₹38K after review. Rent cut to ₹33K on 7 Dec 2026, then set to ₹35K (deposit ₹70K) the same day to match the website. Set to ₹34K, deposit ₹68K (2x) on 9 Dec 2026."
+      "notes": "Live 2 Dec 2026 at ₹38K after review. Rent cut to ₹33K on 7 Dec 2026, then set to ₹35K (deposit ₹70K) the same day to match the website. Set to ₹34K, deposit ₹68K (2x) on 9 Dec 2026. Flat rented: still live at ₹34K on 23 Dec 2026; takedown needs the owner to sign in."
     },
     {
       "platform": "facebook-marketplace",
@@ -79,11 +79,11 @@
       "lastRefreshedOn": null,
       "rentListed": 35000,
       "leads": null,
-      "notes": "Posted by the owner in the MyGate app (residents only, no public URL), so no website card. Text: ₹34K rent, ₹68K deposit (owner asked for ₹34K on 9 Dec; rentListed stays 35000 until the owner confirms the app post is updated to ₹34K)."
+      "notes": "Posted by the owner in the MyGate app (residents only, no public URL), so no website card. Text: ₹34K rent, ₹68K deposit (owner asked for ₹34K on 9 Dec; rentListed stays 35000 until the owner confirms the app post is updated to ₹34K). Flat rented: owner to remove the app post if still up."
     },
     {
       "platform": "facebook-groups",
-      "status": "live",
+      "status": "removed",
       "listingId": null,
       "url": null,
       "plan": "free",
@@ -92,10 +92,28 @@
       "lastRefreshedOn": null,
       "rentListed": 38000,
       "leads": null,
-      "notes": "Owner's own FB account, 16 Pune flats/flatmates groups (Hinjewadi, Wakad, Baner, Marunji, Pune-wide; ~1.4M members). ₹38K rent, ₹76K deposit, WhatsApp-only wa.me link (owner's choice for FB). Some posts held for admin review. Skipped: 1 paid group (owner: never pay), 2 buy/sell-only groups. No single URL, so no website card. Group list: project files listings/kohinoor-sportsville-facebook-groups.md. Repost ~14 Dec only after asking the owner."
+      "notes": "Owner's own FB account, 16 Pune flats/flatmates groups (Hinjewadi, Wakad, Baner, Marunji, Pune-wide; ~1.4M members). ₹38K rent, ₹76K deposit, WhatsApp-only wa.me link (owner's choice for FB). Some posts held for admin review. Skipped: 1 paid group (owner: never pay), 2 buy/sell-only groups. No single URL, so no website card. Group list: project files listings/kohinoor-sportsville-facebook-groups.md. Repost ~14 Dec only after asking the owner. Flat rented: on 23 Dec 2026 the text of 10 posts (3 published, 7 awaiting admin) was replaced with a RENTED OUT note; no post was deleted."
     }
   ],
   "log": [
+    {
+      "date": "2026-12-23",
+      "platform": "facebook-groups",
+      "action": "marked-rented",
+      "note": "10 posts edited to RENTED OUT"
+    },
+    {
+      "date": "2026-12-23",
+      "platform": "nobroker",
+      "action": "deactivated",
+      "note": "Already inactive; marked rented out on 21 Dec"
+    },
+    {
+      "date": "2026-12-23",
+      "platform": "99acres",
+      "action": "removed",
+      "note": "Deleted: rented out"
+    },
     {
       "date": "2026-12-09",
       "platform": "housing",
