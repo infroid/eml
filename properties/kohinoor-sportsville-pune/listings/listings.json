@@ -18,7 +18,7 @@
     },
     {
       "platform": "magicbricks",
-      "status": "live",
+      "status": "removed",
       "listingId": null,
       "url": null,
       "plan": null,
@@ -27,7 +27,7 @@
       "lastRefreshedOn": null,
       "rentListed": null,
       "leads": null,
-      "notes": "Skipped on 29 Nov 2026. A listing exists (photo requests 28 Nov and 3 Dec; not rechecked since 17 Dec, site blocked in the browser tool). Owner to deactivate."
+      "notes": "Skipped on 29 Nov 2026. A listing exists (photo requests 28 Nov and 3 Dec; not rechecked since 17 Dec, site blocked in the browser tool). Owner to deactivate. Owner reported on 27 Dec 2026 that it is done (not checked, site blocked in the browser tool)."
     },
     {
       "platform": "nobroker",
@@ -44,7 +44,7 @@
     },
     {
       "platform": "housing",
-      "status": "live",
+      "status": "removed",
       "listingId": "21571868",
       "url": "https://housing.com/rent/21571868-1287-sqft-3-bhk-apartment-on-rent-in-maan-pune",
       "plan": null,
@@ -53,7 +53,7 @@
       "lastRefreshedOn": null,
       "rentListed": 34000,
       "leads": null,
-      "notes": "Live 2 Dec 2026 at ₹38K after review. Rent cut to ₹33K on 7 Dec 2026, then set to ₹35K (deposit ₹70K) the same day to match the website. Set to ₹34K, deposit ₹68K (2x) on 9 Dec 2026. Flat rented: still live at ₹34K on 23 Dec 2026; takedown needs the owner to sign in."
+      "notes": "Live 2 Dec 2026 at ₹38K after review. Rent cut to ₹33K on 7 Dec 2026, then set to ₹35K (deposit ₹70K) the same day to match the website. Set to ₹34K, deposit ₹68K (2x) on 9 Dec 2026. Flat rented: still live at ₹34K on 23 Dec 2026; takedown needs the owner to sign in. 27 Dec 2026: seller dashboard shows it Deleted (can be reactivated there). The old public link still opens, with no contact button for the signed-in owner."
     },
     {
       "platform": "facebook-marketplace",
@@ -70,7 +70,7 @@
     },
     {
       "platform": "mygate",
-      "status": "not-started",
+      "status": "removed",
       "listingId": null,
       "url": null,
       "plan": null,
@@ -79,7 +79,7 @@
       "lastRefreshedOn": null,
       "rentListed": 35000,
       "leads": null,
-      "notes": "Posted by the owner in the MyGate app (residents only, no public URL), so no website card. Text: ₹34K rent, ₹68K deposit (owner asked for ₹34K on 9 Dec; rentListed stays 35000 until the owner confirms the app post is updated to ₹34K). Flat rented: owner to remove the app post if still up."
+      "notes": "Posted by the owner in the MyGate app (residents only, no public URL), so no website card. Text: ₹34K rent, ₹68K deposit (owner asked for ₹34K on 9 Dec; rentListed stays 35000 until the owner confirms the app post is updated to ₹34K). Flat rented: owner to remove the app post if still up. Owner reported on 27 Dec 2026 that it is done (app only, not checked)."
     },
     {
       "platform": "facebook-groups",
@@ -96,6 +96,24 @@
     }
   ],
   "log": [
+    {
+      "date": "2026-12-27",
+      "platform": "housing",
+      "action": "removed",
+      "note": "Seller dashboard shows Deleted"
+    },
+    {
+      "date": "2026-12-27",
+      "platform": "magicbricks",
+      "action": "removed",
+      "note": "Owner reported done"
+    },
+    {
+      "date": "2026-12-27",
+      "platform": "mygate",
+      "action": "removed",
+      "note": "Owner reported done"
+    },
     {
       "date": "2026-12-23",
       "platform": "facebook-groups",
