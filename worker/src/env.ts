@@ -14,6 +14,11 @@ export interface Env {
   DATA_KEY?: string; // locks ID details, agreement terms and papers (services/seal.ts)
   MAPS_KEY?: string; // Google Maps browser key; without it there is no map anywhere (services/map.ts)
   MAPS_DAILY_LIMIT?: string; // map loads a day, 320 when not set
+  RESEND_KEY?: string; // switches emails on (services/messages.ts)
+  EMAIL_DAILY_LIMIT?: string; // emails a day, 100 when not set
+  WHATSAPP_TOKEN?: string; // these two together switch WhatsApp messages on
+  WHATSAPP_NUMBER_ID?: string;
+  WHATSAPP_DAILY_LIMIT?: string; // each one costs money: 100 a day when not set
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
   CF_API_TOKEN?: string; // read-only Account Analytics, for the usage check

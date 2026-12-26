@@ -40,6 +40,7 @@
   // Secrets (Pages dashboard > Settings > Variables and Secrets, Production only):
   //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SESSION_SECRET (32+ random chars), TICK_SECRET,
   //   DATA_KEY (32+ random chars; switches agreements on, and losing it loses their data, see docs/deploy.md),
+  //   RESEND_KEY (switches emails on), WHATSAPP_TOKEN and WHATSAPP_NUMBER_ID (switch WhatsApp on): all off for now, see docs/messages.md,
   //   CF_API_TOKEN (read-only Analytics) and CF_ACCOUNT_ID for the account-wide usage check (optional).
   // Preview has no secrets on purpose: public pages work, sign-in does not.
 }

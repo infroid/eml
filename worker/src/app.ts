@@ -10,6 +10,7 @@ import { allHomes, dailyCheck, history, takeDown } from './services/admin';
 import { deleteDetails, myDetails, saveDetails } from './services/details';
 import * as L from './services/listings';
 import { mapOn, openMap } from './services/map';
+import { later, messageStatus, myChoices, saveChoices, tellAdmins, tellDeal, tellOwner, waysOn } from './services/messages';
 import { MAX_PAPER_BYTES, addPaper, deletePaper, readPaper, sweepClosed } from './services/papers';
 import { addPhoto, deletePhoto, readPhoto, updatePhoto } from './services/photos';
 import { act, addExisting, getRental, myRentals, partners, startRental } from './services/rentals';
@@ -97,7 +98,7 @@ mountOAuthUi(app);
 
 app.get('/api/me', async (c) => {
   const a = await sessionActor(c, c.env);
-  return c.json(a ? { signedIn: true, id: a.id, email: a.email, name: a.name, role: a.role, map: mapOn(c.env) } : { signedIn: false });
+  return c.json(a ? { signedIn: true, id: a.id, email: a.email, name: a.name, role: a.role, map: mapOn(c.env), messages: waysOn(c.env) } : { signedIn: false });
 });
 
 // Setup check: shows what is configured (yes/no only, never values). Open it after a deploy.
@@ -223,7 +224,11 @@ app.get('/api/listings/:id', async (c) => c.json(await L.getOwnerListing(c.env, 
 app.patch('/api/listings/:id', async (c) => c.json(await L.updateListing(c.env, await actorOr401(c), c.req.param('id'), await c.req.json().catch(() => null), c.req.query('revision'))));
 app.delete('/api/listings/:id', async (c) => c.json(await L.archiveListing(c.env, await actorOr401(c), c.req.param('id'))));
 app.delete('/api/listings/:id/edit', async (c) => c.json(await L.discardEdit(c.env, await actorOr401(c), c.req.param('id'))));
-app.post('/api/listings/:id/submit', async (c) => c.json(await L.submitListing(c.env, await actorOr401(c), c.req.param('id'))));
+app.post('/api/listings/:id/submit', async (c) => {
+  const actor = await actorOr401(c), home = await L.submitListing(c.env, actor, c.req.param('id'));
+  later(c.env, () => tellAdmins(c.env, actor, home.id));
+  return c.json(home);
+});
 app.post('/api/listings/:id/confirm', async (c) => c.json(await L.confirmStillAvailable(c.env, await actorOr401(c), c.req.param('id'))));
 app.post('/api/listings/:id/availability', async (c) => {
   const b = await bodyObject(c);
@@ -256,6 +261,9 @@ app.use('/api/rentals/*', async (c, next) => (await next(), c.header('Cache-Cont
 app.get('/api/me/details', async (c) => c.json(await myDetails(c.env, await actorOr401(c))));
 app.put('/api/me/details', async (c) => c.json(await saveDetails(c.env, await actorOr401(c), await bodyObject(c))));
 app.delete('/api/me/details', async (c) => c.json(await deleteDetails(c.env, await actorOr401(c))));
+app.use('/api/me/messages', async (c, next) => (await next(), c.header('Cache-Control', 'private, no-store')));
+app.get('/api/me/messages', async (c) => c.json(await myChoices(c.env, await actorOr401(c))));
+app.put('/api/me/messages', async (c) => c.json(await saveChoices(c.env, await actorOr401(c), await bodyObject(c))));
 app.get('/api/partners', async (c) => c.json(await partners(c.env, await actorOr401(c))));
 app.get('/api/rentals', async (c) => {
   const actor = await actorOr401(c);
@@ -268,7 +276,9 @@ app.post('/api/rentals', async (c) => {
 });
 app.post('/api/rentals/existing', async (c) => {
   const actor = await actorOr401(c);
-  return c.json(await addExisting(c.env, actor, await bodyObject(c)), 201);
+  const added = await addExisting(c.env, actor, await bodyObject(c));
+  later(c.env, () => tellDeal(c.env, actor, added.id, 'existing'));
+  return c.json(added, 201);
 });
 app.get('/api/rentals/:id', async (c) => c.json(await getRental(c.env, await actorOr401(c), c.req.param('id'))));
 app.post('/api/rentals/:id/papers', async (c) => {
@@ -285,7 +295,9 @@ app.get('/api/rentals/:id/papers/:paperId', async (c) => {
 app.delete('/api/rentals/:id/papers/:paperId', async (c) => c.json(await deletePaper(c.env, await actorOr401(c), c.req.param('id'), c.req.param('paperId'))));
 app.post('/api/rentals/:id/:step', async (c) => {
   const actor = await actorOr401(c);
-  return c.json(await act(c.env, actor, c.req.param('id'), c.req.param('step'), await bodyObject(c)));
+  const { id, step } = c.req.param(), after = await act(c.env, actor, id, step, await bodyObject(c));
+  later(c.env, () => tellDeal(c.env, actor, id, step));
+  return c.json(after);
 });
 
 // ---- admin (web only) ----
@@ -293,15 +305,21 @@ const page = (v: string | undefined) => Math.min(1000, Math.max(1, Math.floor(Nu
 app.get('/api/admin/queue', async (c) => c.json(await L.reviewQueue(c.env, await actorOr401(c))));
 app.post('/api/admin/listings/:id/approve', async (c) => {
   const b = await bodyObject(c);
-  return c.json(await L.approveListing(c.env, await actorOr401(c), c.req.param('id'), String(b.revision ?? '')));
+  const actor = await actorOr401(c), home = await L.approveListing(c.env, actor, c.req.param('id'), String(b.revision ?? ''));
+  later(c.env, () => tellOwner(c.env, actor, home.id, 'home_approved'));
+  return c.json(home);
 });
 app.post('/api/admin/listings/:id/reject', async (c) => {
   const b = await bodyObject(c);
-  return c.json(await L.rejectListing(c.env, await actorOr401(c), c.req.param('id'), String(b.note ?? '')));
+  const actor = await actorOr401(c), home = await L.rejectListing(c.env, actor, c.req.param('id'), String(b.note ?? ''));
+  later(c.env, () => tellOwner(c.env, actor, home.id, 'home_sent_back'));
+  return c.json(home);
 });
 app.post('/api/admin/listings/:id/take-down', async (c) => {
   const b = await bodyObject(c);
-  return c.json(await takeDown(c.env, await actorOr401(c), c.req.param('id'), String(b.reason ?? '')));
+  const actor = await actorOr401(c), id = c.req.param('id'), done = await takeDown(c.env, actor, id, String(b.reason ?? ''));
+  later(c.env, () => tellOwner(c.env, actor, id, 'home_sent_back'));
+  return c.json(done);
 });
 app.get('/api/admin/listings', async (c) => c.json(await allHomes(c.env, await actorOr401(c), { q: c.req.query('q'), page: page(c.req.query('page')) })));
 app.get('/api/admin/users', async (c) => c.json(await listUsers(c.env, await actorOr401(c), { q: c.req.query('q'), page: page(c.req.query('page')) })));
@@ -319,6 +337,7 @@ app.post('/api/admin/users/:id/role', async (c) => {
 });
 app.get('/api/admin/history', async (c) => c.json(await history(c.env, await actorOr401(c), Number(c.req.query('before')) || undefined)));
 app.get('/api/admin/check', async (c) => c.json(await dailyCheck(c.env, await actorOr401(c))));
+app.get('/api/admin/messages', async (c) => c.json(await messageStatus(c.env, await actorOr401(c))));
 app.get('/api/admin/usage', async (c) => {
   assertAdmin(await actorOr401(c));
   return c.json(await checkUsage(c.env));

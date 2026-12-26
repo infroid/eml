@@ -16,6 +16,7 @@ Without the secrets the site still works and sign-in shows "not switched on yet"
 - `migrations/0002_three_roles.sql` (step 1 of the AI-native plan) runs this way on the first request after its deploy. Rehearsed on a database made and filled by the build before it: every person, home and photo was still there. It also changes how to go back, see "Rollback".
 - `migrations/0003_agreements.sql` (rent agreements) runs the same way. It only adds tables, so the build before it keeps working on the new database.
 - `migrations/0004_map.sql` (the map) runs the same way. It only adds three columns and a small table, so the build before it keeps working.
+- `migrations/0008_messages.sql` (emails and WhatsApp) runs the same way. It only adds two columns and a table, so the build before it keeps working.
 - PR previews use the `-preview` storage and have no secrets: public pages work, sign-in does not. A PR can never touch live data.
 - `npm run build` builds everything when Cloudflare Pages runs it (`CF_PAGES=1`): static site, owner app (`/app/`), Worker. GitHub Pages (`portfolio.yml`) still gets the static site only. If the Pages project uses another build command, set it to `npm run build`, output `dist`.
 
@@ -30,6 +31,7 @@ Without the secrets the site still works and sign-in shows "not switched on yet"
    - `SESSION_SECRET`: output of `openssl rand -hex 32`
    - `DATA_KEY`: output of `openssl rand -hex 32`. Switches rent agreements on, and locks the ID details, terms and papers in them. **Keep a copy in a password manager.** If it is lost or changed, everything locked with it is unreadable for good; there is no way back. Not set yet.
    - `TICK_SECRET`: output of `openssl rand -hex 24` (step 3 needs the same value). Nobody kept a copy of the one in use: to change it, make a new one, save it in both places and redeploy
+   - Emails and WhatsApp stay off until their own secrets are set, only with Aman's yes: [messages](messages.md).
    - Optional, for the usage alert: `CF_ACCOUNT_ID` and `CF_API_TOKEN` (create a token with only Account Analytics: Read).
 3. **GitHub, for the daily check.** [Repo settings > Secrets and variables > Actions](https://github.com/infroid/eml/settings/secrets/actions): secret `TICK_SECRET` (same value as step 2), variable `APP_URL` = `https://easymylease.in`.
 4. **Check:** `https://easymylease.in/api/health` says `ready: true` when sign-in is set up.

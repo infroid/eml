@@ -6,7 +6,7 @@ describe('permissions', () => {
     const s = await user('stranger@example.com');
     expect(s.actor.role).toBe('member');
     expect((await api(s.cookie, 'POST', '/api/listings', { title: 'My flat for rent' })).status).toBe(201);
-    expect((await api(s.cookie, 'GET', '/api/me')).json).toEqual({ signedIn: true, id: s.actor.id, email: 'stranger@example.com', name: 'stranger', role: 'member', map: false });
+    expect((await api(s.cookie, 'GET', '/api/me')).json).toEqual({ signedIn: true, id: s.actor.id, email: 'stranger@example.com', name: 'stranger', role: 'member', map: false, messages: { email: false, whatsapp: false } });
     expect((await user('admin@example.com')).actor.role).toBe('admin');
   });
 
