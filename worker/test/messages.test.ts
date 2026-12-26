@@ -161,6 +161,32 @@ describe('emails', () => {
     expect(last).toContain('other@example.com: A request has ended');
   });
 
+  it('tell the tenants about a changed move-in list, only those with a step to do and once a day', async () => {
+    const p = await people(), { id } = (await post(p.owner, '/api/rentals/existing', { home: p.home, start: '2099-02-01', months: 11, rent: 30000, deposit: 0, emails: ['meera@example.com', 'ravi@example.com', 'new@example.com'], registration: { number: 'TST-9', on: '2026-12-20' } })).json;
+    for (const who of [p.lead, p.co]) await step(who, id, 'join');
+    const list = async () => (await api(p.owner.cookie, 'GET', `/api/rentals/${id}`)).json.moveIn;
+    const save = async (steps: unknown[]) => step(p.owner, id, 'movein', { steps, revision: (await list()).revision });
+    emailsOn();
+    await save([{ title: 'Leave the keys with the guard', by: 'owner' }]);
+    expect(await told(0)).toEqual([]);
+    const APP = { title: 'Register in the society app', by: 'each', note: 'Gate code 4417' };
+    await save([APP]);
+    const [{ id: app }] = (await list()).steps;
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[0].body.text).toContain(`https://eml.test/app/#/rental/${id}`);
+    expect(JSON.stringify(sent.map((s) => s.body))).not.toMatch(/society app|4417|Asha/);
+    expect(await told(2)).toEqual(['meera@example.com: Your move-in steps', 'ravi@example.com: Your move-in steps']); // not the one who has not said yes
+    await save([{ ...APP, id: app, title: 'Register in the app of the society' }]);
+    expect(await told(0)).toEqual([]);
+    await E.DB.prepare('DELETE FROM messages').run(); // as if it were the next day
+    await step(p.lead, id, 'tick', { id: app });
+    await step(p.lead, id, 'untick', { id: app });
+    await step(p.lead, id, 'tick', { id: app });
+    expect(await told(0)).toEqual([]);
+    await save([{ ...APP, id: app, due: 3 }]);
+    expect(await told(1)).toEqual(['ravi@example.com: Your move-in steps']);
+  });
+
   it('go to a stranger once for each deal, and show no title that no admin has read', async () => {
     const p = await people(), id = await ask(p.lead, p.slug);
     emailsOn();

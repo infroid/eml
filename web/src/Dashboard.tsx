@@ -157,6 +157,7 @@ export function Dashboard({ deals, on }: { deals: RentalLine[]; on: boolean }) {
         <p>{[sqft(areaOf(l.unit ?? {})), monthly ? `${inr(monthly)} a month` : 'Rent not set'].filter(Boolean).join(', ')}</p>
         {line(l) && <p class="eml-soft">{line(l)}</p>}
         {on && agreementLine(l)}
+        {on && l.category === 'residential' && <p><a class="eml-link" href={`#/move-in/${l.id}`}>Move-in steps</a></p>}
         {(l.status === 'rejected' || l.edit === 'sent_back') && l.reviewNote && <Notice tone="wrong" title="From the reviewer">{l.reviewNote}</Notice>}
         <div class="do">{actions(l)}</div></div>
       </article>

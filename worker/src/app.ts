@@ -11,6 +11,7 @@ import { deleteDetails, myDetails, saveDetails } from './services/details';
 import * as L from './services/listings';
 import { mapOn, openMap } from './services/map';
 import { later, messageStatus, myChoices, saveChoices, tellAdmins, tellDeal, tellOwner, waysOn } from './services/messages';
+import { getPlan, setPlan } from './services/move-in';
 import { MAX_PAPER_BYTES, addPaper, deletePaper, readPaper, sweepClosed } from './services/papers';
 import { addPhoto, deletePhoto, readPhoto, updatePhoto } from './services/photos';
 import { act, addExisting, getRental, myRentals, partners, startRental } from './services/rentals';
@@ -246,6 +247,12 @@ app.delete('/api/listings/:id/photos/:photoId', async (c) => c.json(await delete
 app.patch('/api/listings/:id/photos/:photoId', async (c) => {
   const b = await bodyObject(c);
   return c.json(await updatePhoto(c.env, await actorOr401(c), c.req.param('id'), c.req.param('photoId'), { room: b.room, alt: b.alt }));
+});
+// What tenants and owner do once an agreement is registered: the home's own list (services/move-in.ts).
+app.get('/api/listings/:id/move-in', async (c) => c.json(await getPlan(c.env, await actorOr401(c), c.req.param('id'))));
+app.put('/api/listings/:id/move-in', async (c) => {
+  const actor = await actorOr401(c), b = await bodyObject(c);
+  return c.json(await setPlan(c.env, actor, c.req.param('id'), b.steps, typeof b.revision === 'string' ? b.revision : null));
 });
 app.get('/api/suggest-rent', async (c) => {
   await actorOr401(c);

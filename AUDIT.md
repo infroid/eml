@@ -28,7 +28,7 @@ Ordered by how much it blocks. Size: S, M or L compared with each other.
 | 3 | Renewal for the people who already live there | They cannot renew in the app: a rented home takes no requests | M | New work |
 | 4 | Ask a tenant for 4 details first, the other 11 once chosen | PAN and a family member are asked for before the owner has said a word | S | New work |
 | 5 | Close four dead ends ([list](#dead-ends)) | Each one leaves somebody stuck, or shows a wrong state | S | New work |
-| 6 | Witnesses, joint owners, power of attorney, people who live there without signing, deposit paid in parts, refund days, Goa | Registration needs some of these, and the form has no place for them | M | Being built: "Strengthen rent agreements under Indian law" |
+| 6 | Witnesses, joint owners, power of attorney, people who live there without signing, deposit paid in parts, refund days, Goa | Registration needs some of these, and the form has no place for them | M | Built, with the rules of seven states ([what each changes](docs/findings/rent-agreements.md#what-each-state-changes)) |
 | 7 | Registration and police verification as [two separate broker services](#two-services-two-brokers), each with its own broker | Today one broker does both, and loses access the moment the agreement is registered | M | New work, decided by Aman on 26 December |
 
 Email and WhatsApp messages are [built but switched off](#telling-people-when-it-is-their-turn), as Aman decided on 26 December. Everything else in this file is a suggestion and can wait.

@@ -1,6 +1,6 @@
 # Deploy
 
-Status 26 Dec 2026: live on easymylease.in, Google sign-in included. Claude is connected (step 5), and the daily check runs. Still to do: rent agreements (`DATA_KEY`, step 2).
+Status 26 Dec 2026: live on easymylease.in, Google sign-in included. Claude is connected (step 5), the daily check runs, and rent agreements are on (`DATA_KEY`, step 2).
 Without the secrets the site still works and sign-in shows "not switched on yet".
 
 ## What is already done (Cloudflare account shared with infroid-foundation)
@@ -16,6 +16,7 @@ Without the secrets the site still works and sign-in shows "not switched on yet"
 - `migrations/0002_three_roles.sql` (step 1 of the AI-native plan) runs this way on the first request after its deploy. Rehearsed on a database made and filled by the build before it: every person, home and photo was still there. It also changes how to go back, see "Rollback".
 - `migrations/0003_agreements.sql` (rent agreements) runs the same way. It only adds tables, so the build before it keeps working on the new database.
 - `migrations/0004_map.sql` (the map) runs the same way. It only adds three columns and a small table, so the build before it keeps working.
+- `migrations/0005_move_in.sql` (move-in steps) runs the same way. It only adds two tables and one column, so the build before it keeps working.
 - `migrations/0008_messages.sql` (emails and WhatsApp) runs the same way. It only adds two columns and a table, so the build before it keeps working.
 - PR previews use the `-preview` storage and have no secrets: public pages work, sign-in does not. A PR can never touch live data.
 - `npm run build` builds everything when Cloudflare Pages runs it (`CF_PAGES=1`): static site, owner app (`/app/`), Worker. GitHub Pages (`portfolio.yml`) still gets the static site only. If the Pages project uses another build command, set it to `npm run build`, output `dist`.
@@ -26,10 +27,10 @@ Without the secrets the site still works and sign-in shows "not switched on yet"
    - Authorized redirect URI, exactly: `https://easymylease.in/auth/google/callback`
    - Done 24 Dec: Google Cloud project `easemylease`, app published ("In production"), policy link `https://easymylease.in/privacy/` saved.
    - Keep the Client ID and Client secret for step 2.
-2. **Secrets in Cloudflare Pages.** Dashboard > Workers & Pages > easymylease > Settings > Variables and Secrets > Production > Add (type Secret). A new secret works only after a redeploy (Deployments > Retry deployment). On 26 Dec everything except `DATA_KEY` and the optional pair is set:
+2. **Secrets in Cloudflare Pages.** Dashboard > Workers & Pages > easymylease > Settings > Variables and Secrets > Production > Add (type Secret). A new secret works only after a redeploy (Deployments > Retry deployment). On 26 Dec everything except the optional pair is set:
    - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` from step 1
    - `SESSION_SECRET`: output of `openssl rand -hex 32`
-   - `DATA_KEY`: output of `openssl rand -hex 32`. Switches rent agreements on, and locks the ID details, terms and papers in them. **Keep a copy in a password manager.** If it is lost or changed, everything locked with it is unreadable for good; there is no way back. Not set yet.
+   - `DATA_KEY`: output of `openssl rand -hex 32`. Switches rent agreements on, and locks the ID details, terms and papers in them. **Keep a copy in a password manager.** If it is lost or changed, everything locked with it is unreadable for good; there is no way back.
    - `TICK_SECRET`: output of `openssl rand -hex 24` (step 3 needs the same value). Nobody kept a copy of the one in use: to change it, make a new one, save it in both places and redeploy
    - Emails and WhatsApp stay off until their own secrets are set, only with Aman's yes: [messages](messages.md).
    - Optional, for the usage alert: `CF_ACCOUNT_ID` and `CF_API_TOKEN` (create a token with only Account Analytics: Read).
