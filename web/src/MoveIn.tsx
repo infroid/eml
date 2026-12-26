@@ -33,7 +33,7 @@ const IDEAS: Typed[] = [
 interface Line { key: number; id?: string; title: string; by: By; due: string; note: string; link: string; mailed: boolean; mail: Required<Mail> }
 let keys = 0;
 const EMPTY: Typed = { title: '', by: 'each' };
-const toLine = (s: Typed): Line => ({ key: ++keys, id: s.id, title: s.title, by: s.by, due: s.due == null ? '' : String(s.due), note: s.note ?? '', link: s.link ?? '', mailed: !!s.mail, mail: { to: '', copyTenants: true, subject: '', body: '', ...s.mail } });
+const toLine = (s: Typed): Line => ({ key: ++keys, id: s.id, title: s.title, by: s.by, due: s.due == null ? '' : String(s.due), note: s.note ?? '', link: s.link ?? '', mailed: !!s.mail, mail: s.mail ? { ...s.mail, copyTenants: !!s.mail.copyTenants } : { to: '', copyTenants: true, subject: '', body: '' } });
 const toStep = (l: Line): Typed => ({
   ...(l.id && { id: l.id }), title: l.title.trim(), by: l.by, ...(l.due !== '' && { due: Number(l.due) }), ...(l.note.trim() && { note: l.note.trim() }), ...(l.link.trim() && { link: l.link.trim() }),
   ...(l.mailed && l.by === 'owner' && { mail: { ...l.mail, to: l.mail.to.trim() } }),
@@ -73,7 +73,7 @@ function StepsForm({ start, action, busy, onSave, onCancel, children }: { start:
   };
   const ideas = IDEAS.filter((s) => !lines.some((l) => l.title === s.title));
   return (
-    <form class="eml-stack" onSubmit={save} noValidate>
+    <form onSubmit={save} noValidate><fieldset class="eml-stack" disabled={busy}>
       {lines.length > 0 && <ol class="eml-cells eml-moves" ref={list}>{lines.map((l, i) => {
         const wrong = tried ? wrongIn(l) : {}, name = <span class="eml-sr"> {l.title || `step ${i + 1}`}</span>;
         const mail = (k: 'to' | 'subject' | 'body') => ({ value: l.mail[k], onValue: (v: string) => put(l.key, { mail: { ...l.mail, [k]: v } }), error: wrong[k] });
@@ -99,7 +99,7 @@ function StepsForm({ start, action, busy, onSave, onCancel, children }: { start:
         <div class="eml-row">{ideas.map((s) => <Button size="sm" icon="plus" key={s.title} disabled={lines.length >= 20} onClick={() => add(s)}>{s.title}</Button>)}<Button size="sm" icon="plus" disabled={lines.length >= 20} onClick={() => add(EMPTY)}>Something else</Button></div></div>
       {children}
       <div class="eml-row">{onCancel && <Button size="lg" disabled={busy} onClick={onCancel}>Cancel</Button>}{(lines.length > 0 || start.length > 0) && <Button type="submit" size="lg" variant="primary" busy={busy}>{action}</Button>}</div>
-    </form>
+    </fieldset></form>
   );
 }
 
@@ -139,25 +139,30 @@ function Step({ s, n, owner, ownerName, busy, onTick }: { s: any; n: number; own
 /** What owner and tenants still have to do once the agreement is registered. Both see the same list, and each ticks their own. */
 export function MovingIn({ r, step, busy }: { r: any; step: (step: string, body?: unknown, said?: string) => Promise<any>; busy: string }) {
   const owner = r.part === 'owner', { steps, typed } = r.moveIn;
-  const [edit, setEdit] = useState<{ start: Typed[]; revision: string | null } | null>(null);
+  // What the form was opened with: the agreement's version of the list, and the home's.
+  const [edit, setEdit] = useState<{ start: Typed[]; seen: string | null; home: string | null } | null>(null);
+  const [saving, setSaving] = useState(false);
   const [keep, setKeep] = useState(false);
   const [err, setErr] = useState('');
   if (!steps.length && !owner) return null;
   const change = () => {
     setErr('');
     // Without steps of its own, the agreement starts from what the owner keeps for the home.
-    void plan(r.home.id).then((p) => (setKeep(!p.steps.length), setEdit({ start: typed.length ? typed : p.steps, revision: p.revision }))).catch((e) => setErr(e.message));
+    void plan(r.home.id).then((p) => (setKeep(false), setEdit({ start: typed.length ? typed : p.steps, seen: r.moveIn.revision, home: p.revision }))).catch((e) => setErr(e.message));
   };
   const save = async (list: Typed[]) => {
-    if (!(await step('movein', { steps: list }, 'Saved. Your tenants see the same list.'))) return;
-    if (keep) await api('PUT', `/api/listings/${r.home.id}/move-in`, { steps: list.map(({ id: _, ...s }) => s), revision: edit!.revision }).catch((e) => setErr(`Saved for this agreement, but not for the next one. ${e.message}`));
-    setEdit(null);
+    setSaving(true);
+    try {
+      if (!(await step('movein', { steps: list, revision: edit!.seen }, 'Saved. Your tenants see the same list.'))) return;
+      if (keep) await api('PUT', `/api/listings/${r.home.id}/move-in`, { steps: list.map(({ id: _, ...s }) => s), revision: edit!.home }).catch((e) => setErr(`Saved for this agreement, but not for the next one. ${e.message}`));
+      setEdit(null);
+    } finally { setSaving(false); }
   };
   const done = steps.filter((s: any) => s.done).length, mine = steps.filter((s: any) => s.mine && !s.settled).length;
   return (
     <section class="eml-stack tight"><h2 class="eml-heading">Moving in</h2>
       {err && <Notice tone="wrong" title="That did not work">{err}</Notice>}
-      {edit ? <StepsForm start={edit.start} action="Save the steps" busy={busy === 'movein'} onSave={(s) => void save(s)} onCancel={() => setEdit(null)}><Checkbox label="Keep these steps for the next agreement on this home too" checked={keep} onValue={setKeep} /></StepsForm>
+      {edit ? <StepsForm start={edit.start} action="Save the steps" busy={saving} onSave={(s) => void save(s)} onCancel={() => setEdit(null)}><Checkbox label="Keep these steps for the next agreement on this home too" hint="The next tenants read them, so leave out the names of these ones." checked={keep} onValue={setKeep} /></StepsForm>
         : <><p class="eml-soft">{!steps.length ? 'Write down what has to happen now, like the society’s app or an email to its office. Your tenants see the same list, and each of you ticks their own steps.' : `${done === steps.length ? 'Everything is done.' : `${done} of ${steps.length} done.${mine ? ` ${mine === 1 ? 'One waits' : `${mine} wait`} for you.` : ''}`}`}</p>
           {steps.length > 0 && <ol class="eml-cells eml-moves">{steps.map((s: any, i: number) => <Step key={s.id} s={s} n={i + 1} owner={owner} ownerName={r.ownerName ?? 'The owner'} busy={!!busy} onTick={(t) => void step(t ? 'tick' : 'untick', { id: s.id }, t ? 'Done. Everybody in the agreement sees it.' : 'Open again.')} />)}</ol>}
           {owner && <div><Button size="sm" icon={steps.length ? undefined : 'plus'} onClick={change}>{steps.length ? 'Change the steps' : 'Add the steps'}</Button></div>}</>}

@@ -19,6 +19,11 @@ export function assertCanEdit(a: Actor, ownerId: string) {
   if (!canEdit(a, ownerId)) throw new HttpError(404, 'not_found', 'Listing not found'); // 404, not 403: do not reveal existence
 }
 
+/** What only the owner decides, admins included: what happens between the owner and the tenants. */
+export function assertOwner(a: Actor, ownerId: string) {
+  if (a.id !== ownerId) throw new HttpError(404, 'not_found', 'Listing not found');
+}
+
 /** Everything an admin decides, and every page about other people: an admin, on the web, in person. Never through an AI assistant. */
 export function assertHumanAdmin(a: Actor) {
   if (a.role !== 'admin') throw new HttpError(403, 'admin_only', 'Admin only');
