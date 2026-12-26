@@ -1,6 +1,6 @@
 # Deploy
 
-Status 24 Dec 2026: live on easymylease.in, Google sign-in included. Still to do: the daily check (`TICK_SECRET`, steps 2 and 3) and connecting Claude (step 5).
+Status 26 Dec 2026: live on easymylease.in, Google sign-in included. Still to do: the daily check (`TICK_SECRET`, steps 2 and 3).
 Without the secrets the site still works and sign-in shows "not switched on yet".
 
 ## What is already done (Cloudflare account shared with infroid-foundation)
@@ -39,7 +39,7 @@ Everybody who signs in is a member and may list homes; an admin reads each one b
 ## Rollback and backups
 
 - Bad deploy: Pages > Deployments > pick the last good one > Rollback. This does not touch the database.
-- **Going back to a build from before `0002_three_roles.sql`:** that build cannot sign anybody in on the new database (public pages keep working). So also restore the database to the minute before the deploy, with Time Travel below. Changes made since then are lost.
+- **Going back to a build from before `0002_three_roles.sql`:** that build cannot sign anybody in on the new database (public pages keep working). So also restore the database to the minute before it changed, `2026-12-26T07:20:00Z` in production, with Time Travel below. Changes made since then are lost.
 - Data: D1 Time Travel keeps 7 days of point-in-time restore on the Free plan (30 on Paid) (`wrangler d1 time-travel restore eml --timestamp=...`).
 
 ## Limits that protect the shared free plan
