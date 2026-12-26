@@ -22,7 +22,7 @@ import { stateOfPin } from './law';
 import { plusDays } from './leave';
 import type { ListingRow } from './listings';
 import { type Tick, copyPlan, editSteps, inPhase, listVersion, moveInFor, openSteps, ownStep, stepsOf, tickIfStands } from './move-in';
-import { type PoliceRow, allowed, namePolice, openPolice, policeSheet, policeState, policeSteps, withBroker } from './police';
+import { type PoliceRow, POLICE, allowed, namePolice, openPolice, policeSheet, policeState, policeSteps, withBroker } from './police';
 import { agreementsOn, seal, unseal } from './seal';
 import { allPartners } from './users';
 
@@ -56,8 +56,6 @@ export const aboutPaper = (id: string) => `paper:${id}`;
 
 // ---------- reading ----------
 
-/** Who tells the police, from `police v` and `users q`. */
-const POLICE = "v.who_id AS police_id, v.state AS police_state, (q.role = 'broker' AND q.disabled = 0) AS police_able";
 const brokersOf = (r: PoliceRow & { partner_id: string | null; status: string }) => ({ partnerId: r.partner_id, status: r.status, policeId: r.police_id, policeState: r.police_state });
 
 /** The deal and the actor's part in it. Somebody without a part gets the same 404 as for a deal that does not exist. */
