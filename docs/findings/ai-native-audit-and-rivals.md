@@ -4,6 +4,8 @@ Checked 25 December 2026 for the [AI-native plan](../ai-native-plan.md). "Verifi
 
 ## Audit (verified)
 
+This is the app as it was on 25 December. Step 1 of the plan (PR #34, live 26 December) dealt with 4 and 5, the invite in 1, and the silent pause in 3.
+
 Live site: `/api/public/listings` returned 0 homes; `/api/health` ready, `tickSecret: false`, `usageCheck: false`; `/llms.txt` 404; `POST /mcp` without sign-in 401.
 
 1. Nothing to find. Listing needs `can_list` from Aman, then a hand review: two gates.

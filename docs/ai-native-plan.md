@@ -1,6 +1,6 @@
 # AI-native plan, final version
 
-25 December 2026. Aman picked step 1 to build first ([decisions](decisions.md)). Steps 2 to 5 stay a proposal, and each needs its own yes. The same plan with drawings and screens: [visual plan](https://claude.ai/artifact/NhEuTLqj9bBqU4Z79JsnGa) (private). Evidence: [audit and rivals](findings/ai-native-audit-and-rivals.md).
+25 December 2026. Step 1 is live since 26 December ([status](status.md)). Steps 2 to 5 stay a proposal, and each needs its own yes ([decisions](decisions.md)). The same plan with drawings and screens: [visual plan](https://claude.ai/artifact/NhEuTLqj9bBqU4Z79JsnGa) (private). Evidence: [audit and rivals](findings/ai-native-audit-and-rivals.md).
 
 A value marked * is a starting value chosen by Claude. Keep these as settings.
 
@@ -83,7 +83,7 @@ Each step goes live only with Aman's yes. Brokers come last: until tenants can a
 | 4 Ask the owner (medium) | Requests, emails to owners (also the 30-day question; only then does the daily check pause homes nobody confirmed), number shared only by its owner, reports, delete account | Yes to sending emails, a mail service account | Half of questions answered within a day* |
 | 5 Brokers, a small trial (large) | Broker pages, points, turns, "Ask for a broker", 5 to 10 invited brokers* in 411057, 411045 and 411033 for 3 months | A lawyer reads the terms; one call to each broker | 10 homes brought, half of requests called within 4 hours* |
 
-### Step 1 in detail
+### Step 1 in detail (built, PR #34)
 
 1. Roles. A migration changes `users.role` to member, broker or admin (owner becomes member) and drops `can_list`; `ALLOWED_EMAILS` and the invite-only words go. Broker is only a value until step 5. The table has a CHECK, so it has to be rebuilt; the Worker applies migrations by itself on the live data, so test on a copy with rows in it.
 2. Edits. An edit to an approved home waits beside the live version: text, details and photos. Visitors, search and AI see the approved version until Aman approves. Rent, deposit, negotiable and the available date still change at once. Sending an edit back leaves the live version alone.
