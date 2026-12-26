@@ -72,7 +72,7 @@ export function Police({ r, step, busy }: Pick<Part, 'r' | 'step' | 'busy'>) {
     <>{state === 'picked' ? <p>{name ? `You picked ${name}.` : 'You do it yourself.'}{pay} First {joinWords(waiting)} {waiting.length > 1 ? 'have' : 'has'} to say yes here. We do not write to them, so tell them yourself.</p>
       : name ? <p>{name} does it now, and sees what the police ask for until the report is here.{pay}</p>
       : <><HowTo how={how} /><More title="The details for the police form"><SheetRows parts={sheet} /></More></>}
-      {change ? pick : <div><Button size="sm" disabled={!!busy} onClick={() => setChange(true)}>{name ? 'Take it back' : 'Let somebody else do it'}</Button></div>}</>);
+      {change ? pick : <div><Button size="sm" disabled={!!busy} onClick={() => setChange(true)}>{name ? 'Change who does it' : 'Let somebody else do it'}</Button></div>}</>);
 }
 
 // ---------- the partner broker who does it ----------

@@ -184,7 +184,7 @@ const hasReport = (papers: { kind: string; removed: unknown }[]) => papers.some(
 /** For the person who tells the police. Somebody who was added later is on it once they have said yes too. */
 function sheetForPolice(c: Ctx, deal: Deal, { registration, premises }: Stored) {
   const at = { ...placeOf(c.home), ...premises }, tenants = deal.tenants.filter((_, i) => allowed(c.people[i].police_ok, c.r.police_id));
-  return { sheet: policeSheet({ ...deal, terms: { ...deal.terms, premises: at } }, tenants, registration), how: policeSteps(at.state) };
+  return { sheet: policeSheet({ ...deal, terms: { ...deal.terms, premises: at } }, tenants, registration), how: policeSteps(at.state, !withBroker(c.r, c.owner.id)) };
 }
 /** Who tells the police and how far that is, for the owner and the tenants. The owner gets the sheet when it is theirs to do. */
 async function policeOf(env: Env, actor: Actor, c: Ctx, deal: Deal, terms: Stored, papers: { kind: string; removed: unknown }[]) {

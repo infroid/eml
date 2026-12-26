@@ -18,15 +18,15 @@ export function policeSheet({ terms: t, owner }: Deal, tenants: Party[], registr
   ];
 }
 
-/** What to do, in order. We name only what we have read: which form a police station wants is for them to say. */
-export function policeSteps(state?: string): { steps: string[]; link?: [string, string] } {
+/** What to do, in order, for a broker or for the owner (`own`). We name only what we have read: which form a police station wants is for them to say. */
+export function policeSteps(state: string | undefined, own: boolean): { steps: string[]; link?: [string, string] } {
   const law = lawOf(state);
   return {
     ...(state === 'Maharashtra' ? { link: ['https://citizen.mahapolice.gov.in/Citizen/MH/index.aspx', 'the citizen portal of the Maharashtra Police'] as [string, string] } : {}),
     steps: [
       law?.police ? 'Fill in Form I and give it to the police station of the home within 5 days.' : state === 'Maharashtra' ? 'Fill in the tenant form of the police for this home. Some cities, such as Pimpri-Chinchwad, have one of their own instead of the state’s portal.' : 'Ask the police station of the home for its tenant form, or look on its website, and fill it in.',
-      'Ask the owner and the tenants yourself for the photos and identity papers the form wants. We do not keep them. Some forms also ask for two people who know the tenants.',
-      'Add what the police give you as a PDF below: a report, a certificate or a receipt.',
+      `${own ? 'Ask the tenants for the photos and identity papers the form wants, and add your own.' : 'Ask the owner and the tenants yourself for the photos and identity papers the form wants.'} We do not keep them. Some forms also ask for two people who know the tenants.`,
+      `Add what the police give you as a PDF ${own ? 'under Papers' : 'below'}: a report, a certificate or a receipt.`,
     ],
   };
 }
