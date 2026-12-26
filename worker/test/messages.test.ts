@@ -187,6 +187,34 @@ describe('emails', () => {
     expect(await told(1)).toEqual(['ravi@example.com: Your move-in steps']);
   });
 
+  it('tell the other side about a payment that waits for their answer, and nobody once it is settled', async () => {
+    const p = await people(), { id } = (await post(p.owner, '/api/rentals/existing', { home: p.home, start: '2026-12-01', months: 11, rent: 30000, deposit: 70000, emails: ['meera@example.com', 'ravi@example.com', 'new@example.com'], registration: { number: 'TST-9', on: '2026-12-20' } })).json;
+    for (const who of [p.lead, p.co]) await step(who, id, 'join');
+    const OWNER_HEARS = ['owner@example.com: A payment waits for your answer'], TENANTS_HEAR = ['meera@example.com: A payment waits for your answer', 'ravi@example.com: A payment waits for your answer'];
+    const pay = async (who: Who, amount: number) => (await step(who, id, 'pay', { what: 'deposit', amount, on: '2026-12-02', by: 'upi', ref: 'UPI-4417' })).record.lines.find((l: any) => l.amount === amount).id as string;
+    const say = (who: Who, line: string, word: string) => step(who, id, 'line', { id: line, say: word, note: 'Never arrived' });
+    emailsOn();
+    const first = await pay(p.lead, 15000);
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].body.text).toContain(`https://eml.test/app/#/rental/${id}`);
+    expect(JSON.stringify(sent[0].body)).not.toMatch(/15,?000|4417|Meera/);
+    expect(await told(1)).toEqual(OWNER_HEARS);
+    const second = await pay(p.lead, 16000);
+    expect(await told(0), 'the first one still waits').toEqual([]);
+    await say(p.owner, first, 'yes');
+    expect(await told(0)).toEqual([]);
+    await say(p.owner, second, 'no');
+    expect(await told(2)).toEqual(TENANTS_HEAR);
+    await say(p.lead, second, 'strike');
+    expect(await told(0)).toEqual([]);
+    await say(p.lead, first, 'strike'); // both agreed on it, so the owner has to say yes to that
+    expect(await told(1)).toEqual(OWNER_HEARS);
+    await say(p.owner, first, 'strike');
+    expect(await told(0)).toEqual([]);
+    await pay(p.owner, 17000);
+    expect(await told(2)).toEqual(TENANTS_HEAR);
+  });
+
   it('go to a stranger once for each deal, and show no title that no admin has read', async () => {
     const p = await people(), id = await ask(p.lead, p.slug);
     emailsOn();

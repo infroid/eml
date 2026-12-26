@@ -21,6 +21,7 @@ export const TEXTS = {
   sent_back: { to: 'Owner', subject: 'The agreement needs a fix', line: 'Your partner sent the agreement for {home} back with a note. Open it to see what needs fixing.' },
   registered: { to: 'Owner and tenants', subject: 'Your rent agreement is registered', line: 'The rent agreement for {home} is registered. You can open your papers at any time.' },
   steps_waiting: { to: 'Tenants with a step to do', subject: 'Your move-in steps', line: 'The owner of {home} changed the move-in steps, and at least one of them waits for you. Open the list to see it.' },
+  payment_waits: { to: 'Owner or tenants', subject: 'A payment waits for your answer', line: 'Something in the list of payments for {home} waits for your answer. Open the list to read it.' },
   over: { to: 'Everybody else in it', subject: 'A request has ended', line: 'The request for {home} has ended. Open it to read why.' },
   // ---- a listing ----
   home_waiting: { to: 'Admins', subject: 'A home waits for review', line: 'A home waits for you to read it and to approve it or send it back.' },

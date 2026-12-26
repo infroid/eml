@@ -8,6 +8,7 @@ import SITE from '../../../site/site.config.json';
 import { type Actor, type Env, HttpError } from '../env';
 import { assertHumanAdmin, assertInPerson } from '../permissions';
 import { b64url, esc, now } from '../util';
+import { WAITS_FOR } from './deposit';
 import { readDetails } from './details';
 import { type Kind, TEMPLATE_LANGUAGE, TEXTS, templateName } from './message-texts';
 import { type Tick, openSteps, stepsOf } from './move-in';
@@ -121,6 +122,8 @@ const AFTER: Record<string, (d: Deal) => Telling> = {
   return: (d) => [['sent_back', d.owner]],
   done: (d) => [['registered', [...d.owner, ...d.tenants]]],
   movein: (d) => [['steps_waiting', d.toDo]], // the list that comes with `done` needs no message of its own
+  pay: (d) => [['payment_waits', d.toDo]],
+  line: (d) => [['payment_waits', d.toDo]], // not after a yes, unless something else there waits
   decline: (d) => [['over', d.tenants]],
   withdraw: (d) => [['over', d.asked ? [...d.owner, ...d.tenants] : d.tenants]], // the owner never saw a request that was not sent
   let: (d) => [['over', d.tenants]], // the home went to somebody else
@@ -139,24 +142,30 @@ export async function tellDeal(env: Env, actor: Actor, id: string, step: string)
   ]);
   const known = members.results as unknown as Person[], everybody = tenants.results as unknown as (Person & { lead: number; state: string; agreed: string | null; disabled: number | null })[];
   const people = everybody.filter((p) => !p.disabled), joined = people.filter((p) => p.state === 'joined');
+  const owner = known.filter((p) => p.id === r.owner_id), inList = await waitsInList(env, step, r, actor.id === r.owner_id ? 'tenant' : 'owner', owner, joined);
   const deal: Deal = {
-    status: r.status, asked: !!(r.visit_on || r.sent_at), owner: known.filter((p) => p.id === r.owner_id), partner: known.filter((p) => p.id === r.partner_id),
-    tenants: joined, lead: joined.filter((p) => p.lead), invited: people.filter((p) => p.state === 'invited'), allAgreed: everybody.every((p) => p.agreed),
-    toDo: step === 'movein' ? await withOpenSteps(env, r, joined) : [],
+    status: r.status, asked: !!(r.visit_on || r.sent_at), owner, partner: known.filter((p) => p.id === r.partner_id),
+    tenants: joined, lead: joined.filter((p) => p.lead), invited: people.filter((p) => p.state === 'invited'), allAgreed: everybody.every((p) => p.agreed), toDo: inList?.who ?? [],
   };
   // Its title was read by an admin before anybody else sees it. The title of a home that never went live could say anything.
   const home = r.published_at ? oneLine(r.title) : undefined;
   await Promise.all(AFTER[step](deal).flatMap(([kind, to]) => to.filter((p) => p.email !== actor.email).map((p) =>
-    tell(env, p, { kind, home, by: actor.id, page: `#/rental/${id}`, about: kind === 'invited' ? id : `${id}:${kind === 'steps_waiting' ? today() : r.updated_at}` })))); // added, taken off and added again: one message. A list saved again and again: one a day
+    tell(env, p, { kind, home, by: actor.id, page: `#/rental/${id}`, about: kind === 'invited' ? id : `${id}:${inList ? `${inList.what}:${today()}` : r.updated_at}` })))); // added, taken off and added again: one message
   if (step !== 'done') return;
   const { results } = await env.DB.prepare("SELECT id FROM rentals WHERE listing_id = ? AND id != ? AND status = 'closed' AND updated_at >= ?").bind(r.listing_id, id, r.registered_at).all<{ id: string }>();
   await Promise.all(results.map((x) => tellDeal(env, actor, x.id, 'let')));
 }
 
-async function withOpenSteps(env: Env, r: { id: string; move_in: string | null }, tenants: Person[]) {
-  const steps = await stepsOf(env, r);
-  const ticks = (await env.DB.prepare('SELECT step_id, user_id, at FROM move_ticks WHERE rental_id = ?').bind(r.id).all<Tick & Record<string, unknown>>()).results;
-  return tenants.filter((p) => p.id && openSteps(steps, ticks, p.id, false) > 0);
+/** For a step that changed a list inside a deal: who has something to do there now, and what it is. They hear about the same thing
+ * once a day, however often the list changes. `side` is the side that did not take the step. */
+async function waitsInList(env: Env, step: string, r: { id: string; move_in: string | null }, side: 'owner' | 'tenant', owner: Person[], tenants: Person[]): Promise<{ who: Person[]; what: string } | null> {
+  if (step === 'movein') {
+    const steps = await stepsOf(env, r), { results } = await env.DB.prepare('SELECT step_id, user_id, at FROM move_ticks WHERE rental_id = ?').bind(r.id).all<any>();
+    return { who: tenants.filter((p) => p.id && openSteps(steps, results as Tick[], p.id, false) > 0), what: 'steps' };
+  }
+  if (step !== 'pay' && step !== 'line') return null;
+  const first = await env.DB.prepare(`SELECT id, state FROM money_lines WHERE rental_id = ? AND ${WAITS_FOR(`'${side}'`)} ORDER BY rowid LIMIT 1`).bind(r.id).first<{ id: string; state: string }>();
+  return { who: !first ? [] : side === 'owner' ? owner : tenants, what: `${first?.id}:${first?.state}` };
 }
 
 /** Tells the owner of a home what became of it, unless they did it themselves. */

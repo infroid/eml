@@ -343,10 +343,11 @@ function privacyPage() {
       'The owner sees your name and mobile number when you ask to visit, and your age and work once you send a request. The owner and the tenants of one agreement read each other’s name, age, gender, address, mobile number and email address in the draft, with most of the PAN hidden.',
       'The person who registers the agreement, a partner broker or the owner, sees all of it, the PAN too, until it is registered or handed back. Our admin pages and AI apps cannot open it.',
       'If somebody adds your email address as a tenant, only that address is kept with the request until you say yes or no.',
-      'The registered agreement, its papers and the payments the owner writes down can be opened by the owner and the tenants who said yes. We note who opened a paper and when.',
+      'The registered agreement, its papers and the payments you and the other side write down can be opened by the owner and the tenants who said yes. We note who opened a paper and when.',
+      'A payment that was written down stays readable for both sides, with the name of who wrote it and who agreed. A mistake is struck out, not deleted.',
       'Once it is registered, the owner and the tenants see the same list of steps for moving in, and who has done which.',
       'One step can be an email from the owner to the society’s office. We fill in the flat, the dates, the tenants’ names and the registration number. The owner reads it and sends it from their own mail app; we do not send it. The tenants see where it goes and what it says about them.',
-      'A request that comes to nothing is deleted after 30 days. A registered agreement stays for its owner and tenants. The owner can delete its papers, and to have the rest deleted you can write to us.',
+      'A request that comes to nothing is deleted after 30 days, unless a payment was written down in it. A registered agreement stays for its owner and tenants. If the owner removes one of its papers, the file is deleted, and a line stays that says who removed it, when and why. To have the rest deleted you can write to us.',
     ]],
     ['Messages', [
       'We may email you when something in a request, an agreement or a listing of yours waits for you. It is a short line, the title of the home and a link: no other person’s name, no phone number and no amount. You can switch these emails off in the app.',
