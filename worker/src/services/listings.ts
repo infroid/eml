@@ -1,5 +1,5 @@
 import { type Actor, type Env, HttpError } from '../env';
-import { assertCanEdit, assertHumanAdmin, canSeePrivate } from '../permissions';
+import { assertAdmin, assertCanEdit, assertHumanAdmin, canSeePrivate } from '../permissions';
 import { CreateListing, ListingPatch, type SearchFilters } from '../schemas';
 import { likeAny, mergeData, now, slugify, uuid } from '../util';
 import { audit } from './audit';
@@ -196,7 +196,7 @@ export async function getPreview(env: Env, actor: Actor, slugOrId: string) {
   return { listing: publicView(workingRow(row), workingPhotos(await photosFor(env, row.id))), status: row.status, edited: !!row.edit_state };
 }
 
-/** Own listing (any status) or a published one: used by get_listing so one tool serves both. */
+/** Own listing (any status) or a published one: used by get_home so one tool serves both. */
 export async function getListingForActor(env: Env, actor: Actor | null, slugOrId: string) {
   const row = await env.DB.prepare('SELECT * FROM listings WHERE slug = ?1 OR id = ?1').bind(slugOrId).first<ListingRow>();
   if (!row) throw new HttpError(404, 'not_found', 'Listing not found');
@@ -464,15 +464,31 @@ export async function archiveListing(env: Env, actor: Actor, id: string) {
 
 // ---------- review (web admin only) ----------
 
-/** Homes to read, and edits to live homes; the oldest first. For an edit, `live` is the version tenants see meanwhile. */
-export async function reviewQueue(env: Env, actor: Actor) {
-  assertHumanAdmin(actor);
+async function waitingRows(env: Env) {
   const { results } = await env.DB.prepare(
     `SELECT l.*, u.email AS owner_email FROM listings l JOIN users u ON u.id = l.owner_id
      WHERE (l.status = 'submitted' OR (l.status IN ('published','paused','rented') AND l.edit_state = 'waiting')) AND u.disabled = 0 ORDER BY l.submitted_at LIMIT 50`,
   ).all<ListingRow & { owner_email: string }>();
+  return results;
+}
+
+/** The same queue for an admin's own AI: what would be public once approved, without the contact, and the checks. */
+export async function waitingHomes(env: Env, actor: Actor) {
+  assertAdmin(actor);
   const out = [];
-  for (const r of results) {
+  for (const r of await waitingRows(env)) {
+    const all = await photosFor(env, r.id);
+    const { contact: _, photos, publishedAt: __, ...home } = publicView(workingRow(r), workingPhotos(all));
+    out.push({ what: r.edit_state ? 'a change to an approved home' : 'a new home', waitingSince: r.submitted_at, checks: checkText(ownerView(r, all)), ...home, photos: photos.length });
+  }
+  return out;
+}
+
+/** Homes to read, and edits to live homes; the oldest first. For an edit, `live` is the version tenants see meanwhile. */
+export async function reviewQueue(env: Env, actor: Actor) {
+  assertHumanAdmin(actor);
+  const out = [];
+  for (const r of await waitingRows(env)) {
     const photos = await photosFor(env, r.id);
     const view = ownerView(r, photos);
     out.push({ ownerEmail: r.owner_email, checks: checkText(view), live: r.edit_state ? ownerView({ ...r, edit: null, edit_state: null }, livePhotos(photos)) : null, ...view });
@@ -533,10 +549,11 @@ const quantile = (sorted: number[], q: number) => {
   return Math.round(sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo));
 };
 
-/** Comparables from EML's own listings only (live and rented). No scraping; says so when evidence is thin. */
+/** Comparables from EML's own listings only (live and rented). No scraping; says so when evidence is thin.
+ *  Anybody may ask, so a home that was never approved, and so never public, does not count. */
 export async function suggestRent(env: Env, q: { city: string; bedrooms: number; locality?: string; furnishing?: string }) {
   const { results } = await env.DB.prepare(
-    "SELECT slug, title, locality, furnishing, rent, status FROM listings WHERE status IN ('published','rented') AND rent > 0 AND city = ? COLLATE NOCASE AND bedrooms = ? ORDER BY updated_at DESC LIMIT 100",
+    "SELECT slug, title, locality, furnishing, rent, status FROM listings WHERE status IN ('published','rented') AND published_at IS NOT NULL AND rent > 0 AND city = ? COLLATE NOCASE AND bedrooms = ? ORDER BY updated_at DESC LIMIT 100",
   )
     .bind(q.city, q.bedrooms)
     .all<{ slug: string; title: string; locality: string | null; furnishing: string | null; rent: number; status: string }>();

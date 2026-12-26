@@ -6,26 +6,27 @@ import { sessionActor } from './auth';
 import { keys } from '../../design/draw';
 import { button, icon, page as shell } from '../../design/html';
 import { DESIGN, LOGO } from './brand';
-import type { Env } from './env';
+import type { Actor, Env } from './env';
 import { esc } from './util';
 
 export const SCOPE_TEXT: Record<string, string> = {
-  'mcp:read': 'Read your listings and search live listings',
-  'mcp:write': 'Draft and edit your listings, add photos, submit them for review',
+  'mcp:read': 'Read your homes and search the open ones',
+  'mcp:write': 'Draft and change your homes, add photos, send them for review, pause, reopen or remove them',
 };
+const ADMIN_READ = 'Read your homes and the ones that wait for review, and search the open ones';
 
-function page(d: ConsentDescription, handle: string, userEmail: string, userId: string) {
+function page(d: ConsentDescription, handle: string, actor: Actor) {
   const origin = d.clientDomain ? `Published by <b>${esc(d.clientDomain)}</b>.` : 'This app registered itself; its name is not verified.';
   const scopes = d.scope
-    .map((s) => `<label class="eml-check"><input type="checkbox" name="scope" value="${esc(s)}" checked><span>${esc(SCOPE_TEXT[s] ?? s)}<span class="eml-hint">${esc(s)}</span></span></label>`)
+    .map((s) => `<label class="eml-check"><input type="checkbox" name="scope" value="${esc(s)}" checked><span>${esc(s === 'mcp:read' && actor.role === 'admin' ? ADMIN_READ : (SCOPE_TEXT[s] ?? s))}<span class="eml-hint">${esc(s)}</span></span></label>`)
     .join('');
   return shell({
     title: `Allow ${d.clientName} · EaseMyLease`, logo: LOGO, version: DESIGN, noindex: true, bare: true,
     body: `<div class="eml-wrap"><div class="eml-consent">${keys()}
 <h1 class="eml-title">Allow ${esc(d.clientName)}?</h1>
-<p>${origin} It will act as <b>${esc(userEmail)}</b>, with your permissions only. It can never publish a listing or contact anyone: you and an admin approve every listing in the web app.</p>
+<p>${origin} It will act as <b>${esc(actor.email)}</b>, with your permissions only. It can never publish a listing or contact anyone: you and an admin approve every listing in the web app.</p>
 ${d.redirectIsLoopback ? `<div class="eml-notice">${icon('alert', 24)}<div><b>This sends access to an app on your computer.</b><p>Continue only if you just started signing in from it.</p></div></div>` : ''}
-<form method="post" class="eml-stack"><input type="hidden" name="handle" value="${esc(handle)}"><input type="hidden" name="uid" value="${esc(userId)}"><fieldset><legend class="eml-sr">What it may do</legend>${scopes}</fieldset>
+<form method="post" class="eml-stack"><input type="hidden" name="handle" value="${esc(handle)}"><input type="hidden" name="uid" value="${esc(actor.id)}"><fieldset><legend class="eml-sr">What it may do</legend>${scopes}</fieldset>
 <p class="eml-hint">Access is sent to ${esc(d.redirectHost)}.</p>
 <div class="eml-row">${button('Allow', { variant: 'primary', size: 'lg', attrs: 'name="decision" value="approve"' })}${button('Do not allow', { size: 'lg', attrs: 'name="decision" value="deny"' })}</div></form>
 </div></div>`,
@@ -50,7 +51,7 @@ export function mountOAuthUi(app: Hono<{ Bindings: Env }>) {
       const req = await oauth.parseAuthRequest(c.req.raw);
       const details = await oauth.describeConsent(req);
       const consent = await oauth.beginConsent(req);
-      return html(page(details, consent.handle, actor.email, actor.id), consent.headers);
+      return html(page(details, consent.handle, actor), consent.headers);
     } catch (e) {
       if (e instanceof AuthorizationError && e.redirectTo) return Response.redirect(e.redirectTo, 302);
       if (e instanceof AuthorizationError || e instanceof CimdFetchError) {

@@ -32,7 +32,7 @@ Without the secrets the site still works and sign-in shows "not switched on yet"
    - Optional, for the usage alert: `CF_ACCOUNT_ID` and `CF_API_TOKEN` (create a token with only Account Analytics: Read).
 3. **GitHub, for the daily check.** [Repo settings > Secrets and variables > Actions](https://github.com/infroid/eml/settings/secrets/actions): secret `TICK_SECRET` (same value as step 2), variable `APP_URL` = `https://easymylease.in`.
 4. **Check:** `https://easymylease.in/api/health` says `ready: true` when sign-in is set up.
-5. **Connect Claude:** Settings > Connectors > Add custom connector > `https://easymylease.in/mcp`. See `docs/mcp.md`.
+5. **Connect Claude:** Customize > Connectors > Add custom connector > `https://easymylease.in/mcp`. See `docs/mcp.md` and [/ai/](https://easymylease.in/ai/). A connector added before the tools got their new names may need to be opened once, or removed and added again, to show them.
 
 ## Who can do what
 

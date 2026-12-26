@@ -17,7 +17,7 @@ import { tick } from './services/tick';
 import { checkUsage } from './services/usage';
 import { safeEqual } from './util';
 import { listUsers, setBlocked, setRole, upsertUser } from './services/users';
-import { browsePage, listingPage, messagePage, notFoundPage } from './views';
+import { browsePage, listingPage, listingText, messagePage, notFoundPage, siteText } from './views';
 import SITE from '../../site/site.config.json';
 
 export const app = new Hono<{ Bindings: Env }>();
@@ -142,6 +142,27 @@ app.get('/sitemap-listings.xml', (c) =>
     return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`, {
       headers: { 'content-type': 'application/xml; charset=utf-8' },
     });
+  }),
+);
+
+// For AI apps and other readers without a browser: what the site is and every open home, and a text copy of each home.
+const markdown = (text: string, page?: string) =>
+  new Response(text, { headers: { 'Content-Type': 'text/markdown; charset=utf-8', 'X-Content-Type-Options': 'nosniff', ...(page ? { Link: `<${page}>; rel="canonical"` } : {}) } });
+app.get('/llms.txt', (c) =>
+  edgeCached(c, 600, async () => {
+    const { results, hasMore } = await L.searchPublic(c.env, SearchFilters.parse({}));
+    return markdown(siteText(c.env.BASE_URL, results, hasMore));
+  }),
+);
+app.get('/l/:page{.+\.md}', (c) =>
+  edgeCached(c, 60, async () => {
+    try {
+      const l = await L.getPublicListing(c.env, c.req.param('page').slice(0, -3));
+      return markdown(listingText(l, c.env.BASE_URL, agreementsOn(c.env)), `${c.env.BASE_URL}/l/${l.slug}`);
+    } catch (e) {
+      if (e instanceof HttpError && e.status === 404) return new Response('This home is not here. It may have been rented, or the link may be old.\n', { status: 404 });
+      throw e;
+    }
   }),
 );
 

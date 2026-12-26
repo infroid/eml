@@ -39,7 +39,7 @@ writeFileSync(
   JSON.stringify(
     {
       version: 1,
-      include: ['/api/*', '/auth/*', '/media/*', '/mcp', '/authorize', '/oauth/*', '/.well-known/*', '/browse', '/l/*', '/sitemap-listings.xml'],
+      include: ['/api/*', '/auth/*', '/media/*', '/mcp', '/authorize', '/oauth/*', '/.well-known/*', '/browse', '/l/*', '/llms.txt', '/sitemap-listings.xml'],
       exclude: [],
     },
     null,
