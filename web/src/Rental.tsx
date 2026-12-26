@@ -5,6 +5,7 @@ import { inr, plural } from '../../design/html';
 import { endOf } from '../../worker/src/services/draft';
 import { AgreementForm } from './AgreementForm';
 import { Draft, FilingSheet } from './Draft';
+import { MovingIn, NextSteps } from './MoveIn';
 import { Papers } from './Papers';
 import { Payments } from './Payments';
 import { NoteDialog } from './Review';
@@ -191,7 +192,7 @@ function Filing({ ask, ...p }: Part & { ask: (q: Question) => void }) {
     : <Button disabled={!!busy} onClick={() => ask({ title: 'Take it back?', text: `${r.partnerName ? `${r.partnerName} no longer sees it. ` : ''}You can change the draft, and the tenants read it again.`, action: 'Take it back', run: () => void step('takeback', {}, 'It is yours again.') })}>Take it back</Button>;
   if (!r.mayFile) return (
     <><Head r={r} title={`${r.partnerName} registers it`} lead={<>For <HomeLine r={r} />. You sign on the state’s own website when {r.partnerName} tells you. The papers land here.</>} />
-      <div class="eml-stack wide">{r.papers.length > 0 && <Papers id={r.id} papers={r.papers} mayAdd owner onChange={reload} />}{r.draft && <Draft draft={r.draft} />}<People {...p} edit={false} title="The tenants" /><div>{back}</div></div></>
+      <div class="eml-stack wide"><NextSteps home={r.home.id} />{r.papers.length > 0 && <Papers id={r.id} papers={r.papers} mayAdd owner onChange={reload} />}{r.draft && <Draft draft={r.draft} />}<People {...p} edit={false} title="The tenants" /><div>{back}</div></div></>
   );
   return (
     <><Head r={r} title="Register it" lead={<>For <HomeLine r={r} />. Everybody agreed to this version.{partner && ' You see it until it is registered.'}</>} />
@@ -202,18 +203,19 @@ function Filing({ ask, ...p }: Part & { ask: (q: Question) => void }) {
         <form class="eml-stack" onSubmit={done} noValidate><div class="eml-form"><TextField label="Registration number" value={f.number} onValue={(number) => setF({ ...f, number })} error={tried && !f.number.trim() ? 'As printed on the agreement.' : undefined} /><TextField label="Registered on" type="date" value={f.on} onValue={(on) => setF({ ...f, on })} error={tried && !f.on ? 'Pick a day.' : undefined} /></div>
           {tried && !has && <Notice tone="wrong" title="The agreement is missing">Add the registered agreement as a PDF first.</Notice>}
           <div class="eml-row"><Button type="submit" size="lg" variant="primary" busy={busy === 'done'} disabled={!!busy}>It is registered</Button>{back}</div></form>
+        {!partner && <NextSteps home={r.home.id} />}
         {r.draft && <Draft draft={r.draft} />}</div></>
   );
 }
 
 // ---------- when it is done ----------
 function Registered(p: Part) {
-  const { r, reload } = p, l = r.lease, owner = r.part === 'owner', today = todayIn();
+  const { r, reload, step, busy } = p, l = r.lease, owner = r.part === 'owner', today = todayIn();
   // Months that are over: endOf(start, n) is the last day of month n.
   const gone = Array.from({ length: l.months }, (_, i) => endOf(l.start, i + 1)).filter((d) => d < today).length;
   return (
     <><Head r={r} title={r.home.title} lead={owner ? (r.people.length ? `Rented by ${names(r)}.` : 'No tenant is on the list.') : `Rented from ${r.ownerName ?? 'the owner'}.`} />
-      <div class="eml-stack wide"><div class="eml-split form"><section class="eml-stack tight"><h2 class="eml-heading">The agreement</h2>
+      <div class="eml-stack wide"><MovingIn r={r} step={step} busy={busy} /><div class="eml-split form"><section class="eml-stack tight"><h2 class="eml-heading">The agreement</h2>
           <Facts rows={[['First day', day(l.start)], ['Last day', day(endOf(l.start, l.months))], ['Months', gone ? `${l.months}, ${gone} of them over` : String(l.months)], ['Rent', `${inr(l.rent)} a month`], ['Deposit', l.deposit ? inr(l.deposit) : 'None'], ['Registration number', l.registration?.number], ['Registered on', day(l.registration?.on)], [owner ? '' : 'The owner’s number', !owner && r.ownerPhone && phoneLink(r.ownerPhone)]]} /></section>
           <Figure svg={months(l.months, gone)} /></div>
         <Payments id={r.id} payments={l.payments} deposit={l.deposit} owner={owner} onChange={reload} />

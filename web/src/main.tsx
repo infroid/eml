@@ -6,6 +6,7 @@ import { Admin } from './Admin';
 import { Dashboard } from './Dashboard';
 import { MyDetails } from './Details';
 import { Editor } from './Editor';
+import { MoveInPage } from './MoveIn';
 import { Rental } from './Rental';
 import { AddExisting, Rentals, StartRental } from './Rentals';
 import { type Me, api } from './api';
@@ -82,6 +83,7 @@ function App() {
     : page === 'rental' && id ? <Rental key={id} id={id} others={others} onMoved={countDeals} />
     : page === 'rentals' && id === 'add' ? <AddExisting home={extra} />
     : page === 'rentals' ? <Rentals items={deals?.results ?? null} on={!!deals?.on} err={dealsErr} owns={!!deals?.owns} />
+    : page === 'move-in' && id ? <MoveInPage key={id} id={id} />
     : page === 'me' ? <MyDetails key={`${id}/${extra}`} as={id === 'owner' || id === 'tenant' ? id : undefined} back={extra && `#/rental/${extra}`} name={me.name} />
     : <Dashboard deals={deals?.results ?? []} on={!!deals?.on} />;
   return (

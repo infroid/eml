@@ -12,7 +12,7 @@ Sign-in is OAuth 2.1 with PKCE: the AI app opens `/authorize`, you sign in with 
 - Publishing or approving a listing. Approval is web-only and needs a signed-in admin (`assertHumanAdmin`), and is bound to the exact revision the admin was looking at: if the owner changes anything meanwhile, approval is refused. There is no such tool, and the service refuses an MCP-origin actor even if one were added.
 - Anything else an admin does: reading all homes or people, taking a home down, blocking, naming admins, the history. An admin can allow one thing more, by its own tick on the approval page and for each app: `waiting`, which reads the homes that wait for review as they would look on the site, with the checks, and without the owner or the contact. An app connected before that tick existed, or before the person became an admin, does not get it: connect it again.
 - Posting to a portal, sending a message, or contacting a tenant. No such tool exists.
-- Anything about rent agreements: requests for a home, ID details, drafts and papers. There is no tool, and `partIn` and `assertInPerson` refuse an MCP-origin actor.
+- Anything about rent agreements: requests for a home, ID details, drafts, papers, and the move-in steps of an agreement that is registered. (The home's own list of steps is open to its owner's AI; it names no tenant.) There is no tool, and `partIn` and `assertInPerson` refuse an MCP-origin actor.
 - Reading another owner's drafts or private fields (owner phone, flat number, notes).
 
 ## Scopes
@@ -21,11 +21,11 @@ Sign-in is OAuth 2.1 with PKCE: the AI app opens `/authorize`, you sign in with 
 
 The server asks for both, and the approval page lets you untick `mcp:write`. Claude requests exactly what the server names ([Claude docs](https://claude.com/docs/connectors/building/authentication)), so naming only read would hide every editing tool. If you unticked it and later ask for a change, the app gets a `403` that lets it ask you again.
 
-## Tools: 12
+## Tools: 13
 | Tool | Needs | What it does |
 |---|---|---|
 | `search_homes` | nothing | Live homes, public fields only, 20 at a time, each with a link to its page. Sorts by newest, lowest monthly cost, largest carpet area, most space for the money, ready soonest or city and area from A to Z |
-| `get_home` | nothing | One home by slug, id or page address. Your own, when signed in: any state, private fields and what is missing |
+| `get_home` | nothing | One home by slug, id or page address. Your own, when signed in: any state, private fields, what is missing and the move-in steps |
 | `fair_rent` | nothing | Range from homes on EML that were approved (live or let) in the same city and BHK; says how many; no market scraping |
 | `my_homes` | read | State, review note, missing fields, "30-day confirm due" flag. Short: `get_home` has the rest |
 | `waiting` | read, admin, own tick | The review queue, read only |
@@ -34,9 +34,10 @@ The server asks for both, and the approval page lets you untick `mcp:write`. Cla
 | `add_photo` / `remove_photo` | write | Base64 or https URL; 2 MB max; JPEG, PNG or WebP; 25 per home. On an approved home the change waits like an edit. Photos in a chat are better added by hand in the web app: an AI would have to write out the whole file |
 | `send_for_review` | write | Fails with the missing fields if incomplete (a pin code counts). Also sends an edit again that came back with a note |
 | `set_status` | write | Pause, mark rented, re-open a previously approved home. `still_free` answers the 30-day check on a live home, and is refused if the owner closed it meanwhile |
+| `set_move_in_steps` | write | The whole list of what has to happen after an agreement on this home is registered ([move-in steps](findings/move-in-steps.md)). Needs the revision that `get_home` gave, so it cannot overwrite what the owner changed meanwhile |
 | `remove_home` | write | Removes it from view |
 
-The [plan](https://github.com/infroid/eml/pull/33) has 17. The other five wait for what they work on: `prepare_request` and `my_requests` (step 4, requests to owners), `my_leads`, `answer_lead` and `add_contribution` (step 5, brokers).
+The [plan](https://github.com/infroid/eml/pull/33) has 17, without `set_move_in_steps`, which came later. Five of them wait for what they work on: `prepare_request` and `my_requests` (step 4, requests to owners), `my_leads`, `answer_lead` and `add_contribution` (step 5, brokers).
 
 Names until step 3: `search_listings`, `get_listing`, `suggest_rent`, `my_listings` and `check_listing` (now one), `create_listing_draft`, `update_listing`, `delete_photo`, `submit_listing_for_review`, `set_availability` and `confirm_still_available` (now one), `archive_listing`. `usage_report` is gone; the free limits are on the admin page.
 
