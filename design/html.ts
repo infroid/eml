@@ -9,7 +9,10 @@ export interface Raw { html: string }
 export interface Photo { src: string; alt: string }
 export interface RoomPhoto extends Photo { room?: string | null }
 /** A home in a list. `place` is kept with a saved home, because the rest may change. `area` is carpet area; `rent` is what a tenant pays a month, maintenance included when that is known. */
-export interface Card { url: string; photo: string | null; alt?: string | null; name: string; detail: string; place?: string; rent: number | null; area?: number | null; areaNote?: string; slug?: string; badge?: string; save?: boolean }
+export interface Card { url: string; photo: string | null; alt?: string | null; name: string; detail: string; place?: string; rent: number | null; area?: number | null; areaNote?: string; slug?: string; badge?: string; save?: boolean; pin?: Place | null }
+/** Where a home stands on the map. `about`: somewhere within ABOUT_M of it. */
+export interface Place { lat: number; lng: number; about: boolean }
+export const ABOUT_M = 300;
 
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const has = (v: unknown) => v !== null && v !== undefined && v !== '' && v !== false && !(Array.isArray(v) && !v.length);
@@ -83,7 +86,7 @@ export const tileKey = (area = 0) => (tilesIn(area) > MAX_TILES ? `The drawing s
 export const coinKey = (rupees = 0) => (coinsIn(rupees) > MAX_COINS ? `The drawing stops at ${inr(MAX_COINS * RUPEES_PER_COIN)}.` : `One coin is ${inr(RUPEES_PER_COIN)}.`);
 const saveData = (h: Card) => esc(JSON.stringify({ slug: h.slug, url: h.url, name: h.name, detail: h.place ?? h.detail, photo: h.photo }));
 /** Marks which home a card shows, so page.ts can match it with the live listings. A badge means it is not open. */
-const which = (h: Card) => (h.slug ? ` data-${h.badge ? 'closed' : 'slug'}="${esc(h.slug)}"` : '');
+const which = (h: Card) => (h.slug ? ` data-${h.badge ? 'closed' : 'slug'}="${esc(h.slug)}"` : '') + (h.pin ? ` data-pin="${esc(JSON.stringify({ ...h.pin, rent: h.rent }))}"` : '');
 const save = (h: Card) =>
   h.save === false ? '' : `<button type="button" class="eml-iconbtn eml-save" aria-pressed="false" aria-label="Save ${esc(h.name)}" data-save="${saveData(h)}" hidden>${icon('heart')}</button>`;
 const photoBox = (h: Card, eager = false) => `<div class="eml-photo">${h.photo ? `<img src="${esc(h.photo)}" alt="${esc(h.alt)}" loading="${eager ? 'eager' : 'lazy'}">` : icon('home', 40)}</div>`;
@@ -95,11 +98,11 @@ export function homeCard(h: Card, { level = 3, eager = false } = {}) {
   return `<article class="eml-home"${which(h)}><a href="${esc(h.url)}">${draw}<div class="text">${count}<h${level} class="eml-subheading">${esc(h.name)}</h${level}><p>${esc(h.detail)}</p>${stops ? `<p>The drawing stops at ${stops}.</p>` : ''}</div>${photoBox(h, eager)}</a>${h.badge ? tag(h.badge) : save(h)}</article>`;
 }
 /** A live listing as the Worker's search returns it. */
-export interface LiveHome { slug: string; title: string; locality: string | null; city: string | null; monthly: number | null; area: number | null; areaKind: string | null; furnishing: string | null; availableFrom: string | null; cover: string | null }
+export interface LiveHome { slug: string; title: string; locality: string | null; city: string | null; monthly: number | null; area: number | null; areaKind: string | null; furnishing: string | null; availableFrom: string | null; cover: string | null; pin?: Place }
 export function liveCard(l: LiveHome, inCity = false): Card {
   const carpet = l.areaKind !== 'super built-up';
   const place = [l.locality, inCity ? null : l.city].filter(Boolean).join(', ');
-  return { url: `/l/${l.slug}`, slug: l.slug, photo: l.cover, alt: '', name: l.title, place, rent: l.monthly, area: l.area, areaNote: carpet ? undefined : 'super built-up', detail: cardLine(place, carpet ? perSqft(l.monthly, l.area) : null, l.furnishing, l.availableFrom) };
+  return { url: `/l/${l.slug}`, slug: l.slug, pin: l.pin, photo: l.cover, alt: '', name: l.title, place, rent: l.monthly, area: l.area, areaNote: carpet ? undefined : 'super built-up', detail: cardLine(place, carpet ? perSqft(l.monthly, l.area) : null, l.furnishing, l.availableFrom) };
 }
 /** Homes in ruled cells: one is wide, two or more stand in two columns. */
 export const homes = (cards: string, attrs = '') => `<div class="eml-homes"><div class="eml-cells"${attrs}>${cards}</div></div>`;
@@ -109,7 +112,7 @@ export const keptHome = (h: Card) =>
 export const keptHomes = () => '<section class="eml-wrap eml-section" data-saved-homes hidden><h2 class="eml-heading eml-gap">Homes you saved</h2><ul class="eml-kept"></ul></section>';
 
 // ---------- search ----------
-export interface Search { city?: string; category?: string; bedrooms?: string; max_rent?: string; q?: string; sort?: string }
+export interface Search { city?: string; category?: string; bedrooms?: string; max_rent?: string; q?: string; sort?: string; view?: string }
 const RENTS = [15000, 20000, 25000, 30000, 40000, 50000, 75000, 100000];
 const BHK = ['1', '2', '3', '4', '5'];
 /** The rent slider moves one coin at a time. Its last stop means any rent. */
@@ -137,10 +140,22 @@ export function searchForm(o: { cities: string[]; types: Option[]; values?: Sear
   const size = select('s-size', 'bedrooms', 'Size', [['', 'Any size'], ...BHK.map((n): Option => [n, `${n} BHK`])], v.bedrooms);
   const go = `<button class="go" type="submit">${icon('search', 22)}<span>Search</span></button>`;
   if (o.rent) return `<form class="eml-search" role="search" action="/browse" method="get">${city}${type}${size}${slider(o.rent)}<noscript>${select('s-rent-list', 'max_rent', 'Rent', rents)}</noscript>${go}</form>`;
-  return `<form class="eml-search bar" role="search" action="/browse" method="get"><label class="f" for="s-q"><span>Area or society</span><input id="s-q" name="q" type="search" value="${esc(v.q)}" placeholder="Hinjewadi" autocomplete="off"></label>${city}${type}${size}${select('s-rent', 'max_rent', 'Rent', rents, v.max_rent)}${v.sort ? `<input type="hidden" name="sort" value="${esc(v.sort)}">` : ''}${go}</form>`;
+  return `<form class="eml-search bar" role="search" action="/browse" method="get"><label class="f" for="s-q"><span>Area or society</span><input id="s-q" name="q" type="search" value="${esc(v.q)}" placeholder="Hinjewadi" autocomplete="off"></label>${city}${type}${size}${select('s-rent', 'max_rent', 'Rent', rents, v.max_rent)}${(['sort', 'view'] as const).map((k) => (v[k] ? `<input type="hidden" name="${k}" value="${esc(v[k])}">` : '')).join('')}${go}</form>`;
 }
+/** Two ways to see the same homes. Plain links, so the search stays in the address. */
+export const viewSwitch = (list: string, map: string, onMap: boolean) =>
+  `<nav class="eml-switch" aria-label="See the homes as">${([['List', list, 'list', !onMap], ['Map', map, 'map', onMap]] as const).map(([name, href, art, on]) => `<a href="${esc(href)}"${on ? ' aria-current="true"' : ''}>${icon(art, 22)}<span>${name}</span></a>`).join('')}</nav>`;
+/** Homes beside a map (design/map.ts). `list` is all of it until the map has opened, without JavaScript, or when it cannot. */
+export const mapView = (list: string, script: string) =>
+  `<div class="eml-mapview" data-map-view><section class="list" aria-label="Homes" data-map-list>${list}</section><div class="box" data-map-box><div class="canvas" data-map-canvas></div><button type="button" class="eml-btn area" data-map-area hidden>${icon('search')}<span>Search this area</span></button><p class="says" role="status" data-map-says>Opening the map</p></div></div><script src="${esc(script)}" defer></script>`;
 
 // ---------- one home ----------
+/** Google's free map, on the page of one home. */
+export function placeMap(p: Place, name: string, key: string) {
+  const at = `${p.lat},${p.lng}`;
+  const show = p.about ? `view?center=${at}&zoom=15` : `place?q=${at}&zoom=16`;
+  return `<section><h2 class="eml-heading eml-gap">Where it is</h2><iframe class="eml-map" title="Map of ${esc(name)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="${esc(`https://www.google.com/maps/embed/v1/${show}&region=IN&key=${key}`)}"></iframe><p class="eml-hint">${p.about ? `The home is within about ${ABOUT_M} m of the middle of this map. ` : ''}${link('Open in Google Maps', `https://www.google.com/maps/search/?api=1&query=${at}`, 'rel="noopener"')}</p></section>`;
+}
 /** The rooms a photo can show, in the words tenants and owners read. */
 export const ROOMS: Record<string, string> = { living: 'Living room', bedroom: 'Bedroom', kitchen: 'Kitchen', bathroom: 'Bathroom', balcony: 'Balcony', view: 'View', entry: 'Entry', other: 'Other' };
 export const roomName = (room?: string | null) => (room && room !== 'other' ? (ROOMS[room] ?? cap(room)) : undefined);

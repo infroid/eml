@@ -15,6 +15,7 @@ Without the secrets the site still works and sign-in shows "not switched on yet"
 - Schema (`migrations/0001_init.sql`) applied to both databases on 24 Dec. Later migrations apply **by themselves**: the Worker runs any new file in `migrations/` once, atomically, on its first request after a deploy (`worker/src/services/migrate.ts`). No wrangler login or API token needed. Same `d1_migrations` table as wrangler, so both agree.
 - `migrations/0002_three_roles.sql` (step 1 of the AI-native plan) runs this way on the first request after its deploy. Rehearsed on a database made and filled by the build before it: every person, home and photo was still there. It also changes how to go back, see "Rollback".
 - `migrations/0003_agreements.sql` (rent agreements) runs the same way. It only adds tables, so the build before it keeps working on the new database.
+- `migrations/0004_map.sql` (the map) runs the same way. It only adds three columns and a small table, so the build before it keeps working.
 - PR previews use the `-preview` storage and have no secrets: public pages work, sign-in does not. A PR can never touch live data.
 - `npm run build` builds everything when Cloudflare Pages runs it (`CF_PAGES=1`): static site, owner app (`/app/`), Worker. GitHub Pages (`portfolio.yml`) still gets the static site only. If the Pages project uses another build command, set it to `npm run build`, output `dist`.
 
@@ -33,6 +34,22 @@ Without the secrets the site still works and sign-in shows "not switched on yet"
 3. **GitHub, for the daily check.** [Repo settings > Secrets and variables > Actions](https://github.com/infroid/eml/settings/secrets/actions): secret `TICK_SECRET` (same value as step 2), variable `APP_URL` = `https://easymylease.in`.
 4. **Check:** `https://easymylease.in/api/health` says `ready: true` when sign-in is set up.
 5. **Connect Claude:** [Connectors page](https://claude.ai/customize/connectors) > + Add > Add custom connector > `https://easymylease.in/mcp`, sign-in method OAuth. See `docs/mcp.md`.
+
+## Switching the map on
+
+Everything about the map stays hidden until `MAPS_KEY` is set. About 15 minutes, all in the Google project `easemylease` that sign-in already uses.
+
+1. **Billing check.** Open [Google Cloud Billing](https://console.cloud.google.com/billing) > your account > Payment settings. Country must say **India**. If it says something else, make a new billing account with India as its country. Google asks for a card. Then link it to the project `easemylease`.
+2. **Switch on two services:** [Maps JavaScript API](https://console.cloud.google.com/apis/library/maps-backend.googleapis.com) and [Maps Embed API](https://console.cloud.google.com/apis/library/maps-embed-backend.googleapis.com) > Enable. If Google offers to switch on all map services, decline.
+3. **Key.** [Credentials](https://console.cloud.google.com/apis/credentials) > Create credentials > API key. Application restrictions: Websites, `https://easymylease.in/*`. API restrictions: only the two services above. The key is visible in the page by design, so these two limits are what protects it.
+4. **Google's own limit.** [Google Maps Platform > Quotas](https://console.cloud.google.com/google/maps-apis/quotas) > Maps JavaScript API > tick map loads per day > Edit > 320. If the page offers only a limit per minute, set that to 30 and rely on ours. Also [Budgets & alerts](https://console.cloud.google.com/billing/budgets) > a ₹100 budget; it only sends an e-mail, it stops nothing.
+5. **Cloudflare.** Workers & Pages > easymylease > Settings > Variables and Secrets > Production > add the secret `MAPS_KEY`, then Deployments > Retry deployment.
+6. **Check.** `https://easymylease.in/api/health` says `map: true`; [Homes](https://easymylease.in/browse) shows List and Map; a home with a pin shows a map on its page.
+
+- **Our own limit** is 320 openings a day, then people see the list and one line that says why. 320 × 31 = 9,920, under the 10,000 a month Google gives everybody. The count restarts at midnight in California, as Google's does.
+- **2,200 a day** (68,200 a month, under India's 70,000) only after the first bill or Google support confirms India prices: they need an account billed in India *and* most use in India, and Google's page has no way to check beforehand ([prices](https://developers.google.com/maps/billing-and-pricing/pricing-india), [who gets them](https://developers.google.com/maps/billing-and-pricing/india), read 26 Dec 2026). Set the variable `MAPS_DAILY_LIMIT` to `2200`, and the limit in 4 as well.
+- The map on a home's own page uses the Embed service, which is free without a limit ([Google](https://developers.google.com/maps/documentation/embed/usage-and-billing), read 26 Dec 2026).
+- **Switching it off:** delete `MAPS_KEY` and redeploy. Pins stay in the database.
 
 ## Who can do what
 

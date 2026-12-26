@@ -13,6 +13,8 @@
 | [icons.ts](icons.ts) | One icon set, drawn on a 24 px grid | Everything |
 | [html.ts](html.ts) | Page parts as HTML strings: header, search, home card, gallery, facts, terms | `site/build.mjs`, `worker/src/views.ts`, `worker/src/oauth-ui.ts` |
 | [page.ts](page.ts) | Small browser script: rent slider, photo viewer, videos, saved homes, live homes | Public pages |
+| [map.ts](map.ts) | The map in search: rent tags, tags that share, list and map lighting each other up | `/browse`, loaded only when the map is opened |
+| [gmaps.ts](gmaps.ts) | Loads Google Maps and gives it our colours | `map.ts`, the owner's pin in `web/src/PinMap.tsx` |
 | [../web/src/ui.tsx](../web/src/ui.tsx) | The same parts as Preact components | Owner app |
 
 `scripts/design.mjs` bundles the CSS and the script to `/eml.css` and `/eml.js`.

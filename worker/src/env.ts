@@ -12,6 +12,8 @@ export interface Env {
   SESSION_SECRET: string;
   TICK_SECRET: string;
   DATA_KEY?: string; // locks ID details, agreement terms and papers (services/seal.ts)
+  MAPS_KEY?: string; // Google Maps browser key; without it there is no map anywhere (services/map.ts)
+  MAPS_DAILY_LIMIT?: string; // map loads a day, 320 when not set
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
   CF_API_TOKEN?: string; // read-only Account Analytics, for the usage check

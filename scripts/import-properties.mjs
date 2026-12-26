@@ -72,8 +72,8 @@ for (const slug of readdirSync(join(ROOT, 'properties'))) {
     notes: p.private?.notes ?? null,
   };
   sql.push(
-    `INSERT OR ${replace ? 'REPLACE' : 'IGNORE'} INTO listings (id, owner_id, slug, status, category, city, locality, society, bedrooms, rent, furnishing, title, summary, data, private, source, created_at, updated_at, submitted_at, published_at, last_confirmed_at) VALUES (` +
-      [id, OWNER, slug, status, p.category ?? 'residential', p.location?.address?.city, p.location?.address?.locality, p.project?.name, p.unit?.bedrooms ?? null, p.rental?.expectedRent ?? null, p.unit?.furnishing ?? null, p.title, p.summary ?? null, JSON.stringify(data), JSON.stringify(priv), `import:${slug}`, p.lastUpdated, now, status === 'submitted' ? now : null, published, null].map((v) => (v === OWNER ? ownerRef : q(v))).join(', ') + ');',
+    `INSERT OR ${replace ? 'REPLACE' : 'IGNORE'} INTO listings (id, owner_id, slug, status, category, city, locality, society, pincode, bedrooms, rent, furnishing, title, summary, data, private, source, created_at, updated_at, submitted_at, published_at, last_confirmed_at) VALUES (` +
+      [id, OWNER, slug, status, p.category ?? 'residential', p.location?.address?.city, p.location?.address?.locality, p.project?.name, p.location?.address?.pincode ?? null, p.unit?.bedrooms ?? null, p.rental?.expectedRent ?? null, p.unit?.furnishing ?? null, p.title, p.summary ?? null, JSON.stringify(data), JSON.stringify(priv), `import:${slug}`, p.lastUpdated, now, status === 'submitted' ? now : null, published, null].map((v) => (v === OWNER ? ownerRef : q(v))).join(', ') + ');',
   );
   if (replace) sql.push(`DELETE FROM photos WHERE listing_id = ${q(id)};`);
   const images = [...(p.media?.images ?? [])].sort((a, b) => Number(!!b.cover) - Number(!!a.cover));

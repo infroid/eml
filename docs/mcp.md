@@ -23,7 +23,7 @@ The server asks for both, and the approval page lets you untick `mcp:write`. Cla
 | `search_listings` | read | Live listings, public fields only. Sorts by newest, lowest monthly cost, largest carpet area or most space for the money |
 | `get_listing` | read | By slug or id. Own listings include private fields and missing-field list |
 | `my_listings` | read | Status, review note, missing fields, "30-day confirm due" flag |
-| `check_listing` | read | What is still missing before submit |
+| `check_listing` | read | What is still missing before submit (a pin code counts) |
 | `suggest_rent` | read | Range from EML listings (live and rented) in the same city and BHK; says how many comparables; no market scraping |
 | `usage_report` | read, admin | Free-tier use, account-wide |
 | `create_listing_draft` | write | Private draft |

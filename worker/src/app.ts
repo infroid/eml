@@ -5,10 +5,11 @@ import { type Actor, type Env, HttpError } from './env';
 import { mountOAuthUi } from './oauth-ui';
 import { configStatus } from './config';
 import { assertAdmin } from './permissions';
-import { SearchFilters } from './schemas';
+import { BrowseFilters, SearchFilters } from './schemas';
 import { allHomes, dailyCheck, history, takeDown } from './services/admin';
 import { deleteDetails, myDetails, saveDetails } from './services/details';
 import * as L from './services/listings';
+import { mapOn, openMap } from './services/map';
 import { MAX_PAPER_BYTES, addPaper, deletePaper, readPaper, sweepClosed } from './services/papers';
 import { addPhoto, deletePhoto, readPhoto, updatePhoto } from './services/photos';
 import { act, addExisting, getRental, myRentals, partners, startRental } from './services/rentals';
@@ -96,7 +97,7 @@ mountOAuthUi(app);
 
 app.get('/api/me', async (c) => {
   const a = await sessionActor(c, c.env);
-  return c.json(a ? { signedIn: true, id: a.id, email: a.email, name: a.name, role: a.role } : { signedIn: false });
+  return c.json(a ? { signedIn: true, id: a.id, email: a.email, name: a.name, role: a.role, map: mapOn(c.env) } : { signedIn: false });
 });
 
 // Setup check: shows what is configured (yes/no only, never values). Open it after a deploy.
@@ -127,13 +128,22 @@ app.get('/api/public/listings/:slug', (c) => edgeCached(c, 60, async () => c.jso
 app.get('/browse', (c) =>
   edgeCached(c, 600, async () => {
     const all = c.req.query();
-    const wrong = new Set(SearchFilters.safeParse(all).error?.issues.map((i) => i.path[0]));
+    const wrong = new Set(BrowseFilters.safeParse(all).error?.issues.map((i) => i.path[0]));
     const q = Object.fromEntries(Object.entries(all).filter(([k]) => !wrong.has(k))) as Record<string, string>; // a filter we cannot read is dropped, and not shown as chosen
-    const filters = SearchFilters.parse(q);
-    const [r, cities] = await Promise.all([L.searchPublic(c.env, filters), L.liveCities(c.env)]);
-    return c.html(browsePage(r.results, cities, q, r.hasMore, filters.page, c.env.BASE_URL));
+    const filters = BrowseFilters.parse(q);
+    const on = mapOn(c.env);
+    const [placed, cities] = await Promise.all([on && filters.view ? L.searchOnMap(c.env, filters) : null, L.liveCities(c.env)]);
+    // An area can be empty and still be worth a look around it. Any other search without a place on the map stays a list.
+    const onMap = placed && (placed.results.length || filters.box) ? placed : null;
+    const r = onMap ?? (await L.searchPublic(c.env, filters));
+    return c.html(browsePage(r.results, cities, q, r.hasMore, filters.page, c.env.BASE_URL, on ? { view: !!onMap, unplaced: placed?.unplaced ?? 0 } : undefined));
   }),
 );
+// The key for Google's map, once for every map that opens. Counted, so the free allowance is never passed.
+app.post('/api/map/open', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  return c.json(await openMap(c.env));
+});
 app.get('/sitemap-listings.xml', (c) =>
   edgeCached(c, 3600, async () => {
     const { results } = await c.env.DB.prepare("SELECT slug, updated_at FROM listings WHERE status = 'published' ORDER BY updated_at DESC LIMIT 5000").all<{ slug: string; updated_at: string }>();
@@ -148,7 +158,7 @@ app.get('/sitemap-listings.xml', (c) =>
 app.get('/l/:slug', (c) =>
   edgeCached(c, 60, async () => {
     try {
-      return c.html(listingPage(await L.getPublicListing(c.env, c.req.param('slug')), c.env.BASE_URL, undefined, false, agreementsOn(c.env)));
+      return c.html(listingPage(await L.getPublicListing(c.env, c.req.param('slug')), c.env.BASE_URL, undefined, false, agreementsOn(c.env), mapOn(c.env) ? c.env.MAPS_KEY : undefined));
     } catch (e) {
       if (e instanceof HttpError && e.status === 404) return c.html(notFoundPage(), 404);
       throw e;
@@ -164,7 +174,7 @@ app.get('/l/:slug/preview', async (c) => {
   if (!actor) return c.redirect(`/auth/google?next=${encodeURIComponent(new URL(c.req.url).pathname)}`);
   try {
     const { listing, status, edited } = await L.getPreview(c.env, actor, c.req.param('slug'));
-    return c.html(listingPage(listing, c.env.BASE_URL, status, edited));
+    return c.html(listingPage(listing, c.env.BASE_URL, status, edited, false, mapOn(c.env) ? c.env.MAPS_KEY : undefined));
   } catch (e) {
     if (e instanceof HttpError && e.status === 404) return c.html(notFoundPage(), 404);
     throw e;

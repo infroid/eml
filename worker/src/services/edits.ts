@@ -12,7 +12,7 @@ export const parse = (s: string | null): Record<string, any> => {
   }
 };
 
-const COLUMNS = ['title', 'summary', 'category', 'city', 'locality', 'society', 'bedrooms', 'rent', 'furnishing', 'data', 'private'] as const;
+const COLUMNS = ['title', 'summary', 'category', 'city', 'locality', 'society', 'pincode', 'lat', 'lng', 'bedrooms', 'rent', 'furnishing', 'data', 'private'] as const;
 export type Content = Pick<ListingRow, (typeof COLUMNS)[number]>;
 
 /** An admin has read this home before: tenants see it, or would when it is opened again. */

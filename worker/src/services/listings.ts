@@ -1,10 +1,11 @@
 import { type Actor, type Env, HttpError } from '../env';
 import { assertCanEdit, assertHumanAdmin, canSeePrivate } from '../permissions';
-import { CreateListing, ListingPatch, type SearchFilters } from '../schemas';
+import { CreateListing, ListingPatch, type Search, WebCreateListing, WebListingPatch } from '../schemas';
 import { likeAny, mergeData, now, slugify, uuid } from '../util';
 import { audit } from './audit';
 import { checkText } from './checks';
 import { type Content, LAY_OVER, deleteBytes, editJson, isApproved, livePhotos, parse, settlePhotos, touch, workingPhotos, workingRow } from './edits';
+import { shownPlace } from './map';
 
 export const MAX_PHOTOS = 25;
 export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
@@ -21,6 +22,10 @@ export interface ListingRow {
   city: string | null;
   locality: string | null;
   society: string | null;
+  pincode: string | null;
+  /** The place anyone may see (services/map.ts). The owner's own pin is in `data`. */
+  lat: number | null;
+  lng: number | null;
   bedrooms: number | null;
   rent: number | null;
   furnishing: string | null;
@@ -75,7 +80,9 @@ export function publicView(row: ListingRow, photos: PhotoRow[]) {
       city: row.city,
       locality: row.locality,
       society: row.society,
-      mapsUrl: d.location?.mapsUrl ?? null,
+      pincode: row.pincode,
+      mapsUrl: d.location?.pin?.about ? null : (d.location?.mapsUrl ?? null), // a link could give away what the area hides
+      pin: row.lat != null && row.lng != null ? { lat: row.lat, lng: row.lng, about: !!d.location?.pin?.about } : null,
     },
     unit: d.unit ?? {},
     rental: d.rental ?? {},
@@ -109,7 +116,7 @@ export function ownerView(stored: ListingRow, allPhotos: PhotoRow[]) {
     description: d.description ?? null,
     category: row.category,
     highlights: d.highlights ?? [],
-    location: { ...(d.location ?? {}), city: row.city, locality: row.locality, society: row.society },
+    location: { ...(d.location ?? {}), city: row.city, locality: row.locality, society: row.society, pincode: row.pincode },
     unit: d.unit ?? {},
     rental: d.rental ?? {},
     amenities: d.amenities ?? {},
@@ -141,6 +148,7 @@ export function missingForSubmit(row: ListingRow, photos: PhotoRow[]): string[] 
     ['description', d.description],
     ['location.city', row.city],
     ['location.locality', row.locality],
+    ['location.pincode', row.pincode],
     ['unit.configuration', d.unit?.configuration],
     ['unit.bedrooms', row.bedrooms],
     ['unit.carpetAreaSqft', d.unit?.carpetAreaSqft],
@@ -220,9 +228,10 @@ export async function myListings(env: Env, actor: Actor) {
 /** Size and monthly cost of a listing, read from its data for search results: the same rules as design/html.ts. */
 const CARPET = "COALESCE(json_extract(l.data, '$.unit.carpetWithBalconiesSqft'), json_extract(l.data, '$.unit.carpetAreaSqft'))";
 const MONTHLY = "(l.rent + CASE WHEN json_extract(l.data, '$.rental.maintenanceIncluded') THEN 0 ELSE COALESCE(json_extract(l.data, '$.rental.maintenanceMonthly'), 0) END)";
-const ORDER: Record<SearchFilters['sort'], string> = { new: '', rent: `${MONTHLY} ASC NULLS LAST, `, size: `${CARPET} DESC NULLS LAST, `, space: `CAST(${CARPET} AS REAL) / NULLIF(${MONTHLY}, 0) DESC NULLS LAST, ` };
+const ORDER: Record<Search['sort'], string> = { new: '', rent: `${MONTHLY} ASC NULLS LAST, `, size: `${CARPET} DESC NULLS LAST, `, space: `CAST(${CARPET} AS REAL) / NULLIF(${MONTHLY}, 0) DESC NULLS LAST, ` };
 
-export async function searchPublic(env: Env, f: SearchFilters) {
+/** The WHERE of a search: live homes that fit. */
+function fitting(f: Search) {
   const where = ["l.status = 'published'"];
   const args: unknown[] = [];
   const add = (sql: string, v: unknown) => (where.push(sql), args.push(v));
@@ -232,38 +241,63 @@ export async function searchPublic(env: Env, f: SearchFilters) {
   if (f.furnishing) add('l.furnishing = ?', f.furnishing);
   if (f.min_rent !== undefined) add(`${MONTHLY} >= ?`, f.min_rent);
   if (f.max_rent !== undefined) add(`${MONTHLY} <= ?`, f.max_rent);
+  if (f.box) {
+    where.push('l.lat BETWEEN ? AND ? AND l.lng BETWEEN ? AND ?');
+    args.push(f.box[0], f.box[2], f.box[1], f.box[3]);
+  }
   const find = likeAny(['l.title', 'l.society', 'l.locality'], f.q);
   where.push(find.sql);
   args.push(...find.args);
-  const pageSize = 20;
-  const sql = `SELECT l.slug, l.title, l.summary, l.city, l.locality, l.society, l.category, l.bedrooms, l.rent, l.furnishing, l.published_at,
+  return { where: where.join(' AND '), args };
+}
+
+const CARD = `l.slug, l.title, l.summary, l.city, l.locality, l.society, l.category, l.bedrooms, l.rent, l.furnishing, l.published_at,
       ${CARPET} AS carpet, json_extract(l.data, '$.unit.superBuiltUpAreaSqft') AS built, ${MONTHLY} AS monthly, json_extract(l.data, '$.rental.availableFrom') AS available_from,
-      l.id AS id, (SELECT id FROM photos p WHERE p.listing_id = l.id AND p.pending IS NOT 'add' ORDER BY position, created_at LIMIT 1) AS cover
-    FROM listings l WHERE ${where.join(' AND ')} ORDER BY ${ORDER[f.sort]}l.published_at DESC LIMIT ? OFFSET ?`;
-  const { results } = await env.DB.prepare(sql)
+      l.id AS id, (SELECT id FROM photos p WHERE p.listing_id = l.id AND p.pending IS NOT 'add' ORDER BY position, created_at LIMIT 1) AS cover`;
+const cardOf = (r: any) => ({
+  slug: r.slug,
+  title: r.title,
+  summary: r.summary,
+  city: r.city,
+  locality: r.locality,
+  society: r.society,
+  category: r.category,
+  bedrooms: r.bedrooms,
+  rent: r.rent,
+  furnishing: r.furnishing,
+  monthly: r.monthly,
+  area: r.carpet ?? r.built,
+  areaKind: r.carpet != null ? 'carpet' : r.built != null ? 'super built-up' : null,
+  availableFrom: r.available_from,
+  cover: r.cover ? `/media/${r.id}/${r.cover}` : null,
+});
+
+export async function searchPublic(env: Env, f: Search) {
+  const { where, args } = fitting(f);
+  const pageSize = 20;
+  const { results } = await env.DB.prepare(`SELECT ${CARD} FROM listings l WHERE ${where} ORDER BY ${ORDER[f.sort]}l.published_at DESC LIMIT ? OFFSET ?`)
     .bind(...args, pageSize + 1, (f.page - 1) * pageSize)
     .all<any>();
   const more = results.length > pageSize;
   return {
     page: f.page,
     hasMore: more,
-    results: results.slice(0, pageSize).map((r) => ({
-      slug: r.slug,
-      title: r.title,
-      summary: r.summary,
-      city: r.city,
-      locality: r.locality,
-      society: r.society,
-      category: r.category,
-      bedrooms: r.bedrooms,
-      rent: r.rent,
-      furnishing: r.furnishing,
-      monthly: r.monthly,
-      area: r.carpet ?? r.built,
-      areaKind: r.carpet != null ? 'carpet' : r.built != null ? 'super built-up' : null,
-      availableFrom: r.available_from,
-      cover: r.cover ? `/media/${r.id}/${r.cover}` : null,
-    })),
+    results: results.slice(0, pageSize).map(cardOf),
+  };
+}
+
+export const MAX_ON_MAP = 100;
+/** The same search for the map: every home with a place, up to a hundred, and how many fit but have none. */
+export async function searchOnMap(env: Env, f: Search) {
+  const { where, args } = fitting(f);
+  const [homes, count] = await env.DB.batch<any>([
+    env.DB.prepare(`SELECT ${CARD}, l.lat, l.lng, json_extract(l.data, '$.location.pin.about') AS about FROM listings l WHERE ${where} AND l.lat IS NOT NULL ORDER BY ${ORDER[f.sort]}l.published_at DESC LIMIT ?`).bind(...args, MAX_ON_MAP + 1),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM listings l WHERE ${where} AND l.lat IS NULL`).bind(...args),
+  ]);
+  return {
+    hasMore: homes.results.length > MAX_ON_MAP,
+    unplaced: count.results[0].n as number,
+    results: homes.results.slice(0, MAX_ON_MAP).map((r) => ({ ...cardOf(r), pin: { lat: r.lat, lng: r.lng, about: !!r.about } })),
   };
 }
 
@@ -300,6 +334,8 @@ function columnsFrom(row: Partial<ListingRow>, data: Record<string, any>) {
     city: pick(data.location, 'city', row.city),
     locality: pick(data.location, 'locality', row.locality),
     society: pick(data.location, 'society', row.society),
+    pincode: pick(data.location, 'pincode', row.pincode),
+    ...shownPlace(data.location?.pin),
     bedrooms: pick(data.unit, 'bedrooms', row.bedrooms),
     rent: pick(data.rental, 'expectedRent', row.rent),
     furnishing: pick(data.unit, 'furnishing', row.furnishing),
@@ -307,7 +343,7 @@ function columnsFrom(row: Partial<ListingRow>, data: Record<string, any>) {
 }
 
 export async function createListing(env: Env, actor: Actor, raw: unknown) {
-  const parsed = CreateListing.safeParse(raw);
+  const parsed = (actor.via === 'mcp' ? CreateListing : WebCreateListing).safeParse(raw);
   if (!parsed.success) throw new HttpError(400, 'invalid_input', 'Invalid listing', parsed.error.issues);
   if (actor.role !== 'admin') {
     const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM listings WHERE owner_id = ? AND status != 'archived'").bind(actor.id).first<{ n: number }>();
@@ -320,10 +356,10 @@ export async function createListing(env: Env, actor: Actor, raw: unknown) {
   const slug = `${slugify(input.title)}-${id.slice(0, 6)}`;
   const cols = columnsFrom({}, nextData);
   await env.DB.prepare(
-    `INSERT INTO listings (id, owner_id, slug, status, category, city, locality, society, bedrooms, rent, furnishing, title, summary, data, private, created_at, updated_at)
-     VALUES (?,?,?,'draft',?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO listings (id, owner_id, slug, status, category, city, locality, society, pincode, lat, lng, bedrooms, rent, furnishing, title, summary, data, private, created_at, updated_at)
+     VALUES (?,?,?,'draft',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   )
-    .bind(id, actor.id, slug, input.category ?? 'residential', cols.city, cols.locality, cols.society, cols.bedrooms, cols.rent, cols.furnishing, input.title, input.summary ?? null, JSON.stringify(nextData), JSON.stringify(nextPriv), t, t)
+    .bind(id, actor.id, slug, input.category ?? 'residential', cols.city, cols.locality, cols.society, cols.pincode, cols.lat, cols.lng, cols.bedrooms, cols.rent, cols.furnishing, input.title, input.summary ?? null, JSON.stringify(nextData), JSON.stringify(nextPriv), t, t)
     .run();
   await audit(env, actor, 'create', id);
   return getOwnerListing(env, actor, id);
@@ -331,11 +367,15 @@ export async function createListing(env: Env, actor: Actor, raw: unknown) {
 
 /** These change on an approved home at once. Everything else waits until an admin has read it. */
 const AT_ONCE = new Set(['expectedRent', 'securityDeposit', 'availableFrom', 'negotiable']);
-function atOnce(patch: Record<string, any>) {
+function atOnce(patch: Record<string, any>, row: ListingRow) {
   const out: Record<string, any> = {};
   const rental = Object.entries(patch.rental ?? {}).filter(([k]) => AT_ONCE.has(k));
   if (rental.length) out.rental = Object.fromEntries(rental);
   if (patch.contact?.publishPhone === false) out.contact = { publishPhone: false }; // a number the owner takes back is gone now, not after a review
+  // So is a place: taken off the map, or shown only as an area from now on.
+  const pin = patch.location?.pin, shown = parse(row.data).location?.pin;
+  if (shown && pin === null) out.location = { pin: null };
+  else if (shown && pin?.about) out.location = { pin: { ...shown, about: true } };
   return out;
 }
 
@@ -363,13 +403,13 @@ const after = (version: string) => (now() > version ? now() : new Date(Date.pars
 /** Saves a change made on the row as it was read; false when something else was saved in between. */
 async function saveChange(env: Env, row: ListingRow, patch: Record<string, any>, at: string) {
   const approved = isApproved(row);
-  const live = changed(row, approved ? atOnce(patch) : patch);
+  const live = changed(row, approved ? atOnce(patch, row) : patch);
   const next = approved ? editJson(changed(workingRow(row), patch)) : null;
   const [res] = await env.DB.batch([
     env.DB.prepare(
-      `UPDATE listings SET title = ?, summary = ?, category = ?, city = ?, locality = ?, society = ?, bedrooms = ?, rent = ?, furnishing = ?, data = ?, private = ?, edit = ?
+      `UPDATE listings SET title = ?, summary = ?, category = ?, city = ?, locality = ?, society = ?, pincode = ?, lat = ?, lng = ?, bedrooms = ?, rent = ?, furnishing = ?, data = ?, private = ?, edit = ?
        WHERE id = ? AND status = ? AND updated_at = ?`,
-    ).bind(live.title, live.summary, live.category, live.city, live.locality, live.society, live.bedrooms, live.rent, live.furnishing, live.data, live.private, next === editJson(live) ? null : next, row.id, row.status, row.updated_at),
+    ).bind(live.title, live.summary, live.category, live.city, live.locality, live.society, live.pincode, live.lat, live.lng, live.bedrooms, live.rent, live.furnishing, live.data, live.private, next === editJson(live) ? null : next, row.id, row.status, row.updated_at),
     touch(env, row.id, at),
   ]);
   return res.meta.changes > 0;
@@ -380,7 +420,7 @@ export async function updateListing(env: Env, actor: Actor, id: string, raw: unk
     const row = await editableRow(env, actor, id);
     assertStillAt(row, revision);
     if (row.status === 'archived') throw new HttpError(409, 'archived', 'Archived listings cannot be edited');
-    const parsed = ListingPatch.safeParse(raw);
+    const parsed = (actor.via === 'mcp' ? ListingPatch : WebListingPatch).safeParse(raw);
     if (!parsed.success) throw new HttpError(400, 'invalid_input', 'Invalid changes', parsed.error.issues);
     const patch = parsed.data as Record<string, any>;
     if (Object.keys(patch).length === 0) throw new HttpError(400, 'invalid_input', 'No changes given');
