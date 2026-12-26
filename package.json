@@ -19,7 +19,7 @@
     "test": "vitest run",
     "import:properties": "node scripts/import-properties.mjs",
     "dev:app": "vite",
-    "dev:worker": "wrangler pages dev dist --d1 DB=REPLACE_WITH_D1_ID --kv OAUTH_KV --kv MEDIA --binding ENVIRONMENT=development BASE_URL=http://localhost:8788 SESSION_SECRET=local-dev-secret-local-dev-secret-1234 TICK_SECRET=local ADMIN_EMAILS=dev@example.com GOOGLE_CLIENT_ID=x GOOGLE_CLIENT_SECRET=x"
+    "dev:worker": "wrangler pages dev dist --d1 DB=REPLACE_WITH_D1_ID --kv OAUTH_KV --kv MEDIA --binding ENVIRONMENT=development BASE_URL=http://localhost:8788 SESSION_SECRET=local-dev-secret-local-dev-secret-1234 TICK_SECRET=local DATA_KEY=local-data-key-local-data-key-1234567 ADMIN_EMAILS=dev@example.com GOOGLE_CLIENT_ID=x GOOGLE_CLIENT_SECRET=x"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.2",

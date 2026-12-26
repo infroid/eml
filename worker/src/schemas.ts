@@ -88,3 +88,81 @@ export type SearchFilters = z.infer<typeof SearchFilters>;
 
 export const LISTING_STATUS = ['draft', 'submitted', 'published', 'rejected', 'paused', 'rented', 'archived'] as const;
 export type ListingStatus = (typeof LISTING_STATUS)[number];
+
+// ---------- agreements (services/rentals.ts) ----------
+
+/** An Aadhaar number has 12 digits, starts at 2 or higher, and its last digit is a Verhoeff check digit. */
+const D = ['0123456789', '1234067895', '2340178956', '3401289567', '4012395678', '5987604321', '6598710432', '7659821043', '8765932104', '9876543210'];
+const P = ['0123456789', '1576283094', '5803796142', '8916043527', '9453126870', '4286573901', '2793806415', '7046913258'];
+const isAadhaar = (n: string) => [...n].reverse().reduce((c, d, i) => Number(D[c][Number(P[i % 8][Number(d)])]), 0) === 0;
+const hasAadhaar = (s: string) => [...s.matchAll(/(?<!\d|\+)([2-9]\d{3})[\s-]?(\d{4})[\s-]?(\d{4})(?!\d)/g)].some((m) => isAadhaar(m[1] + m[2] + m[3]));
+/** Free text about people. We promise never to keep an Aadhaar number, so one that is typed here is refused. */
+const words = (max: number) => str(max).refine((s) => !hasAadhaar(s), 'Leave out Aadhaar numbers. Nobody needs them here.');
+/** The number on a payment receipt. One in ten UPI references would pass for an Aadhaar number, so these are not checked for one. */
+const reference = str(80);
+
+export const Address = z.strictObject({
+  line: words(200).min(5),
+  city: words(60).min(2),
+  taluka: words(60),
+  district: words(60).min(2),
+  state: words(40).min(2),
+  pincode: z.string().regex(/^[1-9]\d{5}$/, 'six digits'),
+  policeStation: words(80),
+}).partial();
+/** What an agreement needs to know about one person. Typed by that person. */
+export const Details = z.strictObject({
+  name: words(80).min(2),
+  age: z.number().int().min(18).max(110),
+  gender: z.enum(['female', 'male', 'other']),
+  phone: z.string().regex(/^[6-9]\d{9}$/, 'ten digits'),
+  pan: z.string().trim().toUpperCase().regex(/^[A-Z]{5}\d{4}[A-Z]$/, 'like ABCDE1234F'),
+  noPan: z.boolean(),
+  home: Address,
+  now: Address.nullable(), // where they live today, when that is another place
+  work: words(120),
+  kin: z.strictObject({ name: words(80).min(2), age: z.number().int().min(1).max(120), relation: words(30).min(2) }).partial(),
+}).partial();
+export type Details = z.infer<typeof Details>;
+
+/** A day that exists: the end of an agreement is worked out from it. */
+const day = date.refine((d) => new Date(`${d}T00:00:00Z`).getTime() > 0 && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d), 'no such day');
+
+export const SLOTS = ['morning', 'afternoon', 'evening'] as const;
+export const Wish = z.strictObject({ moveIn: day, months: z.number().int().min(1).max(60), note: words(600) }).partial();
+export type Wish = z.infer<typeof Wish>;
+
+export const DEPOSIT_BY = ['bank', 'cheque', 'cash'] as const;
+export const Terms = z.strictObject({
+  premises: z.strictObject({
+    flat: str(40), floor: z.number().int().min(-5).max(150), building: str(80), areaSqft: z.number().min(50).max(100_000),
+    road: str(120), address: str(200), surveyNumber: str(40), village: str(60), taluka: str(60), district: str(60), state: str(40),
+    pincode: z.string().regex(/^[1-9]\d{5}$/, 'six digits'), policeStation: str(80), municipal: z.boolean(),
+  }).partial(),
+  start: day,
+  months: z.number().int().min(1).max(60),
+  rent: money.min(1),
+  dueDay: z.number().int().min(1).max(28),
+  deposit: money,
+  depositBy: z.enum(DEPOSIT_BY),
+  depositRef: reference,
+  depositOn: day,
+  maintenanceBy: z.enum(['owner', 'tenant']),
+  lockIn: z.number().int().min(0).max(60),
+  notice: z.number().int().min(0).max(6),
+  renewalPercent: z.number().min(0).max(50),
+  items: z.array(words(160)).max(60),
+  extra: z.array(words(800)).max(15),
+  costsBy: z.enum(['owner', 'tenant', 'both']),
+  place: str(60),
+}).partial();
+export type Terms = z.infer<typeof Terms>;
+export const PAID_BY = ['upi', 'bank', 'cheque', 'cash'] as const;
+export const PAID_FOR = ['deposit', 'rent', 'other'] as const;
+export const Payment = z.strictObject({ what: z.enum(PAID_FOR), amount: money.min(1), on: day, by: z.enum(PAID_BY), ref: reference.optional(), note: words(200).optional() });
+export type Payment = z.infer<typeof Payment>;
+export const Registration = z.strictObject({ number: str(60).min(3), on: day });
+export const Email = z.string().trim().toLowerCase().pipe(z.email().max(120));
+export const PAPER_KINDS = ['agreement', 'index2', 'police', 'other'] as const;
+export type PaperKind = (typeof PAPER_KINDS)[number];
+export const Visit = z.strictObject({ on: day, slot: z.enum(SLOTS) });

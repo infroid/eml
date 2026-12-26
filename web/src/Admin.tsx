@@ -51,19 +51,22 @@ function Today({ usage, check }: { usage: any; check: any }) {
 
 type Ask = { title: string; text: string; action: string; run: () => void };
 /** What a tap on a person does, in the words of the question before it. */
-function personActions(u: any, me: Me, ask: (a: Ask) => void, send: (path: string, body: unknown, done: string) => void) {
+function personActions(u: any, me: Me, on: boolean, ask: (a: Ask) => void, send: (path: string, body: unknown, done: string) => void) {
   const name = u.name ? `${u.name} (${u.email})` : u.email; // people choose their own name, so the address is always there
   const role = (to: string, done: string) => () => send(`/api/admin/users/${u.id}/role`, { role: to }, done);
   const block = (value: boolean, done: string) => () => send(`/api/admin/users/${u.id}/blocked`, { value }, done);
   if (u.id === me.id) return <span class="eml-soft">You</span>;
   if (u.blocked) return <Button size="sm" onClick={block(false, `${name} can sign in again. Their homes stay paused until they open them.`)}>Unblock</Button>;
   if (u.role === 'admin') return <Button size="sm" onClick={() => ask({ title: `Remove ${name} as an admin?`, text: 'They keep their account and their own homes. You can name them again later.', action: 'Remove as admin', run: role('member', `${name} is no longer an admin.`) })}>Remove as admin</Button>;
+  if (u.role === 'broker') return <Button size="sm" onClick={() => ask({ title: `Remove ${name} as a partner?`, text: 'They keep their account. An agreement that is with them now is no longer open to them: its owner can take it back and pick somebody else.', action: 'Remove as partner', run: role('member', `${name} is no longer a partner.`) })}>Remove as partner</Button>;
   return (<>
+    {on && <Button size="sm" onClick={() => ask({ title: `Make ${name} a partner broker?`, text: 'Owners can hand them an agreement to register. They then see every detail of the owner and the tenants in it, PAN included, until it is registered. Name only people you have an agreement with.', action: 'Make partner', run: role('broker', `${name} is a partner now.`) })}>Make partner</Button>}
     <Button size="sm" onClick={() => ask({ title: `Make ${name} an admin?`, text: 'They can do everything you can on this page: approve homes, take them down, read private details, block people and name admins.', action: 'Make admin', run: role('admin', `${name} is an admin now.`) })}>Make admin</Button>
     <Button size="sm" onClick={() => ask({ title: `Block ${name}?`, text: `Their sign-in and any AI they connected stop at once. ${u.live ? `${plural(u.live, 'live home')} of theirs ${u.live === 1 ? 'goes' : 'go'} offline.` : 'They have no live home.'} You can unblock them later.`, action: 'Block', run: block(true, `${name} is blocked.`) })}>Block</Button></>);
 }
 
-export function Admin({ me, id }: { me: Me; id?: string }) {
+/** `on`: agreements are switched on, so partners can be named. */
+export function Admin({ me, id, on }: { me: Me; id?: string; on: boolean }) {
   const [queue, setQueue] = useState<any[] | null>(null);
   const [homes, setHomes] = useState<Page | null>(null);
   const [people, setPeople] = useState<Page | null>(null);
@@ -127,7 +130,7 @@ export function Admin({ me, id }: { me: Me; id?: string }) {
         <Today usage={usage} check={check} /></div>
       <section class="eml-section"><h2 class="eml-heading eml-gap">People</h2>
         {people?.results.length ? <Table acts caption="People with an account" columns={['Person', 'Role', '']} rows={people.results.map((u) => ({ key: u.id, cells: [
-          <>{u.name || u.email}<span class="eml-hint">{[u.name && u.email, u.homes ? `${plural(u.homes, 'home')}, ${u.live} live` : 'No homes'].filter(Boolean).join(', ')}</span></>, u.blocked ? 'Blocked' : cap(u.role), <div class="eml-row end">{personActions(u, me, setAsk, send)}</div>] }))} /> : <p class="eml-soft" role="status">{people ? 'Nobody fits these words.' : 'Loading'}</p>}
+          <>{u.name || u.email}<span class="eml-hint">{[u.name && u.email, u.homes ? `${plural(u.homes, 'home')}, ${u.live} live` : 'No homes'].filter(Boolean).join(', ')}</span></>, u.blocked ? 'Blocked' : u.role === 'broker' ? 'Partner broker' : cap(u.role), <div class="eml-row end">{personActions(u, me, on, setAsk, send)}</div>] }))} /> : <p class="eml-soft" role="status">{people ? 'Nobody fits these words.' : 'Loading'}</p>}
         {people && next('users', people)}</section>
       <History version={version} />
       {down && <NoteDialog title="Take it down?" text={`${down.title} leaves the site: its page and photos within a minute, search within ten. The owner reads your reason under My homes, fixes it and sends it again. We do not write to them.`} label="Why?" empty="Write a line first. The owner needs to know what to fix." action="Take down"

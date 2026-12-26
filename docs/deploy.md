@@ -1,6 +1,6 @@
 # Deploy
 
-Status 26 Dec 2026: live on easymylease.in, Google sign-in included. Still to do: the daily check (`TICK_SECRET`, steps 2 and 3).
+Status 26 Dec 2026: live on easymylease.in, Google sign-in included. Claude is connected (step 5). Still to do: the daily check (`TICK_SECRET`, steps 2 and 3) and rent agreements (`DATA_KEY`, step 2).
 Without the secrets the site still works and sign-in shows "not switched on yet".
 
 ## What is already done (Cloudflare account shared with infroid-foundation)
@@ -14,6 +14,7 @@ Without the secrets the site still works and sign-in shows "not switched on yet"
 - IDs are in `wrangler.jsonc` (not secrets). Same `-preview` pattern as `raunak-club`.
 - Schema (`migrations/0001_init.sql`) applied to both databases on 24 Dec. Later migrations apply **by themselves**: the Worker runs any new file in `migrations/` once, atomically, on its first request after a deploy (`worker/src/services/migrate.ts`). No wrangler login or API token needed. Same `d1_migrations` table as wrangler, so both agree.
 - `migrations/0002_three_roles.sql` (step 1 of the AI-native plan) runs this way on the first request after its deploy. Rehearsed on a database made and filled by the build before it: every person, home and photo was still there. It also changes how to go back, see "Rollback".
+- `migrations/0003_agreements.sql` (rent agreements) runs the same way. It only adds tables, so the build before it keeps working on the new database.
 - PR previews use the `-preview` storage and have no secrets: public pages work, sign-in does not. A PR can never touch live data.
 - `npm run build` builds everything when Cloudflare Pages runs it (`CF_PAGES=1`): static site, owner app (`/app/`), Worker. GitHub Pages (`portfolio.yml`) still gets the static site only. If the Pages project uses another build command, set it to `npm run build`, output `dist`.
 
@@ -26,15 +27,16 @@ Without the secrets the site still works and sign-in shows "not switched on yet"
 2. **Secrets in Cloudflare Pages.** Dashboard > Workers & Pages > easymylease > Settings > Variables and Secrets > Production > Add (type Secret). A new secret works only after a redeploy (Deployments > Retry deployment). On 24 Dec everything except `TICK_SECRET` and the optional pair was set:
    - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` from step 1
    - `SESSION_SECRET`: output of `openssl rand -hex 32`
+   - `DATA_KEY`: output of `openssl rand -hex 32`. Switches rent agreements on, and locks the ID details, terms and papers in them. **Keep a copy in a password manager.** If it is lost or changed, everything locked with it is unreadable for good; there is no way back. Not set yet.
    - `TICK_SECRET`: output of `openssl rand -hex 24` (keep it, step 3 needs the same value)
    - Optional, for the usage alert: `CF_ACCOUNT_ID` and `CF_API_TOKEN` (create a token with only Account Analytics: Read).
 3. **GitHub, for the daily check.** [Repo settings > Secrets and variables > Actions](https://github.com/infroid/eml/settings/secrets/actions): secret `TICK_SECRET` (same value as step 2), variable `APP_URL` = `https://easymylease.in`.
 4. **Check:** `https://easymylease.in/api/health` says `ready: true` when sign-in is set up.
-5. **Connect Claude:** Settings > Connectors > Add custom connector > `https://easymylease.in/mcp`. See `docs/mcp.md`.
+5. **Connect Claude:** [Connectors page](https://claude.ai/customize/connectors) > + Add > Add custom connector > `https://easymylease.in/mcp`, sign-in method OAuth. See `docs/mcp.md`.
 
 ## Who can do what
 
-Everybody who signs in is a member and may list homes; an admin reads each one before it goes live. Admins are named and removed under Waiting > People. `ADMIN_EMAILS` in `wrangler.jsonc` is the way back in: whoever it names is an admin again, and unblocked, at their next sign-in.
+Everybody who signs in is a member and may list homes; an admin reads each one before it goes live. Admins are named and removed under Waiting > People. So are partner brokers, who see an agreement only while they register it; an admin sees none ([rent agreements](findings/rent-agreements.md)). `ADMIN_EMAILS` in `wrangler.jsonc` is the way back in: whoever it names is an admin again, and unblocked, at their next sign-in.
 
 ## Rollback and backups
 
@@ -44,4 +46,4 @@ Everybody who signs in is a member and may list homes; an admin reads each one b
 
 ## Limits that protect the shared free plan
 
-Static pages and assets bypass the Worker (`dist/_routes.json`). Public lists are edge-cached 10 min and listing pages 1 min (so a withdrawn phone number disappears within a minute). Photo uploads: 100 per owner and 600 in total per day (KV allows 1,000 writes a day, shared with foundation). The daily check (GitHub Action) fails, so GitHub e-mails Aman, when any shared limit reaches 70%. It also lists live homes nobody has confirmed for 30 days, as the admin page does. It pauses none until owners can be reminded by e-mail.
+Static pages and assets bypass the Worker (`dist/_routes.json`). Public lists are edge-cached 10 min and listing pages 1 min (so a withdrawn phone number disappears within a minute). Photo and paper uploads: 100 per owner and 600 in total per day (KV allows 1,000 writes a day, shared with foundation). The daily check (GitHub Action) fails, so GitHub e-mails Aman, when any shared limit reaches 70%. It also lists live homes nobody has confirmed for 30 days, as the admin page does. It pauses none until owners can be reminded by e-mail.

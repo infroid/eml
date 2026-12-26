@@ -129,7 +129,7 @@ describe('people', () => {
     expect((await get(owner, '/api/me')).role).toBe('admin');
     for (const id of [admin.actor.id]) expect((await role(admin, id, 'member')).status).toBe(409);
     expect((await post(admin, `/api/admin/users/${admin.actor.id}/blocked`, { value: true })).status).toBe(409);
-    expect((await role(admin, other.actor.id, 'broker')).status).toBe(400); // brokers come later
+    expect((await role(admin, other.actor.id, 'owner')).status).toBe(400); // that role is gone
     expect((await role(admin, 'nobody', 'admin')).status).toBe(404);
     await post(admin, `/api/admin/users/${other.actor.id}/blocked`, { value: true });
     expect((await role(admin, other.actor.id, 'admin')).status).toBe(409);

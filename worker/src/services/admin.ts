@@ -66,14 +66,14 @@ export async function dailyCheck(env: Env, actor: Actor) {
 
 interface HistoryRow { id: number; at: string; via: string; action: string; note: string | null; who: string | null; person: string | null; listing_id: string | null; title: string | null; slug: string | null }
 
-/** Who did what, newest first. The same thing done to the same home several times in a row (ten photos) is one line. */
+/** Who did what, newest first. Agreements are between an owner and their tenants, so they are left out. The same thing done to the same home several times in a row (ten photos) is one line. */
 export async function history(env: Env, actor: Actor, before?: number) {
   assertHumanAdmin(actor);
   const detail = (key: string) => `CASE WHEN json_valid(a.detail) THEN json_extract(a.detail, '$.${key}') END`;
   const { results } = await env.DB.prepare(
     `SELECT a.id, a.at, a.via, a.action, ${detail('note')} AS note, me.email AS who, them.email AS person, a.listing_id, l.title, l.slug
      FROM audit a LEFT JOIN users me ON me.id = a.actor_id LEFT JOIN users them ON them.id = ${detail('user')} LEFT JOIN listings l ON l.id = a.listing_id
-     WHERE a.id < ? AND ${detail('failed')} IS NULL ORDER BY a.id DESC LIMIT ?`,
+     WHERE a.id < ? AND a.action NOT LIKE 'rental:%' AND ${detail('failed')} IS NULL ORDER BY a.id DESC LIMIT ?`,
   )
     .bind(before ?? Number.MAX_SAFE_INTEGER, PAGE + 1)
     .all<HistoryRow>();

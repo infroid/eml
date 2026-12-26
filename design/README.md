@@ -4,11 +4,12 @@
 
 - **One tile is 50 sq ft. One coin is ₹2,500 a month.** The numbers live in [draw.ts](draw.ts) and nowhere else.
 - **A door is an owner's home**: open (live), ajar (with the reviewer), shut with a sign (paused), shut with a plant (rented), dashed (draft), off its hinges (sent back).
+- **A page is an agreement**: a line for each step or person, with a signature on the ones that are done.
 
 | File | What it is | Used by |
 | --- | --- | --- |
 | [eml.css](eml.css) | Tokens, components, page patterns. Evening colours follow the device. | Everything |
-| [draw.ts](draw.ts) | Every drawing, as SVG strings: tiles, coins, doors, tower, keys, floor plan | Everything |
+| [draw.ts](draw.ts) | Every drawing, as SVG strings: tiles, coins, doors, tower, keys, floor plan, agreement | Everything |
 | [icons.ts](icons.ts) | One icon set, drawn on a 24 px grid | Everything |
 | [html.ts](html.ts) | Page parts as HTML strings: header, search, home card, gallery, facts, terms | `site/build.mjs`, `worker/src/views.ts`, `worker/src/oauth-ui.ts` |
 | [page.ts](page.ts) | Small browser script: rent slider, photo viewer, videos, saved homes, live homes | Public pages |
@@ -33,7 +34,7 @@
 - Say what happens next in plain words. No exclamation marks, no jargon, sentence case.
 - Never show colour or a drawing alone: every state has a word.
 - Tap targets at least 44 px. Every page works at 320 px, by keyboard, and in the evening colours.
-- Tenant pages: call the owner or open the portal listing. No WhatsApp.
+- Tenant pages: ask to visit or rent in the app, call the owner or open the portal listing. No WhatsApp.
 - Public pages work without JavaScript; the script only adds comfort.
 
 The method behind the drawings is [hairline](https://github.com/lucasmarkes/hairline) (its `hairline-create` skill); all code and artwork here is our own.

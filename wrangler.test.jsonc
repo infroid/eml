@@ -10,6 +10,7 @@
     "ENVIRONMENT": "test",
     "SESSION_SECRET": "test-session-secret-test-session-secret",
     "TICK_SECRET": "test-tick-secret",
+    "DATA_KEY": "test-data-key-test-data-key-test-data",
     "GOOGLE_CLIENT_ID": "test-client",
     "GOOGLE_CLIENT_SECRET": "test-secret"
   },
