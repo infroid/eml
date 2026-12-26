@@ -32,7 +32,7 @@ Without the secrets the site still works and sign-in shows "not switched on yet"
    - Optional, for the usage alert: `CF_ACCOUNT_ID` and `CF_API_TOKEN` (create a token with only Account Analytics: Read).
 3. **GitHub, for the daily check.** [Repo settings > Secrets and variables > Actions](https://github.com/infroid/eml/settings/secrets/actions): secret `TICK_SECRET` (same value as step 2), variable `APP_URL` = `https://easymylease.in`.
 4. **Check:** `https://easymylease.in/api/health` says `ready: true` when sign-in is set up.
-5. **Connect Claude:** [Connectors page](https://claude.ai/customize/connectors) > + Add > Add custom connector > `https://easymylease.in/mcp`, sign-in method OAuth. See `docs/mcp.md`.
+5. **Connect Claude:** [Connectors page](https://claude.ai/customize/connectors) > + Add > Add custom connector > `https://easymylease.in/mcp`. Sign-in is OAuth; if Claude asks when to sign in, pick "Sign in when needed" ([Claude docs](https://claude.com/docs/connectors/custom/remote-mcp)), so search works before it. See `docs/mcp.md` and [/ai/](https://easymylease.in/ai/). A connector added before the tools got their new names may need to be opened once, or removed and added again, to show them.
 
 ## Who can do what
 
@@ -46,4 +46,4 @@ Everybody who signs in is a member and may list homes; an admin reads each one b
 
 ## Limits that protect the shared free plan
 
-Static pages and assets bypass the Worker (`dist/_routes.json`). Public lists are edge-cached 10 min and listing pages 1 min (so a withdrawn phone number disappears within a minute). Photo and paper uploads: 100 per owner and 600 in total per day (KV allows 1,000 writes a day, shared with foundation). The daily check (GitHub Action) fails, so GitHub e-mails Aman, when any shared limit reaches 70%. It also lists live homes nobody has confirmed for 30 days, as the admin page does. It pauses none until owners can be reminded by e-mail.
+Static pages and assets bypass the Worker (`dist/_routes.json`). Public lists are edge-cached 10 min and listing pages 1 min (so a withdrawn phone number disappears within a minute). Searches by AI apps without an account (`/mcp`) go straight to the database, like a search on `/browse` that is not cached yet; nothing in the app limits how many. If the daily check shows them eating the limits, add the one [rate limiting rule](https://developers.cloudflare.com/waf/rate-limiting-rules/) a Free zone has, for `/mcp`: it counts per IP address over 10 seconds, and one AI company's users can share an address, so set it high. Photo and paper uploads: 100 per owner and 600 in total per day (KV allows 1,000 writes a day, shared with foundation). The daily check (GitHub Action) fails, so GitHub e-mails Aman, when any shared limit reaches 70%. It also lists live homes nobody has confirmed for 30 days, as the admin page does. It pauses none until owners can be reminded by e-mail.

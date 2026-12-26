@@ -235,6 +235,6 @@ export function Shell({ children, links = [], menu, dock }: Kids & { links?: { l
       <header class="eml-top"><a class="brand" href={menu ? '#/' : '/'} aria-label="EaseMyLease home">{menu ? <><Mark svg={LOGO} class="wide-only" /><Mark svg={SYMBOL} class="phone-only symbol" /></> : <Mark svg={LOGO} class="" />}</a>
         <nav aria-label="Main">{menu ? links.map((l) => <a key={l.href} href={l.href} class={l.wide ? 'wide-only' : undefined} aria-current={l.on ? 'page' : undefined}>{l.label}{!!l.count && <span class="n">{l.count}<span class="eml-sr"> waiting for you</span></span>}</a>) : <><a class="wide-only" href="/browse">Homes</a><a class="wide-only" href="/owners/">For owners</a><a href="/app/" aria-current="page">List your home</a></>}{menu && <Menu items={menu} />}</nav></header>
       <main id="main" tabIndex={-1} class="eml-wrap">{children}</main>
-      <footer class="eml-foot"><p>Straight from owners. No brokerage.</p><nav aria-label="More"><a href="/browse">Homes</a><a href="/owners/">For owners</a><a href="/privacy/">Privacy</a></nav></footer>{dock}</div>
+      <footer class="eml-foot"><p>Straight from owners. No brokerage.</p><nav aria-label="More"><a href="/browse">Homes</a><a href="/ai/">Use your AI</a><a href="/owners/">For owners</a><a href="/privacy/">Privacy</a></nav></footer>{dock}</div>
   );
 }

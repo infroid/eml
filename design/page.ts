@@ -159,6 +159,19 @@ for (const a of $$<HTMLAnchorElement>('[data-video]'))
     f.focus();
   });
 
+// ---------- copy an address ----------
+for (const b of $$<HTMLButtonElement>('[data-copy]')) {
+  if (!navigator.clipboard) continue;
+  const word = b.querySelector('span')!, was = word.textContent;
+  let back = 0;
+  b.hidden = false;
+  b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy!); word.textContent = 'Copied'; } catch { word.textContent = 'Select it'; }
+    clearTimeout(back);
+    back = window.setTimeout(() => { word.textContent = was; }, 2400);
+  });
+}
+
 // ---------- saved homes: kept in this browser only ----------
 interface Saved { slug?: string; url: string; name: string; detail: string; photo: string | null }
 const KEY = 'eml-saved';

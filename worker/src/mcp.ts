@@ -1,19 +1,17 @@
-// The MCP server. Tools call the same services as the web API, with the signed-in person as the actor,
-// so an AI assistant can do exactly what its user can do on the web, and no more.
-// No tool publishes a listing, posts to a portal or messages anyone. Approval is web-only (permissions.ts).
+// The MCP server. Anybody's AI may search, open a home and check a rent. Every other tool calls the same services as the
+// web API with the signed-in person as the actor, so an AI assistant can do what its user can do on the web, and no more.
+// No tool publishes a home, posts to a portal or messages anyone. Approval is web-only (permissions.ts).
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { z } from 'zod';
 import { type Actor, type Env, HttpError } from './env';
-import { assertAdmin } from './permissions';
 import { ListingInput, ListingPatch, SearchFilters, CATEGORIES, FURNISHING, SORTS } from './schemas';
 import {
-  archiveListing, confirmStillAvailable, createListing, getListingForActor, getOwnerListing, myListings,
-  searchPublic, setAvailability, submitListing, suggestRent, updateListing, MAX_PHOTO_BYTES,
+  archiveListing, confirmStillAvailable, createListing, getListingForActor, myListings, searchPublic, setAvailability, submitListing,
+  suggestRent, updateListing, waitingHomes, MAX_PHOTO_BYTES,
 } from './services/listings';
 import { addPhoto, deletePhoto } from './services/photos';
-import { checkUsage } from './services/usage';
-import { fromB64url } from './util';
+import { fromB64url, readUpTo } from './util';
 
 type Result = { content: { type: 'text'; text: string }[]; isError?: boolean };
 const ok = (data: unknown): Result => ({ content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] });
@@ -30,7 +28,7 @@ const run = (fn: () => Promise<unknown>) => async (): Promise<Result> => {
   }
 };
 
-/** https only on every hop, and the body is read in chunks so an oversized or unbounded response is cut off early. */
+/** https only on every hop, and an oversized or unbounded response is cut off early. */
 async function fetchImage(url: string) {
   let u = new URL(url);
   let res: Response | null = null;
@@ -47,157 +45,134 @@ async function fetchImage(url: string) {
   if (!res || (res.status >= 300 && res.status < 400)) throw new HttpError(400, 'invalid_input', 'Too many redirects');
   if (!res.ok || !res.body) throw new HttpError(400, 'invalid_input', `Could not fetch image (HTTP ${res.status})`);
   if (Number(res.headers.get('content-length') ?? 0) > MAX_PHOTO_BYTES) throw new HttpError(413, 'too_large', 'Image is too large');
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.length;
-    if (total > MAX_PHOTO_BYTES) {
-      await reader.cancel();
-      throw new HttpError(413, 'too_large', 'Image is too large');
-    }
-    chunks.push(value);
-  }
-  const out = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) (out.set(c, off), (off += c.length));
-  return out;
+  const bytes = await readUpTo(res.body, MAX_PHOTO_BYTES);
+  if (!bytes) throw new HttpError(413, 'too_large', 'Image is too large');
+  return bytes;
 }
 
-export function buildMcpServer(env: Env, actor: Actor, scopes: string[]) {
+export const READ = 'mcp:read', WRITE = 'mcp:write';
+/** What a tool asks of the person: nothing, or an account that allowed reading or writing. index.ts asks for the sign-in. */
+const NEEDS = {
+  search_homes: null, get_home: null, fair_rent: null,
+  my_homes: READ, waiting: READ,
+  create_home: WRITE, update_home: WRITE, add_photo: WRITE, remove_photo: WRITE, send_for_review: WRITE, set_status: WRITE, remove_home: WRITE,
+} as const;
+type Tool = keyof typeof NEEDS;
+/** The permission a call needs. A tool that does not exist needs none: the server says so by itself. */
+export const needs = (tool: unknown) => (Object.hasOwn(NEEDS, String(tool)) ? NEEDS[tool as Tool] : null);
+
+/** A home by its slug, its id, or the address of its page. */
+const homeKey = (s: string) => s.trim().replace(/^(https?:\/\/[^/]+)?\/l\//, '').replace(/[/?#].*$/, '').replace(/\.md$/, '');
+
+/** `review`: the person allowed this app, by name, to read the homes that wait for review (oauth-ui.ts). */
+export function buildMcpServer(env: Env, actor: Actor | null, scopes: string[], review = false) {
   const server = new McpServer(
-    { name: 'easymylease', version: '0.1.0' },
+    { name: 'easymylease', title: 'EaseMyLease', version: '0.2.0', websiteUrl: env.BASE_URL },
     {
       instructions:
-        'EaseMyLease: rental listings. You act with the signed-in owner\'s own permissions. You can draft, edit, add photos and submit a listing for review. ' +
-        'You cannot publish it, post it to portals or contact anyone: an admin approves each listing by hand in the web app. ' +
-        'Unknown values stay empty: never guess rent, area or RERA numbers. Owner phone and flat number are private.',
+        'EaseMyLease lists homes for rent in India, straight from the people who own them, free for both sides. ' +
+        'search_homes, get_home and fair_rent need no account. The other tools act for the signed-in person, on their own homes only: draft, edit, add photos, send for review. ' +
+        'No tool publishes a home, posts it elsewhere or contacts anyone: a person approves every home in the web app. ' +
+        'A value the owner has not given stays empty; rent, area and RERA numbers are never guessed. The owner\'s phone and flat number are private unless the owner publishes the phone.',
     },
   );
-  const write = scopes.includes('mcp:write');
   const read = { readOnlyHint: true, openWorldHint: false };
   const mutate = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+  const destroy = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
+  const me = () => {
+    if (!actor) throw new HttpError(401, 'sign_in', 'Sign in to EaseMyLease first');
+    return actor;
+  };
+  const link = (path: string) => new URL(path, env.BASE_URL).href;
 
-  server.registerTool('search_listings', {
-    title: 'Search live listings',
-    description: 'Search approved, live rental listings. Public fields only (no phone numbers unless the owner chose to publish one).',
-    inputSchema: {
-      city: z.string().optional(), category: z.enum(CATEGORIES).optional(), bedrooms: z.number().int().optional(),
-      furnishing: z.enum(FURNISHING).optional(), min_rent: z.number().int().optional(), max_rent: z.number().int().optional(),
-      q: z.string().optional().describe('Matches title, society or locality'),
-      sort: z.enum(SORTS).optional().describe('new = newest first, rent = lowest monthly cost, size = largest carpet area, space = most carpet area for the money'), page: z.number().int().optional(),
-    },
-    annotations: read,
-  }, (args) => run(async () => searchPublic(env, SearchFilters.parse(args)))());
-
-  server.registerTool('get_listing', {
-    title: 'Get a listing',
-    description: 'Full details by slug or id. Your own listings (any status) include private fields and missing-field checks; others only if live.',
-    inputSchema: { listing: z.string().describe('slug or id') },
-    annotations: read,
-  }, ({ listing }) => run(() => getListingForActor(env, actor, listing))());
-
-  server.registerTool('my_listings', {
-    title: 'My listings',
-    description: 'Your listings as you last left them, with status, review note, missing fields, whether an edit to a live one waits for approval (edit: "waiting" or "sent_back"), and whether the 30-day "still available?" confirmation is due.',
-    inputSchema: {},
-    annotations: read,
-  }, () => run(() => myListings(env, actor))());
-
-  server.registerTool('check_listing', {
-    title: 'Check a listing is complete',
-    description: 'Lists the fields still missing before the listing can be submitted for review.',
-    inputSchema: { listing_id: z.string() },
-    annotations: read,
-  }, ({ listing_id }) => run(async () => {
-    const l = await getOwnerListing(env, actor, listing_id);
-    return { status: l.status, readyToSubmit: l.missing.length === 0, missing: l.missing };
-  })());
-
-  server.registerTool('suggest_rent', {
-    title: 'Suggest a rent range',
-    description: 'Rent range from EML listings (live and rented) in the same city and BHK, narrowed by locality and furnishing when enough exist. States how many comparables back it. Not a market survey.',
-    inputSchema: { city: z.string(), bedrooms: z.number().int(), locality: z.string().optional(), furnishing: z.enum(FURNISHING).optional() },
-    annotations: read,
-  }, (q) => run(() => suggestRent(env, q))());
-
-  if (actor.role === 'admin') {
-    server.registerTool('usage_report', {
-      title: 'Free-tier usage today',
-      description: 'Admin only. Account-wide Cloudflare usage against the free daily limits (shared with foundation).',
-      inputSchema: {},
-      annotations: read,
-    }, () => run(async () => { assertAdmin(actor); return checkUsage(env); })());
+  /** Without an account every member tool is still listed, so an assistant can offer it: calling one starts the sign-in. */
+  function tool<S extends z.ZodRawShape>(name: Tool, title: string, description: string, inputSchema: S, annotations: typeof read, act: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>) {
+    const need = NEEDS[name];
+    if (actor && need && !scopes.includes(need)) return; // the person did not allow it
+    // How ChatGPT learns which tools work without an account.
+    const securitySchemes = [...(need ? [] : [{ type: 'noauth' }]), { type: 'oauth2', scopes: need ? [need] : [READ] }];
+    server.registerTool(name, { title, description, inputSchema, annotations, _meta: { securitySchemes } }, ((args: z.infer<z.ZodObject<S>>) => run(() => act(args))()) as any);
   }
 
-  if (!write) return server;
+  tool('search_homes', 'Search homes for rent',
+    'Search the homes that are open now. Returns 20 at a time with rent, carpet area, furnishing, the day it is free and a link to its page. Rent limits count maintenance.',
+    {
+      city: z.string().optional(), category: z.enum(CATEGORIES).optional(), bedrooms: z.number().int().optional(),
+      furnishing: z.enum(FURNISHING).optional(), min_rent: z.number().int().optional().describe('Rupees a month'), max_rent: z.number().int().optional().describe('Rupees a month'),
+      q: z.string().optional().describe('An area, a society or words from the title'),
+      sort: z.enum(SORTS).optional().describe('new = newest first, rent = lowest monthly cost, size = largest carpet area, space = most carpet area for the money'), page: z.number().int().optional(),
+    }, read, async (args) => {
+      const r = await searchPublic(env, SearchFilters.parse(args));
+      return { ...r, results: r.results.map((h) => ({ ...h, url: link(`/l/${h.slug}`), cover: h.cover && link(h.cover) })) };
+    });
 
-  server.registerTool('create_listing_draft', {
-    title: 'Create a draft listing',
-    description: 'Creates a private draft. Only title is required; add the rest with update_listing. Up to 10 listings per person.',
-    inputSchema: ListingInput.partial().required({ title: true }).shape,
-    annotations: mutate,
-  }, (args) => run(() => createListing(env, actor, args))());
+  tool('get_home', 'Open a home',
+    'Everything about one home: size, rent, deposit, terms, amenities, photos and how to reach the owner. For your own home, in any state, also its private fields and what is still missing.',
+    { home: z.string().describe('The slug, the id or the address of its page') }, read, async ({ home }) => {
+      const { scope, listing } = await getListingForActor(env, actor, homeKey(home));
+      return { scope, listing: { ...listing, url: link(`/l/${listing.slug}${scope === 'owner' && (listing.status !== 'published' || listing.edit) ? '/preview' : ''}`), photos: listing.photos.map((p) => ({ ...p, url: link(p.url) })) } };
+    });
 
-  server.registerTool('update_listing', {
-    title: 'Update a listing',
-    description: 'Change fields. On an approved listing, rent, deposit, negotiable and available-from change at once, and hiding the phone number too. Any other change waits (edit: "waiting") while tenants keep seeing the approved version, until an admin approves it.',
-    inputSchema: { listing_id: z.string(), changes: ListingPatch },
-    annotations: mutate,
-  }, ({ listing_id, changes }) => run(() => updateListing(env, actor, listing_id, changes))());
+  tool('fair_rent', 'Check a fair rent',
+    'The rent range of similar homes on EaseMyLease, live or already let, in one city and size, narrowed by area and furnishing when there are enough. Says how many homes it rests on. Not a market survey.',
+    { city: z.string(), bedrooms: z.number().int(), locality: z.string().optional(), furnishing: z.enum(FURNISHING).optional() }, read, async (q) => {
+      const r = await suggestRent(env, q);
+      return { ...r, comparables: r.comparables.map(({ slug, ...h }) => (h.status === 'published' ? { ...h, url: link(`/l/${slug}`) } : h)) };
+    });
 
-  server.registerTool('add_photo', {
-    title: 'Add a photo',
-    description: 'Give image_base64 (JPEG/PNG/WebP, max 2 MB) or an https image_url. On an approved listing the photo waits for approval. Tag the room (living, bedroom, kitchen, bathroom, balcony, view, entry, other).',
-    inputSchema: { listing_id: z.string(), image_base64: z.string().optional(), image_url: z.string().optional(), room: z.string().optional(), alt: z.string().optional() },
-    annotations: mutate,
-  }, (a) => run(async () => {
-    if (!!a.image_base64 === !!a.image_url) throw new HttpError(400, 'invalid_input', 'Give exactly one of image_base64 or image_url');
-    const bytes = a.image_base64 ? fromB64url(a.image_base64.replace(/^data:[^,]+,/, '').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')) : await fetchImage(a.image_url!);
-    return addPhoto(env, actor, a.listing_id, bytes, { room: a.room, alt: a.alt });
-  })());
+  tool('my_homes', 'My homes',
+    'Your homes as you last left them: state, review note, what is still missing before review, whether a change to a live home waits for approval (edit: "waiting" or "sent_back"), and whether it is time to confirm that it is still free (confirmDue). get_home has the rest.',
+    {}, read, async () => (await myListings(env, me())).map((h) => ({
+      id: h.id, slug: h.slug, title: h.title, status: h.status, edit: h.edit, reviewNote: h.reviewNote, missing: h.missing, confirmDue: h.confirmDue,
+      rent: h.rental.expectedRent ?? null, photos: h.photos.length, updatedAt: h.updatedAt,
+    })));
 
-  server.registerTool('delete_photo', {
-    title: 'Delete a photo', description: 'Removes one photo from your listing. On an approved listing tenants see it until an admin approves the change.',
-    inputSchema: { listing_id: z.string(), photo_id: z.string() },
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-  }, ({ listing_id, photo_id }) => run(() => deletePhoto(env, actor, listing_id, photo_id))());
+  if (actor?.role === 'admin' && review) {
+    tool('waiting', 'Homes that wait for review',
+      'For admins: the homes and changes that wait, oldest first, as they would look on the site, with the checks already done. Read only. Approving and sending back happen in the web app.',
+      {}, read, async () => ({ review_at: link('/app/#/admin'), homes: await waitingHomes(env, me()) }));
+  }
 
-  server.registerTool('submit_listing_for_review', {
-    title: 'Submit for review',
-    description: 'Sends a complete draft, or an edit that was sent back, to the admin queue. It goes live only after an admin approves it in the web app. Fails with the list of missing fields if incomplete.',
-    inputSchema: { listing_id: z.string() },
-    annotations: mutate,
-  }, ({ listing_id }) => run(() => submitListing(env, actor, listing_id))());
+  tool('create_home', 'Draft a home',
+    'Makes a private draft. Only the title is required; update_home adds the rest. Up to 10 homes for each person.',
+    ListingInput.partial().required({ title: true }).shape, mutate, (args) => createListing(env, me(), args));
 
-  server.registerTool('set_availability', {
-    title: 'Set availability',
-    description: 'Immediately pause, mark rented, or re-open a listing that was approved before. Never publishes something new.',
-    inputSchema: { listing_id: z.string(), to: z.enum(['available', 'paused', 'rented']) },
-    annotations: mutate,
-  }, ({ listing_id, to }) => run(() => setAvailability(env, actor, listing_id, to))());
+  tool('update_home', 'Change a home',
+    'Changes the fields you give. On an approved home, rent, deposit, negotiable and the available date change at once, and so does hiding the phone number. Any other change waits (edit: "waiting") until an admin approves it, and tenants keep seeing the approved version.',
+    { home_id: z.string(), changes: ListingPatch }, mutate, ({ home_id, changes }) => updateListing(env, me(), home_id, changes));
 
-  server.registerTool('confirm_still_available', {
-    title: 'Confirm still available',
-    description: 'Answers the 30-day "is it still available?" check for a live listing.',
-    inputSchema: { listing_id: z.string() },
-    annotations: mutate,
-  }, ({ listing_id }) => run(() => confirmStillAvailable(env, actor, listing_id))());
+  tool('add_photo', 'Add a photo',
+    'Takes image_base64 (JPEG, PNG or WebP, up to 2 MB) or an https image_url. On an approved home the photo waits for approval. Rooms: living, bedroom, kitchen, bathroom, balcony, view, entry, other.',
+    { home_id: z.string(), image_base64: z.string().optional(), image_url: z.string().optional(), room: z.string().optional(), alt: z.string().optional() }, mutate, async (a) => {
+      if (!!a.image_base64 === !!a.image_url) throw new HttpError(400, 'invalid_input', 'Give exactly one of image_base64 or image_url');
+      const owner = me();
+      const bytes = a.image_base64 ? fromB64url(a.image_base64.replace(/^data:[^,]+,/, '').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')) : await fetchImage(a.image_url!);
+      return addPhoto(env, owner, a.home_id, bytes, { room: a.room, alt: a.alt });
+    });
 
-  server.registerTool('archive_listing', {
-    title: 'Archive a listing', description: 'Removes a listing from your dashboard and from public view.',
-    inputSchema: { listing_id: z.string() },
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-  }, ({ listing_id }) => run(() => archiveListing(env, actor, listing_id))());
+  tool('remove_photo', 'Remove a photo',
+    'Removes one photo from your home. On an approved home tenants see it until an admin approves the change.',
+    { home_id: z.string(), photo_id: z.string() }, destroy, ({ home_id, photo_id }) => deletePhoto(env, me(), home_id, photo_id));
+
+  tool('send_for_review', 'Send for review',
+    'Sends a complete draft, or a change that was sent back, to an admin. It goes live only after they approve it in the web app. If something is missing, it says what.',
+    { home_id: z.string() }, mutate, ({ home_id }) => submitListing(env, me(), home_id));
+
+  tool('set_status', 'Set the state of a home',
+    'Works at once on a home that was approved before: paused, rented, or available to open it again. "still_free" answers the 30-day question on a live home (confirmDue) and never opens a closed one. Never publishes something new.',
+    { home_id: z.string(), to: z.enum(['available', 'still_free', 'paused', 'rented']) }, mutate,
+    ({ home_id, to }) => (to === 'still_free' ? confirmStillAvailable(env, me(), home_id) : setAvailability(env, me(), home_id, to)));
+
+  tool('remove_home', 'Remove a home',
+    'Takes the home off your list and off the site.',
+    { home_id: z.string() }, destroy, ({ home_id }) => archiveListing(env, me(), home_id));
 
   return server;
 }
 
 /** Stateless: a fresh server and transport per request, JSON responses, no sessions to store. */
-export async function handleMcp(request: Request, env: Env, actor: Actor, scopes: string[]) {
-  const server = buildMcpServer(env, actor, scopes);
+export async function handleMcp(request: Request, env: Env, actor: Actor | null, scopes: string[], review = false) {
+  const server = buildMcpServer(env, actor, scopes, review);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
   return transport.handleRequest(request);
