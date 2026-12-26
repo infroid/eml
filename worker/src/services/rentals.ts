@@ -115,7 +115,7 @@ export async function getRental(env: Env, actor: Actor, id: string) {
   const readable = r.status === 'filing' || (gaps && complete(gaps) && (r.status === 'reading' || part === 'owner'));
   if (mayFile) await log(env, actor, 'rental:open_sheet', r);
   const running = r.status !== 'closed' && r.status !== 'registered';
-  const moveIn = r.status === 'registered' ? await moveInOf(env, actor, c, deal, terms) : null;
+  const moveIn = r.status === 'registered' && movesIn(part) ? await moveInOf(env, actor, c, deal, terms) : null;
   const asked = r.status !== 'open'; // before that the owner knows who would like to visit, and no more
   return {
     ...base, papers, partnerName: r.partner_name, partnerId: part === 'owner' ? r.partner_id : undefined, mayFile, version,
@@ -136,6 +136,8 @@ export async function getRental(env: Env, actor: Actor, id: string) {
   };
 }
 
+/** The steps for moving in are between the owner and the tenants. A broker has no part in them, even one who still works on the papers. */
+const movesIn = (part: Part) => part === 'owner' || part === 'tenant';
 /** The steps after the registration, for the owner or a tenant. The owner also gets them as typed, to change them. */
 async function moveInOf(env: Env, actor: Actor, c: Ctx, deal: Deal, terms: Stored) {
   const owner = c.part === 'owner', steps = await stepsOf(env, c.r);
@@ -164,7 +166,7 @@ export async function myRentals(env: Env, actor: Actor) {
     on: true, owns: !!owns,
     results: await Promise.all(results.map(async (r) => {
       const part = partIn(actor, { ownerId: r.owner_id, partnerId: r.partner_id, status: r.status }, r.state ? { state: r.state } : undefined)!;
-      const todo = r.status === 'registered' && part !== 'invited' ? openSteps(await stepsOf(env, r), JSON.parse(r.ticks), actor.id, part === 'owner') : 0;
+      const todo = r.status === 'registered' && movesIn(part) ? openSteps(await stepsOf(env, r), JSON.parse(r.ticks), actor.id, part === 'owner') : 0;
       const move = todo > 0 || (part === 'owner' ? r.status === 'sent' || r.status === 'chosen' || (r.status === 'open' && r.visit_ok == null) || (r.status === 'reading' && (!r.unread || r.asks > 0)) || (r.status === 'filing' && !r.partner_id)
         : part === 'partner' ? true : part === 'invited' ? TO_ANSWER.includes(r.status) : (r.status === 'open' && !!r.lead) || (r.status === 'reading' && !r.agreed));
       return { id: r.id, status: r.status as Status, part, yourMove: move, todo, listingId: r.listing_id, title: r.title, first: r.first, people: r.people, visitOn: r.visit_on, visitOk: r.visit_ok == null ? null : !!r.visit_ok, updatedAt: r.updated_at };
