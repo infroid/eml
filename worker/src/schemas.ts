@@ -197,6 +197,7 @@ const fee = money.nullable().default(null);
 export const Offer = z.strictObject({
   registers: z.boolean(), police: z.boolean(),
   fees: z.strictObject({ registration: fee, police: fee, both: fee }),
+  charges: z.boolean().default(false),
   includes: words(200).nullable().default(null),
 }).refine((o) => o.registers || o.police, { path: ['registers'], message: 'Pick at least one service' });
 /** What somebody says to a line of the record of payments (services/deposit.ts). */

@@ -9,7 +9,7 @@ const amount = (s: string) => (s === '' ? null : Number(s));
 /** What a partner broker does and asks for, written down by an admin as the broker said it. */
 export function OfferDialog({ person, onClose, onSaved }: { person: { id: string; name: string | null; email: string; offer: Offer }; onClose: () => void; onSaved: () => void }) {
   const o = person.offer;
-  const [f, setF] = useState({ registers: o.registers, police: o.police, registration: typed(o.fees.registration), policeFee: typed(o.fees.police), both: typed(o.fees.both), includes: o.includes ?? '' });
+  const [f, setF] = useState({ registers: o.registers, police: o.police, registration: typed(o.fees.registration), policeFee: typed(o.fees.police), both: typed(o.fees.both), charges: o.charges, includes: o.includes ?? '' });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const put = (k: keyof typeof f) => (v: any) => setF({ ...f, [k]: v });
@@ -17,7 +17,7 @@ export function OfferDialog({ person, onClose, onSaved }: { person: { id: string
     if (!f.registers && !f.police) return setErr('Pick at least one service.');
     setBusy(true); setErr('');
     try {
-      await api('PUT', `/api/admin/users/${person.id}/offer`, { registers: f.registers, police: f.police, fees: { registration: amount(f.registration), police: amount(f.policeFee), both: amount(f.both) }, includes: f.includes.trim() || null });
+      await api('PUT', `/api/admin/users/${person.id}/offer`, { registers: f.registers, police: f.police, fees: { registration: amount(f.registration), police: amount(f.policeFee), both: amount(f.both) }, charges: f.charges, includes: f.includes.trim() || null });
       onSaved();
     } catch (e: any) { setErr(e.message); setBusy(false); }
   };
@@ -29,7 +29,8 @@ export function OfferDialog({ person, onClose, onSaved }: { person: { id: string
       <Checkbox label="Does the police verification" checked={f.police} onValue={put('police')} />
       {f.police && <MoneyField label="Fee for the police verification" note="Optional" value={f.policeFee} onValue={put('policeFee')} />}
       {f.registers && f.police && <MoneyField label="One fee for both" note="Optional" hint="When the same person does both." value={f.both} onValue={put('both')} />}
-      <TextField label="What the fee includes" note="Optional" multiline maxLength={200} placeholder="A visit for the fingerprint of an owner in another city." value={f.includes} onValue={put('includes')} />
+      {f.registers && <Checkbox label="Stamp duty and the state’s charges are in the fee" checked={f.charges} onValue={put('charges')} />}
+      <TextField label="What else the fee includes" note="Optional" multiline maxLength={200} placeholder="A visit for the fingerprint of an owner in another city." value={f.includes} onValue={put('includes')} />
       {err && <p class="eml-error" role="alert">{err}</p>}
     </Dialog>
   );

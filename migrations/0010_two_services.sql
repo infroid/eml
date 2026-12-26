@@ -10,11 +10,13 @@ CREATE TABLE partners (
   fee_registration INTEGER,
   fee_police       INTEGER,
   fee_both         INTEGER,
-  includes         TEXT,                   -- what the fee covers, in a line the owner reads
+  charges          INTEGER NOT NULL DEFAULT 0, -- 1: the fee for the registration covers the stamp duty and the charges of the state
+  includes         TEXT,                   -- what else the fee covers, in a line the owner reads
   updated_at       TEXT NOT NULL
 );
 -- The fee as it stood when the owner picked them. With one price for both it is all here, and police.fee is 0.
 ALTER TABLE rentals ADD COLUMN partner_fee INTEGER;
+ALTER TABLE rentals ADD COLUMN partner_charges INTEGER;
 
 -- Who tells the police about the tenants. No row: nobody was named, as in an agreement that was made elsewhere.
 CREATE TABLE police (

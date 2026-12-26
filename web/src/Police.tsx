@@ -14,13 +14,13 @@ import { joinWords } from './words';
 export const feeWords = (fee: number | null) => (fee == null ? 'no fee named yet' : fee ? inr(fee) : 'no fee');
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** What the broker who registers gets, said to them. */
-export const myFee = ({ fee, both, policeFee }: any) => (!fee ? '' : both && policeFee === 0 ? `Your fee is ${inr(fee)} for both.` : `Your fee is ${inr(fee)}${both && policeFee ? `, and ${inr(policeFee)} for the police verification` : ''}.`);
+export const myFee = ({ fee, both, policeFee, chargesIn }: any) => (!fee ? '' : `${both && policeFee === 0 ? `Your fee is ${inr(fee)} for both.` : `Your fee is ${inr(fee)}${both && policeFee ? `, and ${inr(policeFee)} for the police verification` : ''}.`}${chargesIn ? ' You pay the stamp duty and the state’s charges out of it.' : ''}`);
 
 export interface Does { name: string | null; fee: number | null }
 /** Who does what, what they ask for it, and what they get to see. `self` is how the owner is called when no broker does it. */
-export function Services({ registers, police, both, self }: { registers: Does; police: Does; both: boolean; self: string }) {
+export function Services({ registers, police, both, chargesIn, self }: { registers: Does; police: Does; both: boolean; chargesIn: boolean; self: string }) {
   const one = both && police.fee === 0; // one price for both services
-  const row = (key: string, what: string, sees: string, { name, fee }: Does, said: string) => ({ key, cells: [<>{what}<span class="eml-hint">{sees}</span></>, name ?? self, name ? said || cap(feeWords(fee)) : ''] });
+  const row = (key: string, what: string, sees: string, { name, fee }: Does, said: string) => ({ key, cells: [<>{what}<span class="eml-hint">{sees}</span></>, name ?? self, name ? <>{said || cap(feeWords(fee))}{key === 'registration' && chargesIn && <span class="eml-hint">With stamp duty and the state’s charges</span>}</> : ''] });
   return <Table caption="Who does what" columns={['Service', 'Who does it', 'Fee']} rows={[
     row('registration', 'Signing and registration', 'Sees every detail, PAN included, until that is done.', registers, one && registers.fee ? `${inr(registers.fee)} for both` : ''),
     row('police', 'Police verification', 'Sees what the police ask for until their report is here. No PAN, rent or deposit.', police, one ? 'Included' : '')]} />;
@@ -28,7 +28,7 @@ export function Services({ registers, police, both, self }: { registers: Does; p
 /** The same for an agreement that is there already. */
 export const WhoDoes = ({ r, note }: { r: any; note?: string }) => (
   <section class="eml-stack tight"><div><h2 class="eml-heading">Who does what</h2>{note && <p class="eml-soft">{note}</p>}</div>
-    <Services registers={{ name: r.partnerName, fee: r.fee }} police={r.police} both={r.police.both} self={r.part === 'owner' ? 'You' : (r.ownerName ?? 'The owner')} /></section>
+    <Services registers={{ name: r.partnerName, fee: r.fee }} police={r.police} both={r.police.both} chargesIn={r.chargesIn} self={r.part === 'owner' ? 'You' : (r.ownerName ?? 'The owner')} /></section>
 );
 
 const HowTo = ({ how }: { how: any }) => <><ol class="eml-list num">{how.steps.map((x: string) => <li key={x}>{x}</li>)}</ol>{how.link && <p><a class="eml-link" href={how.link[0]} target="_blank" rel="noopener">Open {how.link[1]}</a></p>}</>;

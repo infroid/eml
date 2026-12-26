@@ -234,7 +234,7 @@ describe('what partners do and ask for', () => {
     expect((await save(admin, owner, offer())).status).toBe(409);
     expect((await save(admin, clerk, offer({ registers: false, police: false }))).status).toBe(400);
     expect((await save(admin, runner, offer({ registers: false, includes: 'The visit to the station' }))).status).toBe(200);
-    expect((await api(owner.cookie, 'GET', '/api/partners')).json[1]).toEqual({ id: runner.actor.id, name: 'Rupa Station', registers: false, police: true, fees: { registration: null, police: 1500, both: null }, includes: 'The visit to the station' });
+    expect((await api(owner.cookie, 'GET', '/api/partners')).json[1]).toEqual({ id: runner.actor.id, name: 'Rupa Station', registers: false, police: true, fees: { registration: null, police: 1500, both: null }, charges: false, includes: 'The visit to the station' });
     const id = await reading(clerk, runner);
     expect((await step(owner, id, 'terms', { terms: TERMS, partner: runner.actor.id })).status).toBe(400);
   });
@@ -248,12 +248,27 @@ describe('what partners do and ask for', () => {
     for (const who of [lead, co]) expect((await step(who, id, 'agree', { version: (await see(who, id)).version })).status).toBe(200);
   });
 
+  it('a fee can hold the stamp duty and the state’s charges, and everybody in the agreement reads that', async () => {
+    await save(admin, clerk, offer({ fees: { registration: null, police: null, both: 5000 }, charges: true }));
+    const id = await reading(clerk, clerk);
+    for (const who of [owner, lead]) expect(await see(who, id)).toMatchObject({ fee: 5000, chargesIn: true });
+    // Taken out of the fee later: this agreement keeps what was shown.
+    await save(admin, clerk, offer({ fees: { registration: null, police: null, both: 5000 } }));
+    for (const who of [lead, co]) expect((await step(who, id, 'agree', { version: (await see(who, id)).version })).status).toBe(200);
+    expect((await step(owner, id, 'file')).status).toBe(200);
+    expect(await see(clerk, id)).toMatchObject({ fee: 5000, chargesIn: true, both: true });
+    // Somebody who only does the police pays nothing to the state.
+    await save(admin, runner, offer({ registers: false, charges: true }));
+    expect((await api(owner.cookie, 'GET', '/api/partners')).json[1].charges).toBe(false);
+  });
+
   it('adds up', () => {
-    const p = (id: string, registration: number | null, police: number | null, both: number | null): Partner => ({ id, name: id, registers: true, police: true, includes: null, fees: { registration, police, both } });
-    expect(feesOf(null, null)).toEqual({ registration: null, police: null });
-    expect(feesOf(p('a', 4000, 1500, null), p('b', 3000, 1000, 3500))).toEqual({ registration: 4000, police: 1000 });
-    expect(feesOf(p('a', 4000, 1500, 5000), p('a', 4000, 1500, 5000))).toEqual({ registration: 5000, police: 0 });
-    expect(feesOf(p('a', 4000, 1500, null), p('a', 4000, 1500, null))).toEqual({ registration: 4000, police: 1500 });
-    expect(feesOf(p('a', null, null, 5000), null)).toEqual({ registration: null, police: null });
+    const p = (id: string, registration: number | null, police: number | null, both: number | null, charges = false): Partner => ({ id, name: id, registers: true, police: true, charges, includes: null, fees: { registration, police, both } });
+    expect(feesOf(null, null)).toEqual({ registration: null, police: null, charges: false });
+    expect(feesOf(p('a', 4000, 1500, null), p('b', 3000, 1000, 3500, true))).toEqual({ registration: 4000, police: 1000, charges: false });
+    expect(feesOf(p('a', 4000, 1500, 5000), p('a', 4000, 1500, 5000))).toEqual({ registration: 5000, police: 0, charges: false });
+    expect(feesOf(p('a', 4000, 1500, null, true), p('a', 4000, 1500, null, true))).toEqual({ registration: 4000, police: 1500, charges: true });
+    // No fee is named, so nobody can say what is in it.
+    expect(feesOf(p('a', null, null, 5000, true), null)).toEqual({ registration: null, police: null, charges: false });
   });
 });
