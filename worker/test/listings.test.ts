@@ -325,15 +325,15 @@ describe('browse', () => {
 
   it('sorts from A to Z by city, area and society, and by the day a home is ready', async () => {
     const [o, a] = [await user('friend@example.com'), await user('admin@example.com')];
-    const add = async (title: string, city: string, locality: string, society: string | null, availableFrom: string | null) => {
-      const id = await completeListing(o.cookie, { title: `${title} azsort`, location: { city, locality, society, pincode: '411045' }, rental: { ...FULL.rental, availableFrom: availableFrom ?? '2030-01-01' } });
+    const add = async (title: string, city: string, locality: string, society: string | null, availableFrom: string) => {
+      const id = await completeListing(o.cookie, { title: `${title} azsort`, location: { city, locality, society, pincode: '411045' }, rental: { ...FULL.rental, availableFrom } });
       await api(o.cookie, 'POST', `/api/listings/${id}/submit`);
       expect((await approve(a.cookie, id)).status).toBe(200);
     };
-    await add('One', 'Zedtown', 'aundh', null, '2031-03-01');
+    await add('One', 'Zedtown', 'aundh', null, '2999-03-01');
     await add('Two', 'Atown', 'Wakad', 'Zenith', '2020-05-01'); // free for years: as ready as the next one
     await add('Three', 'Atown', 'Wakad', 'amber', '2020-01-01');
-    await add('Four', 'Atown', 'Baner', 'Zenith', '2031-02-01');
+    await add('Four', 'Atown', 'Baner', 'Zenith', '2999-02-01');
     const titles = async (more: string) => (await api(null, 'GET', `/api/public/listings?q=azsort&${more}`)).json.results.map((x: any) => x.title.split(' ')[0]);
     expect(await titles('sort=az')).toEqual(['Four', 'Three', 'Two', 'One']);
     expect(await titles('sort=ready')).toEqual(['Three', 'Two', 'Four', 'One']); // both free now: the newer first
