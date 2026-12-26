@@ -1,5 +1,6 @@
 import type { Env } from './env';
 import { mapOn } from './services/map';
+import { waysOn } from './services/messages';
 import { agreementsOn } from './services/seal';
 
 const set = (v: string | undefined) => !!v && v.length > 3 && v !== 'x';
@@ -12,6 +13,7 @@ export function configStatus(env: Env) {
     tickSecret: set(env.TICK_SECRET),
     agreements: agreementsOn(env),
     map: mapOn(env),
+    ...waysOn(env),
     usageCheck: !!(env.CF_API_TOKEN && env.CF_ACCOUNT_ID),
   };
 }

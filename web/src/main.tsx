@@ -6,6 +6,7 @@ import { Admin } from './Admin';
 import { Dashboard } from './Dashboard';
 import { MyDetails } from './Details';
 import { Editor } from './Editor';
+import { MyMessages } from './Messages';
 import { MoveInPage } from './MoveIn';
 import { Rental } from './Rental';
 import { AddExisting, Rentals, StartRental } from './Rentals';
@@ -85,11 +86,12 @@ function App() {
     : page === 'rentals' ? <Rentals items={deals?.results ?? null} on={!!deals?.on} err={dealsErr} owns={!!deals?.owns} />
     : page === 'move-in' && id ? <MoveInPage key={id} id={id} />
     : page === 'me' ? <MyDetails key={`${id}/${extra}`} as={id === 'owner' || id === 'tenant' ? id : undefined} back={extra && `#/rental/${extra}`} name={me.name} />
+    : page === 'messages' ? <MyMessages />
     : <Dashboard deals={deals?.results ?? []} on={!!deals?.on} />;
   return (
     <Shell
       links={[{ label: <span class="mine"><span>My </span>homes</span>, href: '#/', on: !page }, ...(deals?.on ? [{ label: 'Agreements', count: waits, href: '#/rentals', on: agreements }] : []), ...(admin ? [{ label: 'Waiting', href: '#/admin', on: page === 'admin', wide: deals?.on }] : [])]}
-      menu={[...(admin && deals?.on ? [{ label: 'Homes to review', icon: 'home', href: '#/admin', narrow: true }] : []), ...(deals?.on ? [{ label: 'My details', icon: 'person', href: '#/me' }] : []), { label: 'Public site', icon: 'eye', href: '/browse' }, { label: 'Sign out', icon: 'out', onClick: signOut }]}
+      menu={[...(admin && deals?.on ? [{ label: 'Homes to review', icon: 'home', href: '#/admin', narrow: true }] : []), ...(deals?.on ? [{ label: 'My details', icon: 'person', href: '#/me' }] : []), ...(me.messages?.email || me.messages?.whatsapp ? [{ label: 'Messages', icon: 'phone', href: '#/messages' }] : []), { label: 'Public site', icon: 'eye', href: '/browse' }, { label: 'Sign out', icon: 'out', onClick: signOut }]}
     >
       {outErr && <Notice tone="wrong" title="Could not sign out">{outErr}</Notice>}
       {view}

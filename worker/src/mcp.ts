@@ -11,6 +11,7 @@ import {
   archiveListing, confirmStillAvailable, createListing, getListingForActor, myListings, searchPublic, setAvailability, submitListing,
   suggestRent, updateListing, waitingHomes, MAX_PHOTO_BYTES,
 } from './services/listings';
+import { later, tellAdmins } from './services/messages';
 import { planOf, setPlan } from './services/move-in';
 import { addPhoto, deletePhoto } from './services/photos';
 import { fromB64url, readUpTo } from './util';
@@ -159,7 +160,11 @@ export function buildMcpServer(env: Env, actor: Actor | null, scopes: string[], 
 
   tool('send_for_review', 'Send for review',
     'Sends a complete draft, or a change that was sent back, to an admin. It goes live only after they approve it in the web app. If something is missing, it says what.',
-    { home_id: z.string() }, mutate, ({ home_id }) => submitListing(env, me(), home_id));
+    { home_id: z.string() }, mutate, async ({ home_id }) => {
+      const home = await submitListing(env, me(), home_id);
+      later(env, () => tellAdmins(env, me(), home.id));
+      return home;
+    });
 
   tool('set_status', 'Set the state of a home',
     'Works at once on a home that was approved before: paused, rented, or available to open it again. "still_free" answers the 30-day question on a live home (confirmDue) and never opens a closed one. Never publishes something new.',

@@ -1,7 +1,7 @@
 name: Daily check (free limits, and homes nobody confirmed for 30 days)
 
 # Cloudflare Pages has no scheduler, so GitHub calls the app once a day.
-# The call sends nothing to anyone. It fails (and GitHub e-mails you) when any shared free-tier
+# The call writes to nobody, unless messages are switched on (docs/messages.md). It fails (and GitHub e-mails you) when any shared free-tier
 # limit is at 70% or more, or when the usage numbers cannot be read.
 # It also lists live homes nobody has confirmed for 30 days. An admin sees the same list in the app. It pauses nothing.
 # Needs repo secret TICK_SECRET and repo variable APP_URL (e.g. https://easymylease.in). Skipped until both exist.

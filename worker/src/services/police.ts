@@ -34,6 +34,8 @@ export function policeSteps(state: string | undefined, own: boolean): { steps: s
 export type PoliceState = 'none' | 'picked' | 'open' | 'returned' | 'done';
 /** What the database knows about it (load and myRentals in rentals.ts). `able`: that broker is still a partner. */
 export interface PoliceRow { police_id: string | null; police_state: string | null; police_able: number | null }
+/** Its columns, from `police v` and `users q`. */
+export const POLICE = "v.who_id AS police_id, v.state AS police_state, (q.role = 'broker' AND q.disabled = 0) AS police_able";
 /** Is it with a broker, and not with the owner? */
 export const withBroker = (r: PoliceRow, ownerId: string) => !!r.police_id && r.police_id !== ownerId;
 /** How far it is. For the owner the report itself says that it is done. A broker who is no partner any more has given it back. */
