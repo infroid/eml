@@ -184,7 +184,7 @@ describe('the steps of an agreement', () => {
     // Both requests were let in before something changed, and write only afterwards.
     await tickIfStands(E, { ...row, move_in: 'an older list' }, lift.id, p.lead.actor.id, false).run();
     expect(await ticks()).toBe(0);
-    await step(p.owner, id, 'remove', { email: 'ravi@example.com' });
+    await E.DB.prepare("DELETE FROM rental_people WHERE email = 'ravi@example.com'").run(); // the app itself keeps whoever said yes (rentals.test.ts)
     await tickIfStands(E, row, lift.id, p.co.actor.id, false).run();
     expect(await ticks()).toBe(0);
     await tickIfStands(E, row, lift.id, p.lead.actor.id, false).run();

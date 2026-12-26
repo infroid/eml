@@ -9,16 +9,37 @@ Checked 26 December 2026. Not legal advice. A property lawyer should read the wo
 | Ask | Tenant | On a live home: asks for a visit (optional), adds co-tenants by email, fills in their own details, sends the request |
 | Join | Co-tenant | Signs in, says yes or no, fills in their own details. Nobody types them for somebody else |
 | Choose | Owner | Sees every request side by side and chooses one group. The others wait |
-| Write | Owner | Gets the agreement filled in from the home, the last agreement on it and everybody's details, and corrects what is off. Adds joint owners or who signs for them, the deposit payments made so far, and the witnesses |
+| Write | Owner | Gets the agreement filled in from the home, the last agreement on it and everybody's details, and corrects what is off. Adds joint owners or who signs for them, and the witnesses. What was paid of the deposit comes from the [record of payments](#the-record-of-payments) |
 | Agree | Tenants | Read the draft and agree, or ask for a change. Any change to the words means that everybody reads it again |
 | Sign and register | Partner broker, or the owner | Gets the steps for that state, the words everybody agreed to and every field in one place, then adds the signed papers with their number |
-| Keep | Owner and tenants | Open the papers here. The owner writes down payments with their transaction IDs, and the tenants see the same list. The home is marked rented, and the other requests end |
+| Keep | Owner and tenants | Open the papers here, and keep one [record of payments](#the-record-of-payments) together. The home is marked rented, and the other requests end |
 
 An agreement made elsewhere can be added too (Agreements > Add one you already have). Its tenants open the papers once they have signed in and said yes.
 
 Nothing is sent to anybody. People see what waits for them when they sign in.
 
-Code: `worker/src/services/` (`rentals.ts` the steps, `law.ts` what each state changes, `draft.ts` the words and the checks, `details.ts`, `papers.ts`, `seal.ts` the encryption), who may see what in `partIn` in `permissions.ts`, screens in `web/src/Rental*.tsx`. Admins and AI assistants have no part in it.
+Code: `worker/src/services/` (`rentals.ts` the steps, `law.ts` what each state changes, `draft.ts` the words and the checks, `deposit.ts` the record of payments, `details.ts`, `papers.ts`, `seal.ts` the encryption), who may see what in `partIn` in `permissions.ts`, screens in `web/src/Rental*.tsx`. Admins and AI assistants have no part in it.
+
+## The record of payments
+
+One list of the deposit, the rent and anything else. It opens once the owner has chosen the tenants, and nothing in it can disappear without the other side seeing it.
+
+```text
+one side writes ──► the other side says ──► yes: both agree ──► a strike needs their yes too
+                                        └─► no, with a reason ──► keep it (open disagreement), or strike it out
+```
+
+- **Both sides write.** Each line has the amount, day, way and transaction ID, and shows who wrote it and who said what.
+- **Nothing is changed or deleted.** A mistake is struck out with a reason, stays readable, and stops counting.
+- **The draft reads it.** The deposit in the agreement is what the owner stands behind in the record. Agreeing to the draft is also a yes to the owner's deposit lines in it. If they change while the tenants read, everybody reads again.
+- **A removed paper leaves a line** once the agreement is registered: which paper, who, when and why. The file itself is gone.
+- **Whoever is in it stays in it.** A tenant who said yes cannot be taken off a registered agreement, and a deal with payments is kept after it ends, for both sides.
+- **Partner brokers, admins and AI apps never see it.** We record what people say they paid. We hold no money.
+- Payments written before the record existed are copied into it as open lines, each time once, and the old copy stays where it was.
+
+For the exit: a refund and a deduction are two more kinds of line. Give them a minus in `DEPOSIT` in `deposit.ts`; the database needs no change.
+
+Limits: one tenant's yes counts for all tenants, and the record shows whose it was. A tenant added to a registered agreement by mistake cannot be taken off in the app once they said yes.
 
 ## Why no Aadhaar number
 
@@ -34,7 +55,7 @@ The main duties of the Digital Personal Data Protection Act and its Rules apply 
 - Consent with a tick, and what each person will see said beside the form.
 - Details, terms and papers encrypted with `DATA_KEY` before they reach D1 or KV. PAN shown as `ABCXXXXXXF` to everybody but the person who registers.
 - Every opening of a paper or of the field sheet is in the history.
-- A person deletes their own details. A request that came to nothing is deleted after 30 days, with its papers (`sweepClosed` in `papers.ts`).
+- A person deletes their own details. A request that came to nothing is deleted after 30 days, with its papers, unless a payment was written down in it (`sweepClosed` in `papers.ts`).
 - Not built: notice of a breach, and deleting a registered agreement in the app. Both are by hand.
 
 ## What each state changes
