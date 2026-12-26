@@ -45,6 +45,9 @@ push to master ─> Cloudflare Pages (easymylease.in) + GitHub Pages mirror
 Name and place, photo gallery with viewer, rent panel (rent, deposit, terms, call the owner, portal
 links), facts, what stays in the home, videos (click to play), then folded sections: society,
 distances, costs, papers, living here, useful numbers, map. Empty fields are hidden; nothing private is published.
+Portal links come from `listings/listings.json`: only entries with `status: "live"` and an `https://`
+`url` get a link, only while the home is open, and never with the portal's rent (it may differ from
+the site price). App-only channels (MyGate) have no link.
 
 ## Steps
 
