@@ -5,7 +5,7 @@ export const joinWords = (words: string[]) => (words.length > 1 ? `${words.slice
 
 export const SLOTS: [string, string][] = [['morning', 'Morning, 9 to 12'], ['afternoon', 'Afternoon, 12 to 4'], ['evening', 'Evening, 4 to 8']];
 export const visitWords = (v: { on: string; slot: string }) => `${longDate(v.on)} in the ${v.slot}`;
-export const PAPERS: [string, string][] = [['agreement', 'Registered agreement'], ['index2', 'Index II'], ['police', 'Police verification report'], ['other', 'Another paper']];
+export const PAPERS: [string, string][] = [['agreement', 'The signed agreement'], ['index2', 'Index II, if the state gives one'], ['police', 'Police verification report'], ['other', 'Another paper']];
 export const PAID_FOR: [string, string][] = [['deposit', 'Deposit'], ['rent', 'Rent'], ['other', 'Something else']];
 export const PAID_BY: [string, string][] = [['upi', 'UPI'], ['bank', 'Bank transfer'], ['cheque', 'Cheque'], ['cash', 'Cash']];
 export const STAGES = ['Ask and choose', 'Agree on the draft', 'Sign and register'];

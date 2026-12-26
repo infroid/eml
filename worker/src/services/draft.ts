@@ -47,7 +47,7 @@ export function yearsOf(t: Pick<Terms, 'start' | 'months' | 'rent' | 'yearlyRise
   }
   return years;
 }
-export const paidOf = (t: Terms) => (t.depositPaid ?? []).reduce((sum, p) => sum + p.amount, 0);
+export const paidOf = (t: Terms) => (t.depositPaid ?? []).reduce((sum, p) => sum + (p.amount || 0), 0); // a row still being typed has none
 
 // ---------- what it costs ----------
 /**
@@ -256,8 +256,8 @@ export function buildDraft({ terms: t, owner, tenants }: Deal, full: boolean) {
     clauses: clausesOf(t, law, tenants.length), schedule,
     // Who puts a name under it, where it is signed on paper. With a power of attorney, that person signs instead of the owner.
     signers: law.sign === 'paper' ? [
-      ...(side.some((s) => s.as === 'attorney') ? side.filter((s) => s.as === 'attorney') : [owner, ...side]).map((d): [string, string] => [d.name!, w.O]),
-      ...tenants.map((d): [string, string] => [d.name!, w.T]), ...[0, 1].map((i): [string, string] => [t.witnesses?.[i]?.name ?? '', `Witness ${i + 1}`]),
+      ...(side.some((s) => s.as === 'attorney') ? side.filter((s) => s.as === 'attorney') : [owner, ...side]).map((d): [string, string] => [d.name!, w === LICENCE ? 'Licensor' : 'Owner']),
+      ...tenants.map((d): [string, string] => [d.name!, w === LICENCE ? 'Licensee' : 'Tenant']), ...[0, 1].map((i): [string, string] => [t.witnesses?.[i]?.name ?? '', `Witness ${i + 1}`]),
     ] : [],
   };
 }

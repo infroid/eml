@@ -50,9 +50,9 @@
 /* ---------- base ---------- */
 body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1.45 var(--font); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 [class^="eml-"], [class*=" eml-"], .eml *, .eml *::before, .eml *::after { box-sizing: border-box; }
-.eml :where(h1, h2, h3, p, dl, dd, ul, ol, figure, fieldset, legend) { margin: 0; padding: 0; border: 0; min-width: 0; }
+.eml :where(h1, h2, h3, h4, p, dl, dd, ul, ol, figure, fieldset, legend) { margin: 0; padding: 0; border: 0; min-width: 0; }
 .eml :where(ul, ol) { list-style: none; }
-.eml :where(h1, h2, h3) { font-weight: 400; text-wrap: balance; }
+.eml :where(h1, h2, h3, h4) { font-weight: 400; text-wrap: balance; }
 .eml p { text-wrap: pretty; }
 .eml b { font-weight: 600; }
 .eml img { display: block; max-width: 100%; }
@@ -472,7 +472,7 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
 .eml .eml-paper .signs { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 32px; } .eml-paper .signs li { display: grid; gap: 2px; break-inside: avoid; } .eml-paper .signs span:last-child { margin-top: 56px; padding-top: 6px; border-top: 1px solid var(--ink); color: var(--soft); }
 .eml-line { display: block; } .eml-line + .eml-line { margin-top: 8px; }
 .eml-rows { display: grid; gap: var(--s5); } .eml-rows fieldset { min-width: 0; margin: 0; padding: 0 0 var(--s5); border: 0; border-bottom: 1px solid var(--line); display: grid; gap: var(--s4); } .eml-rows legend { padding: 0 0 10px; font-weight: 600; }
-.eml-paper .clauses > li::marker { font-weight: 600; } .eml-paper .eml-items { margin-top: 6px; }
+.eml-paper .clauses > li::marker { font-weight: 600; } .eml-paper .eml-items { margin-top: 6px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
 
 /* ---------- dialog, menu ---------- */
 .eml-scrim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); display: grid; place-items: center; padding: 20px; }
@@ -674,7 +674,7 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
   .eml-shots { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
   .eml-notice { grid-template-columns: 24px minmax(0, 1fr); } .eml-notice .act { grid-column: 2; margin-top: 8px; }
   .eml-dialog { padding: 24px 20px; } .eml-dialog .foot .eml-btn { flex: 1 1 auto; }
-  .eml-page > main:has(.eml-dock) { padding-bottom: 0; }
+  .eml-page > main:has(.eml-dock):not(:has(.eml-add ~ *)) { padding-bottom: 0; }
   .eml-paper { padding: 22px 18px; } .eml .eml-paper ol { padding-left: 24px; }
   .eml .eml-top nav .n { margin-left: 6px; }
   .eml-foot { align-items: flex-start; }
@@ -688,5 +688,6 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
   /* a draft prints alone: only the way down to it and what is in it */
   .eml-page > main:has(.eml-paper) :not(:has(.eml-paper), .eml-paper, .eml-paper *), .eml-page:has(.eml-paper) .eml-top { display: none !important; }
   .eml-paper { border: 0; padding: 0; } .eml-paper li { break-inside: avoid; } .eml-page:has(.eml-paper) { font-size: 12pt; }
+  .eml .eml-paper .signs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 28px; }
 }
 @media print { .eml-top nav, .eml-foot, .eml-callbar, .eml-search, .eml-video, .eml-map, .eml-mapview > .box, .eml-switch { display: none !important; } }
