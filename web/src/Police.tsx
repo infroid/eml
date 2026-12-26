@@ -22,7 +22,7 @@ export function Services({ registers, police, both, self }: { registers: Does; p
   const one = both && police.fee === 0; // one price for both services
   const row = (key: string, what: string, sees: string, { name, fee }: Does, said: string) => ({ key, cells: [<>{what}<span class="eml-hint">{sees}</span></>, name ?? self, name ? said || cap(feeWords(fee)) : ''] });
   return <Table caption="Who does what" columns={['Service', 'Who does it', 'Fee']} rows={[
-    row('registration', 'Registration', 'Sees every detail, PAN included, until it is registered.', registers, one && registers.fee ? `${inr(registers.fee)} for both` : ''),
+    row('registration', 'Signing and registration', 'Sees every detail, PAN included, until that is done.', registers, one && registers.fee ? `${inr(registers.fee)} for both` : ''),
     row('police', 'Police verification', 'Sees what the police ask for until their report is here. No PAN, rent or deposit.', police, one ? 'Included' : '')]} />;
 }
 /** The same for an agreement that is there already. */

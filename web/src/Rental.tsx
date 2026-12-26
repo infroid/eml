@@ -197,11 +197,11 @@ function Filing({ ask, ...p }: Part & { ask: (q: Question) => void }) {
     ? <Button disabled={!!busy} onClick={() => ask({ title: 'Send it back?', text: 'The owner reads your note, fixes the draft and asks the tenants again. Until then you do not see it.', action: 'Send it back', note: { label: 'What needs fixing?', empty: 'Write a line first.' }, run: (note) => void step('return', { note }) })}>Something is wrong</Button>
     : <Button disabled={!!busy} onClick={() => ask({ title: 'Take it back?', text: `${r.partnerName ? `${r.partnerName} no longer sees it. ` : ''}You can change the draft, and the tenants read it again.`, action: 'Take it back', run: () => void step('takeback', {}, 'It is yours again.') })}>Take it back</Button>;
   if (!r.mayFile) return (
-    <><Head r={r} title={`${r.partnerName} registers it`} lead={<>For <HomeLine r={r} />. {paper ? `You sign on stamp paper when ${r.partnerName} calls you.` : `You sign on the state’s own website when ${r.partnerName} tells you.`} The papers land here.</>} />
+    <><Head r={r} title={`${r.partnerName} ${paper ? 'gets it signed' : 'registers it'}`} lead={<>For <HomeLine r={r} />. {paper ? `You sign on stamp paper when ${r.partnerName} calls you.` : `You sign on the state’s own website when ${r.partnerName} tells you.`} The papers land here.</>} />
       <div class="eml-stack wide"><WhoDoes r={r} /><NextSteps home={r.home.id} />{r.papers.length > 0 && <Papers id={r.id} papers={r.papers} mayAdd owner onChange={reload} />}{r.draft && <Draft draft={r.draft} />}<People {...p} edit={false} title="The tenants" /><div>{back}</div></div></>
   );
   return (
-    <><Head r={r} title="Register it" lead={<>For <HomeLine r={r} />. Everybody agreed to this version.{partner && ` You see it until it is registered.${r.both ? ' After that you do the police verification.' : ''} ${myFee(r)}`}</>} />
+    <><Head r={r} title={paper ? 'Get it signed' : 'Register it'} lead={<>For <HomeLine r={r} />. Everybody agreed to this version.{partner && ` You see it until it is registered.${r.both ? ' After that you do the police verification.' : ''} ${myFee(r)}`}</>} />
       <div class="eml-stack wide">
         <section class="eml-stack tight"><h2 class="eml-heading">How it goes</h2><ol class="eml-list num">{r.how.steps.map((x: string) => <li key={x}>{x}</li>)}</ol>{r.how.link && <p><a class="eml-link" href={r.how.link[0]} target="_blank" rel="noopener">Open {r.how.link[1]}</a></p>}</section>
         {paper && <Draft draft={r.draft} final />}

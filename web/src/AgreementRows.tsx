@@ -24,7 +24,7 @@ export const DepositPaid = ({ rows, onRows, wrong, deposit }: Props & { deposit:
   return (
     <><Rows rows={rows} onRows={onRows} max={6} one={(_, i) => `Payment ${i + 1}`} add={rows.length ? 'Add another payment' : 'Some of it is paid already'} blank={{ amount: '', on: '', by: 'upi', ref: '' }}>{(row, put, i) => {
       const f = fieldsOf(row, put, wrong, `depositPaid.${i}`);
-      return <div class="eml-form pair"><MoneyField label="Amount" {...f('amount')} /><TextField label="Paid on" type="date" {...f('on')} /><SelectField label="Paid by" options={PAID_BY} {...f('by')} /><TextField label="Transaction ID" note="Optional" autocomplete="off" {...f('ref')} /></div>;
+      return <div class="eml-form pair"><MoneyField label="Amount" {...f('amount')} /><SelectField label="Paid by" options={PAID_BY} {...f('by')} /><TextField label="Paid on" type="date" {...f('on')} /><TextField label="Transaction ID" hint="If you have it." autocomplete="off" {...f('ref')} /></div>;
     }}</Rows>
     {rows.length > 0 && <p class="eml-soft">{paid < deposit ? `${inr(paid)} is paid. ${inr(deposit - paid)} is still open.` : paid === deposit ? 'All of it is paid.' : ''}</p>}</>
   );

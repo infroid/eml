@@ -107,9 +107,9 @@ export function AgreementForm({ r, onStep, onChanged, onDirty }: Props) {
         {group('The terms', '', <>
           <div class="eml-form pair"><TextField label="First day" type="date" {...text('start')} /><NumberField label="Months" hint={end ? `The last day is ${day(end)}.` : 'Most agreements run for 11 months.'} {...text('months')} />
             <MoneyField label="Monthly rent" {...text('rent')} /><NumberField label="Rent is due by day" hint="Of each month" {...text('dueDay')} />
-            {months > 12 && <TextField label="Rise after each 12 months" note="Optional" suffix="%" inputMode="decimal" {...text('yearlyRise')} />}
-            <TextField label="Interest on late payments" note="Optional" suffix="% a year" inputMode="decimal" hint="For both sides, the deposit too." {...text('lateInterest')} /></div>
-          <div class="eml-form pair"><NumberField label="Lock-in" suffix="months" hint="Nobody ends it before. 0 for none." {...text('lockIn')} /><NumberField label="Notice" suffix="months" {...text('notice')} /><TextField label="Rise on renewal" note="Optional" suffix="%" inputMode="decimal" {...text('renewalPercent')} /></div>
+            {months > 12 && <TextField label="Yearly rise" suffix="%" inputMode="decimal" hint="After each 12 months. Empty for none." {...text('yearlyRise')} />}
+            <TextField label="Late interest" suffix="% a year" inputMode="decimal" hint="For both sides, the deposit too. Empty for none." {...text('lateInterest')} /></div>
+          <div class="eml-form pair"><NumberField label="Lock-in" suffix="months" hint="Nobody ends it before. 0 for none." {...text('lockIn')} /><NumberField label="Notice" suffix="months" {...text('notice')} /><TextField label="Rise on renewal" suffix="%" inputMode="decimal" hint="Empty if it is open." {...text('renewalPercent')} /></div>
           <Choice label="Society maintenance is paid by" options={[['owner', 'Me'], ['tenant', 'The tenants']]} value={f.maintenanceBy} onValue={put('maintenanceBy')} />
           <div class="eml-form pair">{f.maintenanceBy === 'tenant' && <MoneyField label="Maintenance a month" note="Optional" {...text('maintenance')} />}<MoneyField label="Small repairs the tenants pay" hint="Up to this much each. Everything above is yours." {...text('repairLimit')} /></div>
           <Choice label="Stamp duty and registration are paid by" options={[['owner', 'Me'], ['tenant', 'The tenants'], ['both', 'Both, half each']]} value={f.costsBy} onValue={put('costsBy')} />
