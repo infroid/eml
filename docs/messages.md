@@ -9,13 +9,13 @@ somebody takes a step ──► whose turn is it now? ──► email on?     �
 ```
 
 - **What a message is:** one line, the title of the home and a link. Never a name, a phone number, an amount or an answer.
-- **All 24 texts:** in the app under Waiting > Messages. They live in `worker/src/services/message-texts.ts`.
+- **All 28 texts:** in the app under Waiting > Messages. They live in `worker/src/services/message-texts.ts`.
 - **To add one:** a text there, and a line in `AFTER` in `worker/src/services/messages.ts`. A step without a line tells nobody.
 - **What people choose:** Account > Messages in the app, shown once a way is on. Emails are on until they switch them off. WhatsApp is off until they tick the box; the time of that yes is kept.
 
 ## What it costs
 
-Read on 26 December 2026. A full deal with two tenants takes 13 messages, or 17 with a partner broker for the police verification (counted in `worker/test/messages.test.ts`). Later changes come on top: each tenant with a move-in step to do hears when the owner changes the list, and the other side hears when a payment waits for their answer. The same thing is told at most once a day.
+Read on 26 December 2026. A full deal with two tenants takes 13 messages, or 17 with a partner broker for the police verification (counted in `worker/test/messages.test.ts`). Later changes come on top: each tenant with a step to do hears when the owner changes the list, and the other side hears when a payment waits for their answer. Moving out has four texts of its own: a last day that waits, its answer, a handover record that waits, and "Is everything settled?". The same thing is told at most once a day.
 
 | | Email (Resend) | WhatsApp (Meta) |
 | --- | --- | --- |
@@ -46,7 +46,7 @@ Needs Aman's yes, and one more piece of code first.
 
 1. **Still to build: reading "stop".** WhatsApp makes us honour a request to stop, also when it comes as a reply ([policy](https://whatsappbusiness.com/policy/)). The app cannot receive replies yet. This needs a Meta account to test, so it waits.
 2. **Meta account.** Follow [Meta's steps](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started): an app, a WhatsApp Business account billed in **INR**, a phone number for EaseMyLease and a payment method. From 1 January 2027 Meta stops delivering for Indian businesses that are not billed in INR.
-3. **Templates.** Meta approves every text first. Create the 24 under the name `eml_` plus the name in `message-texts.ts` (like `eml_visit_asked`), category Utility, language English (`en`). `{home}` becomes `{{1}}`. Give each a button "Open EaseMyLease" that leads to `https://easymylease.in/app/`. Claude can create them through Meta's interface once the account exists.
+3. **Templates.** Meta approves every text first. Create the 28 under the name `eml_` plus the name in `message-texts.ts` (like `eml_visit_asked`), category Utility, language English (`en`). `{home}` becomes `{{1}}`. Give each a button "Open EaseMyLease" that leads to `https://easymylease.in/app/`. Claude can create them through Meta's interface once the account exists.
 4. **Secrets.** `WHATSAPP_TOKEN` (a permanent token of a system user, allowed to send messages) and `WHATSAPP_NUMBER_ID`, both in Cloudflare Pages, then redeploy.
 5. **Check.** `/api/health` says `whatsapp: true`. Tick the box in your own account and ask for a visit with another one.
 

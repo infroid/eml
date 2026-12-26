@@ -5,6 +5,8 @@ import { likeAny, mergeData, now, slugify, uuid } from '../util';
 import { audit } from './audit';
 import { checkText } from './checks';
 import { type Content, LAY_OVER, deleteBytes, editJson, isApproved, livePhotos, parse, settlePhotos, touch, workingPhotos, workingRow } from './edits';
+import { stayIn } from './exit';
+import { plusDays } from './leave';
 import { shownPlace } from './map';
 
 export const MAX_PHOTOS = 25;
@@ -479,6 +481,8 @@ export async function setAvailability(env: Env, actor: Actor, id: string, to: 'a
   }
   const status = to === 'available' ? 'published' : to;
   const t = now();
+  const stay = to === 'available' ? await stayIn(env, id) : null;
+  if (stay && !stay.leaving) throw new HttpError(409, 'lived_in', 'Somebody lives here by an agreement that still runs. Write down their last day under Agreements first.');
   // Conditional on the approved state we checked: a take-down that landed in between must stand. A blocked owner's home never opens.
   const res = await env.DB.prepare(
     `UPDATE listings SET status = ?1, updated_at = ?2, last_confirmed_at = CASE WHEN ?3 = 1 THEN ?2 ELSE last_confirmed_at END
@@ -488,6 +492,9 @@ export async function setAvailability(env: Env, actor: Actor, id: string, to: 'a
     .run();
   if (!res.meta.changes) throw new HttpError(409, 'conflict', 'The listing changed while you were editing. Reload and try again.');
   await audit(env, actor, `availability:${to}`, id);
+  // While the last tenants are still there, the page says from when the home is free, and never earlier than that.
+  const free = stay && plusDays(stay.last, 1);
+  if (free && free > (parse(row.data).rental?.availableFrom ?? '')) return updateListing(env, actor, id, { rental: { availableFrom: free } });
   return { ...(await getOwnerListing(env, actor, id)), updatedAt: t };
 }
 

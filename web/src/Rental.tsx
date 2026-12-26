@@ -5,14 +5,16 @@ import { inr, plural } from '../../design/html';
 import { endOf } from '../../worker/src/services/draft';
 import { AgreementForm } from './AgreementForm';
 import { Differences, Draft, FilingSheet } from './Draft';
+import { Handover } from './Handover';
+import { Closing, LastDay, OUT, Reopen, stageOut, todayIn } from './Leaving';
 import { Money } from './Money';
-import { MovingIn, NextSteps } from './MoveIn';
+import { Moving, NextSteps } from './MoveIn';
 import { Papers } from './Papers';
 import { Police, PolicePage, WhoDoes, myFee } from './Police';
 import { NoteDialog } from './Review';
 import { api } from './api';
 import { Button, Dialog, DoorsSkeleton, EmptyState, Facts, Figure, Notice, NumberField, SelectField, Steps, Table, TextField, Toast, useToast } from './ui';
-import { SLOTS, STAGES, day, gapWords, joinWords, stageOf, visitWords, wrongFields } from './words';
+import { SLOTS, STAGES, day, dayAt, gapWords, joinWords, stageOf, visitWords, wrongFields } from './words';
 
 type R = any; // what getRental gives this person (worker/src/services/rentals.ts)
 type Step = (step: string, body?: unknown, said?: string) => Promise<R | null>;
@@ -21,12 +23,11 @@ export interface Question { title: string; text: string; action: string; note?: 
 
 export const phoneLink = (n: string) => <a class="eml-link" href={`tel:${/^\d{10}$/.test(n) ? `+91${n}` : n}`}>{n}</a>;
 const names = (r: R) => joinWords(r.people.map((p: any) => p.name ?? p.email));
-const todayIn = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 
 /** The page's first lines: what this is, where it stands, and what comes next. */
-export const Head = ({ r, title, lead, steps = true, children }: { r: R; title: string; lead: ComponentChildren; steps?: boolean; children?: ComponentChildren }) => (
+export const Head = ({ r, title, lead, steps = true, children }: { r: R; title: string; lead: ComponentChildren; steps?: boolean | { items: string[]; current: number }; children?: ComponentChildren }) => (
   <div class="eml-stack eml-intro"><div class="eml-stack tight"><a class="eml-link eml-back" href="#/rentals">All agreements</a><h1 class="eml-title">{title}</h1><p class="eml-lead">{lead}</p></div>
-    {steps && r.status !== 'closed' && <Steps items={STAGES} current={stageOf(r.status)} />}{children}</div>
+    {steps && r.status !== 'closed' && <Steps {...(steps === true ? { items: STAGES, current: stageOf(r.status) } : steps)} />}{children}</div>
 );
 /** The home by its title, and where it is unless the title says so. */
 export const HomeLine = ({ r: { home } }: { r: R }) => <>{home.live ? <a class="eml-link" href={`/l/${home.slug}`}>{home.title}</a> : <b>{home.title}</b>}{!home.place.split(', ').some((x: string) => home.title.includes(x)) && `, ${home.place}`}</>;
@@ -221,18 +222,33 @@ function Filing({ ask, ...p }: Part & { ask: (q: Question) => void }) {
 
 // ---------- when it is done ----------
 function Registered(p: Part) {
-  const { r, reload, step, busy } = p, l = r.lease, owner = r.part === 'owner', today = todayIn();
+  const { r, reload, step, busy } = p, x = r.exit, owner = r.part === 'owner', over = !!x.ended, going = x.leaving || over;
+  const them = r.people.length ? names(r) : null;
+  const lead = over ? <>This stay ended on {dayAt(x.ended)}. The papers, the photos and the payments stay here for both sides.</>
+    : owner ? (them ? `Rented by ${them}.` : 'No tenant is on the list.') : `Rented from ${r.ownerName ?? 'the owner'}.`;
+  const record = <Handover r={r} busy={busy} step={step} reload={reload} />, last = <LastDay {...p} />;
+  // While somebody leaves, the page follows the way out: the day, the home, the money, the end. Before that it is about living there.
+  return (
+    <><Head r={r} title={r.home.title} lead={lead} steps={going ? { items: OUT, current: stageOut(x) } : true} />
+      <div class="eml-stack wide">
+        {going && last}<Reopen r={r} reload={reload} />
+        {!over && !(going && r.police.state === 'none') && <Police r={r} step={step} busy={busy} />}{r.moveIn && <Moving key={r.moveIn.phase} r={r} step={step} busy={busy} />}
+        {going ? <>{record}<Money {...p} />{!over && <Closing {...p} />}<Agreed r={r} /></> : <><Agreed r={r} />{record}<Money {...p} /></>}
+        <section class="eml-stack tight"><h2 class="eml-heading">Papers</h2><Papers id={r.id} papers={r.papers} mayAdd={owner && !over} owner={owner} trace onChange={reload} /></section>
+        <People {...p} edit={owner && !over} title={over ? 'Who lived here' : owner ? 'Who can open them' : 'Who lives here'} note={owner && !over ? 'Add only the people who are in the agreement. Who has said yes keeps the papers and payments.' : undefined} />
+        {!going && last}
+        {owner && <p class="eml-soft">For the next agreement on this home, we start from the terms of this one.</p>}</div></>
+  );
+}
+/** What was agreed, in a few lines. */
+function Agreed({ r }: { r: R }) {
+  const l = r.lease, owner = r.part === 'owner', today = todayIn();
   // Months that are over: endOf(start, n) is the last day of month n.
   const gone = Array.from({ length: l.months }, (_, i) => endOf(l.start, i + 1)).filter((d) => d < today).length;
   return (
-    <><Head r={r} title={r.home.title} lead={owner ? (r.people.length ? `Rented by ${names(r)}.` : 'No tenant is on the list.') : `Rented from ${r.ownerName ?? 'the owner'}.`} />
-      <div class="eml-stack wide"><Police r={r} step={step} busy={busy} /><MovingIn r={r} step={step} busy={busy} /><div class="eml-split form"><section class="eml-stack tight"><h2 class="eml-heading">The agreement</h2>
-          <Facts rows={[['First day', day(l.start)], ['Last day', day(endOf(l.start, l.months))], ['Months', gone ? `${l.months}, ${gone} of them over` : String(l.months)], ['Rent', `${inr(l.rent)} a month${l.yearlyRise ? `, ${l.yearlyRise}% more after each 12 months` : ''}`], ['Deposit', l.deposit ? inr(l.deposit) : 'None'], ['Number of the agreement', l.registration?.number], ['Signed or registered on', day(l.registration?.on)], [owner ? '' : 'The owner’s number', !owner && r.ownerPhone && phoneLink(r.ownerPhone)]]} /></section>
-          <Figure svg={months(l.months, gone)} /></div>
-        <Money {...p} />
-        <section class="eml-stack tight"><h2 class="eml-heading">Papers</h2><Papers id={r.id} papers={r.papers} mayAdd={owner} owner={owner} trace onChange={reload} /></section>
-        <People {...p} edit={owner} title={owner ? 'Who can open them' : 'Who lives here'} note={owner ? 'Add only the people who are in the agreement. Who has said yes keeps the papers and payments.' : undefined} />
-        {owner && <p class="eml-soft">For the next agreement on this home, we start from the terms of this one.</p>}</div></>
+    <div class="eml-split form"><section class="eml-stack tight"><h2 class="eml-heading">The agreement</h2>
+        <Facts rows={[['First day', day(l.start)], [r.exit.leaving || r.exit.ended ? 'Ends by itself on' : 'Last day', day(endOf(l.start, l.months))], ['Months', gone ? `${l.months}, ${gone} of them over` : String(l.months)], ['Rent', `${inr(l.rent)} a month${l.yearlyRise ? `, ${l.yearlyRise}% more after each 12 months` : ''}`], ['Deposit', l.deposit ? inr(l.deposit) : 'None'], ['Number of the agreement', l.registration?.number], ['Signed or registered on', day(l.registration?.on)], [owner ? '' : 'The owner’s number', !owner && r.ownerPhone && phoneLink(r.ownerPhone)]]} /></section>
+      <Figure svg={months(l.months, gone)} /></div>
   );
 }
 

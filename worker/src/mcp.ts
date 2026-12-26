@@ -171,8 +171,8 @@ export function buildMcpServer(env: Env, actor: Actor | null, scopes: string[], 
     { home_id: z.string(), to: z.enum(['available', 'still_free', 'paused', 'rented']) }, mutate,
     ({ home_id, to }) => (to === 'still_free' ? confirmStillAvailable(env, me(), home_id) : setAvailability(env, me(), home_id, to)));
 
-  tool('set_move_in_steps', 'Set the move-in steps',
-    'Writes down what has to happen for this home once a rent agreement is registered, in order: who does it, by when and how. For example, every tenant registers in the society\'s app, and the owner emails the society office. ' +
+  tool('set_move_in_steps', 'Set the steps for moving in and out',
+    'Writes down what has to happen for this home once a rent agreement is registered, in order: who does it, by when and how. For example, every tenant registers in the society\'s app, and the owner emails the society office. A step with phase "out" is for when the tenants leave, and its due day counts from the last day (-7 is a week before). ' +
     'Replaces the whole list, so read it with get_home first (move_in) and give back its revision; leave the revision out only when there is no list yet. The next agreement takes a copy. One that is registered already keeps its own steps, which only its owner changes, in the web app. ' +
     `In an email, never write names or dates of tenants: ${MAIL_WORDS.map((w) => `{${w}}`).join(', ')} are filled in from the agreement, and {tenants} on a line of its own becomes a numbered list. The owner sends it from their own mail app; nothing is sent from here. Ask the owner for an address or a link you do not know.`,
     { home_id: z.string(), steps: MovePlan, revision: z.string().optional() }, mutate, async ({ home_id, steps, revision }) => {

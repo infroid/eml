@@ -1,4 +1,5 @@
-// What happens once an agreement is registered: steps the owner writes down for a home, by hand or through their own AI.
+// What has to be done when tenants move in, and again when they leave: steps the owner writes down for a home, by hand or
+// through their own AI. The two are one list, in which a step for moving out has the phase `out`.
 //
 //   home's list (move_plans) ──copy when registered──► the agreement's list (rentals.move_in) ◄── ticks (move_ticks)
 //   owner, or the owner's AI                            owner, web only                           whoever's step it is
@@ -14,6 +15,7 @@ import { now, uuid } from '../util';
 import { audit } from './audit';
 import { endOf } from './draft';
 import { editableRow } from './listings';
+import { plusDays } from './leave';
 import { seal, unseal } from './seal';
 
 /** A step in an agreement. The id ties the ticks to it. */
@@ -68,16 +70,16 @@ export const stepsOf = async (env: Env, r: { id: string; move_in: string | null 
 /** Names one version of an agreement's list: how its sealed copy begins, which is random and new with every save. */
 export const listVersion = (r: { move_in: string | null }) => r.move_in?.slice(0, 22) ?? null;
 
-/** The home's list as this agreement's own copy, for the row that is being registered. */
-export async function copyPlan(env: Env, listingId: string, rentalId: string) {
-  const { steps } = await planOf(env, listingId);
+/** The home's list as this agreement's own copy, for the row that is being registered. Who lives there already gets only the steps for moving out. */
+export async function copyPlan(env: Env, listingId: string, rentalId: string, livesThere = false) {
+  const all = (await planOf(env, listingId)).steps, steps = livesThere ? inPhase(all, 'out') : all;
   return sealSteps(env, rentalId, steps.map((s) => ({ ...s, id: uuid() })));
 }
 
 /** What the owner typed, with the ids of the steps that stay. A step that now belongs to somebody else, or whose email says
  * something else or goes elsewhere, starts afresh. */
 export async function editSteps(env: Env, r: { id: string; move_in: string | null }, body: unknown) {
-  const same = (s: MoveStep) => JSON.stringify([s.by, s.mail && [s.mail.to, !!s.mail.copyTenants, s.mail.subject, s.mail.body]]);
+  const same = (s: MoveStep) => JSON.stringify([s.by, s.phase, s.mail && [s.mail.to, !!s.mail.copyTenants, s.mail.subject, s.mail.body]]);
   const old = new Map((await stepsOf(env, r)).map((s) => [s.id, same(s)]));
   const next = checked(DealPlan, body).map((s) => {
     const stays = !!s.id && old.get(s.id) === same(s);
@@ -87,6 +89,8 @@ export async function editSteps(env: Env, r: { id: string; move_in: string | nul
   return { sealed: await sealSteps(env, r.id, next), ids: next.map((s) => s.id) };
 }
 
+export type Phase = 'in' | 'out';
+export const inPhase = <S extends MoveStep>(steps: S[], phase: Phase) => steps.filter((s) => (s.phase === 'out') === (phase === 'out'));
 const mine = (s: MoveStep, owner: boolean) => (s.by === 'owner') === owner;
 const doneBy = (ticks: Tick[], stepId: string, userId: string | null) => ticks.some((t) => t.step_id === stepId && t.user_id === userId);
 /** One tick settles a step, except where every tenant has to do it for themselves. */
@@ -110,16 +114,15 @@ export const tickIfStands = (env: Env, r: { id: string; move_in: string | null }
        AND (?6 OR EXISTS (SELECT 1 FROM rental_people p JOIN users u ON u.email = p.email WHERE p.rental_id = ?1 AND u.id = ?3 AND p.state = 'joined'))`,
   ).bind(r.id, stepId, userId, now(), r.move_in, owner ? 1 : 0);
 
-const plusDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-
-export interface Facts { terms: Terms & { registration?: { number: string; on: string } }; flat?: string | null; building?: string | null; owner?: string | null; movers: Mover[] }
+/** `last`: the day the stay ends, when that is another one than in the agreement. */
+export interface Facts { terms: Terms & { registration?: { number: string; on: string } }; last?: string; flat?: string | null; building?: string | null; owner?: string | null; movers: Mover[] }
 /** The owner's email with everything the agreement knows. What it does not know stays in square brackets, and is named. */
 export function fillMail(mail: NonNullable<MoveStep['mail']>, f: Facts) {
   const { start, months, registration, premises } = f.terms, names = f.movers.map((m) => m.name);
   const known: Record<MailWord, string | null | undefined> = {
     flat: premises?.flat || f.flat, building: premises?.building || f.building, owner: f.owner,
     tenants: names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0],
-    'first day': start && longDate(start), 'last day': start && months ? longDate(endOf(start, months)) : null, months: months ? plural(months, 'month') : null,
+    'first day': start && longDate(start), 'last day': f.last ? longDate(f.last) : start && months ? longDate(endOf(start, months)) : null, months: months ? plural(months, 'month') : null,
     'registration number': registration?.number, 'registered on': registration && longDate(registration.on),
   };
   const fill = (s: string) => s.replace(/\{([^{}\n]*)\}/g, (_, w: MailWord) => known[w] || `[${w}]`);
@@ -132,15 +135,16 @@ export function fillMail(mail: NonNullable<MoveStep['mail']>, f: Facts) {
   };
 }
 
+const dueOn = (from: string | undefined, due: number | undefined) => (from && due != null ? plusDays(from, due) : null);
 /** The list as one person in the agreement sees it. The tenants read what the owner's email says about them, not the email. */
 export function moveInFor(steps: DealStep[], ticks: Tick[], me: { id: string; owner: boolean }, facts: Facts) {
-  const { start } = facts.terms, joined = facts.movers.filter((m) => m.joined);
+  const { start, months } = facts.terms, last = facts.last ?? (start && months ? endOf(start, months) : undefined), joined = facts.movers.filter((m) => m.joined);
   return steps.map((s) => {
     const { mail, due, ...plain } = s, own = ticks.filter((t) => t.step_id === s.id);
     const each = s.by === 'each' ? facts.movers.map((m) => ({ name: m.name, me: m.id === me.id, done: m.joined && doneBy(own, s.id, m.id) })) : null;
     const done = each ? joined.length === facts.movers.length && each.every((x) => x.done) : own.length > 0;
     return {
-      ...plain, on: due != null && start ? plusDays(start, due) : null, mine: mine(s, me.owner), settled: settledFor(s, own, me.id), done, each,
+      ...plain, on: dueOn(s.phase === 'out' ? last : start, due), mine: mine(s, me.owner), settled: settledFor(s, own, me.id), done, each,
       doneOn: own.length ? own.map((t) => t.at).sort().at(-1)! : null, undo: doneBy(own, s.id, me.id),
       doneBy: s.by === 'one' && own.length ? (facts.movers.find((m) => m.id === own[0].user_id)?.name ?? null) : null,
       mail: mail && me.owner && !own.length ? fillMail(mail, facts) : null,

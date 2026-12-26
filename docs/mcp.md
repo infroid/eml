@@ -12,7 +12,7 @@ Sign-in is OAuth 2.1 with PKCE: the AI app opens `/authorize`, you sign in with 
 - Publishing or approving a listing. Approval is web-only and needs a signed-in admin (`assertHumanAdmin`), and is bound to the exact revision the admin was looking at: if the owner changes anything meanwhile, approval is refused. There is no such tool, and the service refuses an MCP-origin actor even if one were added.
 - Anything else an admin does: reading all homes or people, taking a home down, blocking, naming admins, the history. An admin can allow one thing more, by its own tick on the approval page and for each app: `waiting`, which reads the homes that wait for review as they would look on the site, with the checks, and without the owner or the contact. An app connected before that tick existed, or before the person became an admin, does not get it: connect it again.
 - Posting to a portal, sending a message, or contacting a tenant. No such tool exists.
-- Anything about rent agreements: requests for a home, ID details, drafts, papers, and the move-in steps of an agreement that is registered. (The home's own list of steps is open to its owner's AI; it is not meant to name a tenant.) There is no tool, and `partIn` and `assertInPerson` refuse an MCP-origin actor.
+- Anything about rent agreements: requests for a home, ID details, drafts, papers, payments, last days, handover records, and the steps of an agreement that is registered. (The home's own list of steps is open to its owner's AI; it is not meant to name a tenant.) There is no tool, and `partIn` and `assertInPerson` refuse an MCP-origin actor.
 - Reading another owner's drafts or private fields (owner phone, flat number, notes).
 
 ## Scopes
@@ -34,7 +34,7 @@ The server asks for both, and the approval page lets you untick `mcp:write`. Cla
 | `add_photo` / `remove_photo` | write | Base64 or https URL; 2 MB max; JPEG, PNG or WebP; 25 per home. On an approved home the change waits like an edit. Photos in a chat are better added by hand in the web app: an AI would have to write out the whole file |
 | `send_for_review` | write | Fails with the missing fields if incomplete (a pin code counts). Also sends an edit again that came back with a note |
 | `set_status` | write | Pause, mark rented, re-open a previously approved home. `still_free` answers the 30-day check on a live home, and is refused if the owner closed it meanwhile |
-| `set_move_in_steps` | write | The whole list of what has to happen after an agreement on this home is registered ([move-in steps](findings/move-in-steps.md)). Needs the revision that `get_home` gave, so it cannot overwrite what the owner changed meanwhile |
+| `set_move_in_steps` | write | The whole list of what has to happen after an agreement on this home is registered, and when its tenants leave (`phase: "out"`; [steps](findings/move-in-steps.md)). Needs the revision that `get_home` gave, so it cannot overwrite what the owner changed meanwhile |
 | `remove_home` | write | Removes it from view |
 
 The [plan](https://github.com/infroid/eml/pull/33) has 17, without `set_move_in_steps`, which came later. Five of them wait for what they work on: `prepare_request` and `my_requests` (step 4, requests to owners), `my_leads`, `answer_lead` and `add_contribution` (step 5, brokers).

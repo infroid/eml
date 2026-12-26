@@ -10,8 +10,9 @@ import { assertHumanAdmin, assertInPerson } from '../permissions';
 import { b64url, esc, now } from '../util';
 import { WAITS_FOR } from './deposit';
 import { readDetails } from './details';
+import { EXIT_COLUMNS, type ListRow, outlook } from './exit';
 import { type Kind, TEMPLATE_LANGUAGE, TEXTS, templateName } from './message-texts';
-import { type Tick, openSteps, stepsOf } from './move-in';
+import { type Tick, inPhase, openSteps, stepsOf } from './move-in';
 import { POLICE, type PoliceRow, allowed, policeState } from './police';
 import { agreementsOn } from './seal';
 
@@ -103,7 +104,7 @@ const PERSON = 'u.id, u.email, u.email_off, u.whatsapp_since';
 
 interface Deal {
   status: string; asked: boolean; owner: Person[]; partner: Person[]; tenants: Person[]; lead: Person[]; invited: Person[]; allAgreed: boolean; toDo: Person[];
-  /** Who tells the police, once it is theirs to do. */ police: Person[]; /** Tenants who are asked whether that person may have their details. */ asks: Person[];
+  /** Who tells the police, once it is theirs to do. */ police: Person[]; /** Tenants who are asked whether that person may have their details. */ asks: Person[]; /** The side that did not take the step. */ others: Person[];
 }
 type Telling = [Kind, Person[]][];
 /** After each step of a deal (services/rentals.ts), seen as it stands afterwards. A step that is not here tells nobody. */
@@ -130,6 +131,10 @@ const AFTER: Record<string, (d: Deal) => Telling> = {
   movein: (d) => [['steps_waiting', d.toDo]], // the list that comes with `done` needs no message of its own
   pay: (d) => [['payment_waits', d.toDo]],
   line: (d) => [['payment_waits', d.toDo]], // not after a yes, unless something else there waits
+  notice: (d) => [['last_day', d.others]],
+  noticeAnswer: (d) => [['last_day_answered', d.others]],
+  handover: (d) => [['handover_waits', d.toDo]],
+  settle: (d) => [['closing', d.toDo]],
   decline: (d) => [['over', d.tenants]],
   withdraw: (d) => [['over', d.asked ? [...d.owner, ...d.tenants] : d.tenants]], // the owner never saw a request that was not sent
   let: (d) => [['over', d.tenants]], // the home went to somebody else
@@ -153,7 +158,7 @@ export async function tellDeal(env: Env, actor: Actor, id: string, step: string)
   const deal: Deal = {
     status: r.status, asked: !!(r.visit_on || r.sent_at), owner, partner: known.filter((p) => p.id === r.partner_id),
     tenants: joined, lead: joined.filter((p) => p.lead), invited: people.filter((p) => p.state === 'invited'), allAgreed: everybody.every((p) => p.agreed), toDo: inList?.who ?? [],
-    police: police === 'open' ? known.filter((p) => p.id === r.police_id) : [], asks: police === 'picked' ? joined.filter((p) => !allowed(p.police_ok, r.police_id)) : [],
+    police: police === 'open' ? known.filter((p) => p.id === r.police_id) : [], asks: police === 'picked' ? joined.filter((p) => !allowed(p.police_ok, r.police_id)) : [], others: actor.id === r.owner_id ? joined : owner,
   };
   // Its title was read by an admin before anybody else sees it. The title of a home that never went live could say anything.
   const home = r.published_at ? oneLine(r.title) : undefined;
@@ -168,9 +173,11 @@ export async function tellDeal(env: Env, actor: Actor, id: string, step: string)
  * once a day, however often the list changes. `side` is the side that did not take the step. */
 async function waitsInList(env: Env, step: string, r: { id: string; move_in: string | null }, side: 'owner' | 'tenant', owner: Person[], tenants: Person[]): Promise<{ who: Person[]; what: string } | null> {
   if (step === 'movein') {
-    const steps = await stepsOf(env, r), { results } = await env.DB.prepare('SELECT step_id, user_id, at FROM move_ticks WHERE rental_id = ?').bind(r.id).all<any>();
+    const row = await env.DB.prepare(`SELECT r.id, r.listing_id, ${EXIT_COLUMNS} FROM rentals r WHERE r.id = ?`).bind(r.id).first<ListRow>();
+    const steps = inPhase(await stepsOf(env, r), (await outlook(env, row!, 'tenant')).leaving ? 'out' : 'in'), { results } = await env.DB.prepare('SELECT step_id, user_id, at FROM move_ticks WHERE rental_id = ?').bind(r.id).all<any>();
     return { who: tenants.filter((p) => p.id && openSteps(steps, results as Tick[], p.id, false) > 0), what: 'steps' };
   }
+  if (step === 'handover' || step === 'settle') return { who: side === 'owner' ? owner : tenants, what: step };
   if (step !== 'pay' && step !== 'line') return null;
   const first = await env.DB.prepare(`SELECT id, state FROM money_lines WHERE rental_id = ? AND ${WAITS_FOR(`'${side}'`)} ORDER BY rowid LIMIT 1`).bind(r.id).first<{ id: string; state: string }>();
   return { who: !first ? [] : side === 'owner' ? owner : tenants, what: `${first?.id}:${first?.state}` };

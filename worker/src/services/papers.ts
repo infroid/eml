@@ -10,7 +10,7 @@ export const MAX_PAPER_BYTES = 4 * 1024 * 1024;
 export const MAX_PAPERS = 10;
 
 const keyOf = (rentalId: string, id: string) => `papers/${rentalId}/${id}`;
-const isPdf = (b: Uint8Array) => b.length > 100 && String.fromCharCode(...b.slice(0, 5)) === '%PDF-';
+export const isPdf = (b: Uint8Array) => b.length > 100 && String.fromCharCode(...b.slice(0, 5)) === '%PDF-';
 /** A file name people recognise, without anything a header or a path could trip over. */
 const cleanName = (s: string) => `${s.replace(/\.pdf$/i, '').replace(/[^\p{L}\p{N} ._()-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Paper'}.pdf`;
 const missing = () => new HttpError(404, 'not_found', 'This paper is not here, or it is not yours to open');

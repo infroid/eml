@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TEXTS } from '../src/services/message-texts';
+import { today } from '../src/util';
 import { E, FULL, api, approve, completeListing, user } from './helpers';
 import { OWNER, TENANT, TERMS } from './people';
 
@@ -209,7 +210,7 @@ describe('emails', () => {
     await vi.waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[0].body.text).toContain(`https://eml.test/app/#/rental/${id}`);
     expect(JSON.stringify(sent.map((s) => s.body))).not.toMatch(/society app|4417|Asha/);
-    expect(await told(2)).toEqual(['meera@example.com: Your move-in steps', 'ravi@example.com: Your move-in steps']); // not the one who has not said yes
+    expect(await told(2)).toEqual(['meera@example.com: Your steps for moving', 'ravi@example.com: Your steps for moving']); // not the one who has not said yes
     await save([{ ...APP, id: app, title: 'Register in the app of the society' }]);
     expect(await told(0)).toEqual([]);
     await E.DB.prepare('DELETE FROM messages').run(); // as if it were the next day
@@ -218,7 +219,29 @@ describe('emails', () => {
     await step(p.lead, id, 'tick', { id: app });
     expect(await told(0)).toEqual([]);
     await save([{ ...APP, id: app, due: 3 }]);
-    expect(await told(1)).toEqual(['ravi@example.com: Your move-in steps']);
+    expect(await told(1)).toEqual(['ravi@example.com: Your steps for moving']);
+  });
+
+  it('tell the other side what waits for them on the way out, and never the day or a word of it', async () => {
+    const p = await people(), day = today(), { id } = (await post(p.owner, '/api/rentals/existing', { home: p.home, start: '2026-12-01', months: 11, rent: 30000, deposit: 0, emails: ['meera@example.com', 'ravi@example.com'] })).json;
+    for (const who of [p.lead, p.co]) await step(who, id, 'join');
+    const both = (subject: string) => ['meera@example.com', 'ravi@example.com'].map((x) => `${x}: ${subject}`);
+    emailsOn();
+    const { exit } = await step(p.lead, id, 'notice', { lastDay: day, why: 'We move to Nashik' });
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(JSON.stringify(sent[0].body)).not.toMatch(/Nashik|Meera|202\d/);
+    expect(await told(1)).toEqual(['owner@example.com: A last day waits for your answer']);
+    await step(p.owner, id, 'noticeAnswer', { id: exit.pending.id, say: 'yes' });
+    expect(await told(2)).toEqual(both('There is an answer about the last day'));
+    const record = { kind: 'out', on: day, meters: [], note: 'All clean' };
+    const { seen } = (await step(p.owner, id, 'handover', record)).exit.handover.out;
+    expect(await told(2)).toEqual(both('Is this how the home was?'));
+    const again = (await step(p.owner, id, 'handover', { ...record, seen, keys: 'Two' })).exit.handover.out.seen;
+    expect(await told(0), 'once a day').toEqual([]);
+    await step(p.co, id, 'handoverYes', { kind: 'out', seen: again });
+    expect(await told(0)).toEqual([]);
+    await step(p.lead, id, 'settle', { seen: 0 });
+    expect(await told(1)).toEqual(['owner@example.com: Is everything settled?']);
   });
 
   it('tell the other side about a payment that waits for their answer, and nobody once it is settled', async () => {

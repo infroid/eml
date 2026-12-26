@@ -24,8 +24,12 @@ export const TEXTS = {
   police_to_do: { to: 'Partner broker, or the owner', subject: 'A police verification is yours to do', line: 'The police verification of the tenants of {home} is yours to do now. Open it to see what the police ask for.' },
   police_back: { to: 'Owner', subject: 'The police verification came back to you', line: 'Your partner gave the police verification for {home} back with a note. Open the agreement to read it.' },
   police_done: { to: 'Owner and tenants', subject: 'The police verification is done', line: 'The police verification for {home} is done. What the police gave is with your papers.' },
-  steps_waiting: { to: 'Tenants with a step to do', subject: 'Your move-in steps', line: 'The owner of {home} changed the move-in steps, and at least one of them waits for you. Open the list to see it.' },
+  steps_waiting: { to: 'Tenants with a step to do', subject: 'Your steps for moving', line: 'The owner of {home} changed the steps for moving in or out, and at least one of them waits for you. Open the list to see it.' },
   payment_waits: { to: 'Owner or tenants', subject: 'A payment waits for your answer', line: 'Something in the list of payments for {home} waits for your answer. Open the list to read it.' },
+  last_day: { to: 'Owner or tenants', subject: 'A last day waits for your answer', line: 'Somebody named a last day for the stay in {home}. Open the agreement to say yes or no.' },
+  last_day_answered: { to: 'Owner or tenants', subject: 'There is an answer about the last day', line: 'The last day you named for the stay in {home} has an answer. Open the agreement to read it.' },
+  handover_waits: { to: 'Owner or tenants', subject: 'Is this how the home was?', line: 'The other side wrote down how {home} was handed over. Read it, then say yes or change it.' },
+  closing: { to: 'Owner or tenants', subject: 'Is everything settled?', line: 'The other side says that nothing is open any more about the stay in {home}. Open the agreement to see where it stands.' },
   over: { to: 'Everybody else in it', subject: 'A request has ended', line: 'The request for {home} has ended. Open it to read why.' },
   // ---- a listing ----
   home_waiting: { to: 'Admins', subject: 'A home waits for review', line: 'A home waits for you to read it and to approve it or send it back.' },

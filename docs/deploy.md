@@ -18,6 +18,7 @@ Without the secrets the site still works and sign-in shows "not switched on yet"
 - `migrations/0004_map.sql` (the map) runs the same way. It only adds three columns and a small table, so the build before it keeps working.
 - `migrations/0005_move_in.sql` (move-in steps) runs the same way. It only adds two tables and one column, so the build before it keeps working.
 - `migrations/0008_messages.sql` (emails and WhatsApp) runs the same way. It only adds two columns and a table, so the build before it keeps working.
+- `migrations/0011_exit.sql` (moving out) runs the same way. It only adds three tables and three columns, so the build before it keeps working. If the site goes back to that build, stays that ended show as running again, and nothing is lost.
 - PR previews use the `-preview` storage and have no secrets: public pages work, sign-in does not. A PR can never touch live data.
 - `npm run build` builds everything when Cloudflare Pages runs it (`CF_PAGES=1`): static site, owner app (`/app/`), Worker. GitHub Pages (`portfolio.yml`) still gets the static site only. If the Pages project uses another build command, set it to `npm run build`, output `dist`.
 
