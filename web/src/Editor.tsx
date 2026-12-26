@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
-import { frames, stamp } from '../../design/draw';
+import { door, frames, stamp } from '../../design/draw';
 import { ROOMS, areaOf, cardLine, coinKey, homeCard, homes, inr, longDate, monthlyOf, perSqft, plural, sqft, tileKey } from '../../design/html';
 import { missingWords, place } from './Dashboard';
 import { FairRent } from './FairRent';
 import { type Me, api, shrink, youtubeId } from './api';
-import { Button, Checkbox, Choice, CoinPile, Facts, Figure, Icon, IconButton, MoneyField, Notice, NumberField, SelectField, Steps, TextField, TileFloor, Toast, type Tone, useToast } from './ui';
+import { Button, Checkbox, Choice, CoinPile, DoorsSkeleton, EmptyState, Facts, Figure, Icon, IconButton, MoneyField, Notice, NumberField, SelectField, Steps, TextField, TileFloor, Toast, type Tone, useToast } from './ui';
 
 const PLATFORMS: [string, string][] = [['99acres', '99acres'], ['nobroker', 'NoBroker'], ['housing', 'Housing.com'], ['magicbricks', 'MagicBricks'], ['facebook', 'Facebook'], ['other', 'Another site']];
 const SIZES = ['1 RK', '1 BHK', '2 BHK', '3 BHK', '4 BHK', '5 BHK'];
@@ -34,7 +34,7 @@ function toPayload(f: F) {
   return strip(out);
 }
 
-/** Only what changed. A rent-only edit must not carry the title or phone, or a live listing would go back to review. */
+/** Only what changed. A rent-only edit must not carry the title or phone, or a new rent would wait for a review. */
 function changedOnly(now: F, before: F): F {
   const out: F = {};
   for (const [k, v] of Object.entries(now)) {
@@ -68,8 +68,15 @@ function fromListing(l: F, saved = false): F {
   };
 }
 
-/** Same rule as submitListing: drafts, rejected ones, and paused or rented imports that were never approved. */
-const canSubmit = (l: F) => ['draft', 'rejected'].includes(l.status) || (['paused', 'rented'].includes(l.status) && !l.publishedAt);
+/** Same rule as submitListing: drafts, rejected ones, a change that was sent back, and paused or rented imports that were never approved. */
+const canSubmit = (l: F) => ['draft', 'rejected'].includes(l.status) || l.edit === 'sent_back' || (['paused', 'rented'].includes(l.status) && !l.publishedAt);
+/** Tenants know an approved version, so a change waits beside it. */
+const isApproved = (l: F) => !!l.publishedAt && ['published', 'paused', 'rented'].includes(l.status);
+const savedWords = (l: F) => {
+  if (l.edit) return l.edit === 'waiting' ? 'Saved. We read the change before tenants see it.' : 'Saved. Send it again when it is ready.';
+  if (l.status === 'draft') return 'Draft saved. You can come back to it any time.';
+  return l.status === 'rejected' ? 'Saved. Send it again when it is ready.' : 'Saved.';
+};
 
 /** The home as tenants will meet it in a list. */
 function card(l: F, url: string) {
@@ -100,11 +107,11 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
 
   useEffect(() => {
     if (!initialId) return;
-    api('GET', `/api/listings/${initialId}`).then((l) => (setListing(l), setF(fromListing(l, !!l.publishedAt)), setBase(fromListing(l, true)))) // our guesses only fill a home that was never live: there, a saved guess would send it back to review
+    api('GET', `/api/listings/${initialId}`).then((l) => (setListing(l), setF(fromListing(l, !!l.publishedAt)), setBase(fromListing(l, true)))) // our guesses only fill a home that was never live: on an approved one, a saved guess would wait for a review
      .catch((e) => bad(e.message, 'We could not open this listing'));
   }, [initialId]);
 
-  async function save(): Promise<string | undefined> {
+  async function save(): Promise<F | undefined> {
     setBusy(true); setMsg(null);
     try {
       let l: F;
@@ -123,18 +130,18 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
       }
       setId(l.id); setListing(l); setBase({ ...f });
       if (!id) history.replaceState(null, '', `#/edit/${l.id}`);
-      return l.id;
+      return l;
     } catch (e: any) {
       bad(e.detail?.[0] ? `${e.detail[0].path?.join('.')}: ${e.detail[0].message}` : e.message, 'Your changes are not saved yet');
     } finally { setBusy(false); }
   }
   const next = async () => { if (await save()) go(step + 1); };
-  const keep = async () => { if (await save()) toast.say(listing?.status === 'published' ? 'Saved.' : 'Draft saved. You can come back to it any time.'); };
+  const keep = async () => { const l = await save(); if (l) toast.say(savedWords(l)); };
 
   async function addFiles(files: FileList | File[] | null | undefined) {
     const list = Array.from(files ?? []).filter((x) => x.type.startsWith('image/'));
     if (!list.length || busy) return;
-    const lid = id ?? (await save());
+    const lid = id ?? (await save())?.id;
     if (!lid) return;
     setBusy(true); setMsg(null);
     const waiting = list.map((file) => ({ src: URL.createObjectURL(file), done: false }));
@@ -178,12 +185,20 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
 
   if (sent) {
     return (
-      <div class="eml-split eml-hello"><div class="eml-stack words"><h1 class="eml-title">Sent. We will read it</h1><p class="eml-lead">{listing?.title} goes live once a person has checked it. You will see its door open under My homes.</p>
+      <div class="eml-split eml-hello"><div class="eml-stack words"><h1 class="eml-title">Sent. We will read it</h1><p class="eml-lead">{listing?.edit ? 'Your change takes over once a person has checked it. Until then the earlier version stays.' : `${listing?.title} goes live once a person has checked it. You will see its door open under My homes.`}</p>
         <div class="eml-row"><Button variant="primary" size="lg" href="#/">Go to my homes</Button><Button size="lg" href={`/l/${listing?.slug}/preview`}>See the page</Button></div></div><Figure svg={stamp()} /></div>
     );
   }
 
-  const live = listing?.status === 'published';
+  // An empty form would take typing that the loaded home then replaces, or be saved over a home that did not load.
+  if (initialId && !listing) {
+    return (
+      <div class="eml-under" aria-busy={!msg}>{msg ? <EmptyState level="h1" art={door('shut')} title={msg.title} action={<Button href="#/">Go to my homes</Button>}>{msg.text}</EmptyState>
+        : <><h1 class="eml-sr">Edit your home</h1><span class="eml-sr" role="status">Loading</span><DoorsSkeleton /></>}</div>
+    );
+  }
+
+  const live = listing?.status === 'published', approved = !!listing && isApproved(listing);
   const photos: any[] = listing?.photos ?? [];
   const lowDeposit = Number(f.deposit) > 0 && Number(f.deposit) < Number(f.rent);
   const balconied = listing?.unit?.carpetWithBalconiesSqft; // imported homes carry this figure; it is the one tenants see
@@ -200,8 +215,9 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
       <div class="eml-stack eml-intro"><h1 class="eml-title">{initialId ? 'Edit your home' : 'Add a home'}</h1><Steps items={['The home', 'Photos', 'Check and send']} current={step} /></div>
       <div class="eml-stack">
         {msg && <Notice tone={msg.tone} title={msg.title}>{msg.text}</Notice>}
-        {listing?.status === 'rejected' && listing.reviewNote && <Notice tone="wrong" title="From the reviewer">{listing.reviewNote}</Notice>}
-        {live && step === 0 && <Notice title="This home is live">Rent, deposit and the ready date change at once. Any other change sends it back to review.</Notice>}
+        {(listing?.status === 'rejected' || listing?.edit === 'sent_back') && listing.reviewNote && <Notice tone="wrong" title="From the reviewer">{listing.reviewNote}</Notice>}
+        {approved && step === 0 && <Notice title={live ? 'This home is live' : 'This home is approved'}>Rent, deposit and the ready date change at once. We read any other change first, and tenants see the earlier version until then.{live && ' To hide something right away, pause the home.'}</Notice>}
+        {approved && step === 1 && <Notice title="New photos wait too">Tenants see the earlier photos until we have read the change, also the ones you remove here.</Notice>}
       </div>
 
       {step === 0 && (
@@ -251,7 +267,7 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
       )}
 
       {step === 2 && listing && (
-        <div class="eml-stack"><div dangerouslySetInnerHTML={{ __html: card(listing, live ? `/l/${listing.slug}` : `/l/${listing.slug}/preview`) }} />
+        <div class="eml-stack"><div dangerouslySetInnerHTML={{ __html: card(listing, live && !listing.edit ? `/l/${listing.slug}` : `/l/${listing.slug}/preview`) }} />
           <div class="eml-columns"><section><h2 class="eml-heading">What tenants will see</h2><Facts rows={[
             ['Where', place(listing)], ['Home', [listing.unit?.configuration, listing.unit?.furnishing].filter(Boolean).join(', ')],
             ['Rent', listing.rental?.expectedRent != null ? `${inr(listing.rental.expectedRent)} a month` : 'Not set'], ['Deposit', listing.rental?.securityDeposit != null ? inr(listing.rental.securityDeposit) : 'Not set'],
@@ -262,13 +278,13 @@ export function Editor({ id: initialId, me }: { id?: string; me: Me }) {
           ]} /></section>
           <section class="eml-stack tight">{listing.missing.length ? <Notice title="Not ready yet">It still needs {missingWords(listing.missing)}.</Notice>
               : canSubmit(listing) ? <Notice tone="good" title="Ready to send">We check it by hand. Nothing is posted elsewhere and nobody is contacted for you.</Notice>
-              : <Notice title={live ? 'This home is live' : listing.status === 'submitted' ? 'Already in review' : 'Saved'}>{listing.status === 'submitted' ? 'You will see it go live under My homes once it is approved.' : 'There is nothing to send.'}</Notice>}
-            {listing.status === 'rented' && canSubmit(listing) && <p class="eml-soft">This home is marked rented. Send it only when you want to rent it out again.</p>}</section></div></div>
+              : <Notice title={listing.edit ? 'Your change is with the reviewer' : live ? 'This home is live' : listing.status === 'submitted' ? 'Already in review' : 'Saved'}>{listing.edit ? 'There is nothing to send. The earlier version stays until a person has read the change.' : listing.status === 'submitted' ? 'You will see it go live under My homes once it is approved.' : 'There is nothing to send.'}</Notice>}
+            {listing.status === 'rented' && !listing.edit && canSubmit(listing) && <p class="eml-soft">This home is marked rented. Send it only when you want to rent it out again.</p>}</section></div></div>
       )}
 
       <div class="eml-dock"><div>{step > 0 && <Button size="lg" icon="left" disabled={busy} onClick={() => go(step - 1)}>Back</Button>}</div>
         <div class="eml-row">
-          {step === 0 && <Button variant="plain" size="lg" disabled={busy} onClick={keep}>{live ? 'Save' : 'Save draft'}</Button>}
+          {step === 0 && <Button variant="plain" size="lg" disabled={busy} onClick={keep}>{!listing || listing.status === 'draft' ? 'Save draft' : 'Save'}</Button>}
           {step === 0 && <Button variant="primary" size="lg" busy={busy} onClick={next}>Continue</Button>}
           {step === 1 && <Button variant="primary" size="lg" busy={busy} onClick={next}>Continue</Button>}
           {step === 2 && (listing && canSubmit(listing) ? <Button variant="primary" size="lg" busy={busy} disabled={!ready} onClick={submit}>Send for review</Button> : <Button variant="primary" size="lg" href="#/">Go to my homes</Button>)}

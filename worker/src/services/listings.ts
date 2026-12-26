@@ -1,16 +1,16 @@
 import { type Actor, type Env, HttpError } from '../env';
-import { assertCanCreate, assertCanEdit, assertHumanAdmin, canSeePrivate } from '../permissions';
+import { assertCanEdit, assertHumanAdmin, canSeePrivate } from '../permissions';
 import { CreateListing, ListingPatch, type SearchFilters } from '../schemas';
-import { isPlainObject, mergeData, now, slugify, uuid } from '../util';
+import { likeAny, mergeData, now, slugify, uuid } from '../util';
 import { audit } from './audit';
+import { checkText } from './checks';
+import { type Content, LAY_OVER, deleteBytes, editJson, isApproved, livePhotos, parse, settlePhotos, touch, workingPhotos, workingRow } from './edits';
 
 export const MAX_PHOTOS = 25;
 export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 export const MAX_ACTIVE_LISTINGS_PER_OWNER = 10;
 export const MIN_PHOTOS_TO_SUBMIT = 3;
 export const CONFIRM_EVERY_DAYS = 30;
-/** A live listing nobody has confirmed for this long goes offline by itself (the owner re-opens it with one tap). */
-export const PAUSE_AFTER_DAYS = CONFIRM_EVERY_DAYS + 7;
 
 export interface ListingRow {
   id: string;
@@ -35,6 +35,9 @@ export interface ListingRow {
   submitted_at: string | null;
   published_at: string | null;
   last_confirmed_at: string | null;
+  /** The owner's changed version of an approved home (services/edits.ts). */
+  edit: string | null;
+  edit_state: 'waiting' | 'sent_back' | null;
 }
 
 export interface PhotoRow {
@@ -45,22 +48,17 @@ export interface PhotoRow {
   alt: string | null;
   content_type: string;
   bytes: number;
+  pending: 'add' | 'remove' | null;
+  pending_room: string | null;
+  pending_alt: string | null;
 }
-
-const parse = (s: string): Record<string, any> => {
-  try {
-    return JSON.parse(s);
-  } catch {
-    return {};
-  }
-};
 
 const photoUrl = (p: PhotoRow) => `/media/${p.listing_id}/${p.id}`;
 const daysSince = (iso: string | null) => (iso ? (Date.now() - Date.parse(iso)) / 86_400_000 : Infinity);
 
 // ---------- views ----------
 
-/** What anyone on the internet may see. A whitelist: new fields stay hidden until added here. */
+/** What anyone on the internet may see. A whitelist: new fields stay hidden until added here. Give it the live photos. */
 export function publicView(row: ListingRow, photos: PhotoRow[]) {
   const d = parse(row.data);
   const priv = parse(row.private);
@@ -94,13 +92,17 @@ export function publicView(row: ListingRow, photos: PhotoRow[]) {
   };
 }
 
-export function ownerView(row: ListingRow, photos: PhotoRow[]) {
+/** The home as its owner last left it, an edit that still waits included. */
+export function ownerView(stored: ListingRow, allPhotos: PhotoRow[]) {
+  const row = workingRow(stored);
+  const photos = workingPhotos(allPhotos);
   const d = parse(row.data);
   const priv = parse(row.private);
   return {
     id: row.id,
     slug: row.slug,
     status: row.status,
+    edit: row.edit_state,
     reviewNote: row.review_note,
     title: row.title,
     summary: row.summary,
@@ -184,14 +186,14 @@ export async function getOwnerListing(env: Env, actor: Actor, id: string) {
 export async function getPublicListing(env: Env, slugOrId: string) {
   const row = await env.DB.prepare("SELECT * FROM listings WHERE (slug = ?1 OR id = ?1) AND status = 'published'").bind(slugOrId).first<ListingRow>();
   if (!row) throw new HttpError(404, 'not_found', 'Listing not found');
-  return publicView(row, await photosFor(env, row.id));
+  return publicView(row, livePhotos(await photosFor(env, row.id)));
 }
 
-/** The public page as it would look, for the owner (or admin) while the listing is not live. Anyone else gets a 404. */
+/** The public page as it would look with the owner's latest version, for the owner or an admin. Anyone else gets a 404. */
 export async function getPreview(env: Env, actor: Actor, slugOrId: string) {
   const row = await env.DB.prepare('SELECT * FROM listings WHERE slug = ?1 OR id = ?1').bind(slugOrId).first<ListingRow>();
   if (!row || !canSeePrivate(actor, row.owner_id)) throw new HttpError(404, 'not_found', 'Listing not found');
-  return { listing: publicView(row, await photosFor(env, row.id)), status: row.status };
+  return { listing: publicView(workingRow(row), workingPhotos(await photosFor(env, row.id))), status: row.status, edited: !!row.edit_state };
 }
 
 /** Own listing (any status) or a published one: used by get_listing so one tool serves both. */
@@ -201,7 +203,7 @@ export async function getListingForActor(env: Env, actor: Actor | null, slugOrId
   const photos = await photosFor(env, row.id);
   if (actor && canSeePrivate(actor, row.owner_id)) return { scope: 'owner' as const, listing: ownerView(row, photos) };
   if (row.status !== 'published') throw new HttpError(404, 'not_found', 'Listing not found');
-  return { scope: 'public' as const, listing: publicView(row, photos) };
+  return { scope: 'public' as const, listing: publicView(row, livePhotos(photos)) };
 }
 
 export async function myListings(env: Env, actor: Actor) {
@@ -230,15 +232,13 @@ export async function searchPublic(env: Env, f: SearchFilters) {
   if (f.furnishing) add('l.furnishing = ?', f.furnishing);
   if (f.min_rent !== undefined) add(`${MONTHLY} >= ?`, f.min_rent);
   if (f.max_rent !== undefined) add(`${MONTHLY} <= ?`, f.max_rent);
-  if (f.q) {
-    const like = `%${f.q.replace(/[%_\\]/g, (c) => '\\' + c)}%`;
-    where.push("(l.title LIKE ? ESCAPE '\\' OR l.society LIKE ? ESCAPE '\\' OR l.locality LIKE ? ESCAPE '\\')");
-    args.push(like, like, like);
-  }
+  const find = likeAny(['l.title', 'l.society', 'l.locality'], f.q);
+  where.push(find.sql);
+  args.push(...find.args);
   const pageSize = 20;
   const sql = `SELECT l.slug, l.title, l.summary, l.city, l.locality, l.society, l.category, l.bedrooms, l.rent, l.furnishing, l.published_at,
       ${CARPET} AS carpet, json_extract(l.data, '$.unit.superBuiltUpAreaSqft') AS built, ${MONTHLY} AS monthly, json_extract(l.data, '$.rental.availableFrom') AS available_from,
-      l.id AS id, (SELECT id FROM photos p WHERE p.listing_id = l.id ORDER BY position, created_at LIMIT 1) AS cover
+      l.id AS id, (SELECT id FROM photos p WHERE p.listing_id = l.id AND p.pending IS NOT 'add' ORDER BY position, created_at LIMIT 1) AS cover
     FROM listings l WHERE ${where.join(' AND ')} ORDER BY ${ORDER[f.sort]}l.published_at DESC LIMIT ? OFFSET ?`;
   const { results } = await env.DB.prepare(sql)
     .bind(...args, pageSize + 1, (f.page - 1) * pageSize)
@@ -275,6 +275,8 @@ export async function liveCities(env: Env): Promise<string[]> {
 
 // ---------- writes ----------
 
+const OWNER_ACTIVE = '(SELECT disabled FROM users WHERE id = listings.owner_id) = 0';
+
 function splitInput(input: Record<string, any>, base?: ListingRow) {
   const d = base ? parse(base.data) : {};
   const priv = base ? parse(base.private) : {};
@@ -305,7 +307,6 @@ function columnsFrom(row: Partial<ListingRow>, data: Record<string, any>) {
 }
 
 export async function createListing(env: Env, actor: Actor, raw: unknown) {
-  assertCanCreate(actor);
   const parsed = CreateListing.safeParse(raw);
   if (!parsed.success) throw new HttpError(400, 'invalid_input', 'Invalid listing', parsed.error.issues);
   if (actor.role !== 'admin') {
@@ -328,71 +329,99 @@ export async function createListing(env: Env, actor: Actor, raw: unknown) {
   return getOwnerListing(env, actor, id);
 }
 
-/** Only these may change on an approved listing without a new review. Everything else goes back to the queue. */
-const IMMEDIATE_RENTAL_KEYS = new Set(['expectedRent', 'securityDeposit', 'availableFrom', 'negotiable']);
-
-function isMaterial(patch: Record<string, any>) {
-  for (const [k, v] of Object.entries(patch)) {
-    if (k === 'rental' && isPlainObject(v) && Object.keys(v).every((x) => IMMEDIATE_RENTAL_KEYS.has(x))) continue;
-    return true;
-  }
-  return false;
+/** These change on an approved home at once. Everything else waits until an admin has read it. */
+const AT_ONCE = new Set(['expectedRent', 'securityDeposit', 'availableFrom', 'negotiable']);
+function atOnce(patch: Record<string, any>) {
+  const out: Record<string, any> = {};
+  const rental = Object.entries(patch.rental ?? {}).filter(([k]) => AT_ONCE.has(k));
+  if (rental.length) out.rental = Object.fromEntries(rental);
+  if (patch.contact?.publishPhone === false) out.contact = { publishPhone: false }; // a number the owner takes back is gone now, not after a review
+  return out;
 }
 
-/** After approval, a content change drops the listing back to review (offline until an admin approves again). */
-export function reviewStatusAfterContentEdit(status: string) {
-  return ['published', 'paused', 'rented'].includes(status) ? 'submitted' : status;
+/** The content of a home with a change made to it. */
+function changed(row: ListingRow, patch: Record<string, any>): Content {
+  const { nextData, nextPriv } = splitInput(patch, row);
+  return {
+    title: patch.title ?? row.title,
+    summary: patch.summary !== undefined ? patch.summary : row.summary,
+    category: patch.category ?? row.category,
+    ...columnsFrom(row, nextData),
+    data: JSON.stringify(nextData),
+    private: JSON.stringify(nextPriv),
+  };
 }
-const statusAfterEdit = (row: ListingRow, material: boolean) => (material ? reviewStatusAfterContentEdit(row.status) : row.status);
 
 /** A change can name the version it was made on. If anything happened to the listing since, the newer change wins. */
 function assertStillAt(row: ListingRow, revision?: string) {
   if (revision && row.updated_at !== revision) throw new HttpError(409, 'conflict', 'This home was changed somewhere else in the meantime, so we left it as it is now. Look at it and try again.');
 }
 
+/** Now, but always later than the version being changed: two changes never share a version. */
+const after = (version: string) => (now() > version ? now() : new Date(Date.parse(version) + 1).toISOString());
+
+/** Saves a change made on the row as it was read; false when something else was saved in between. */
+async function saveChange(env: Env, row: ListingRow, patch: Record<string, any>, at: string) {
+  const approved = isApproved(row);
+  const live = changed(row, approved ? atOnce(patch) : patch);
+  const next = approved ? editJson(changed(workingRow(row), patch)) : null;
+  const [res] = await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE listings SET title = ?, summary = ?, category = ?, city = ?, locality = ?, society = ?, bedrooms = ?, rent = ?, furnishing = ?, data = ?, private = ?, edit = ?
+       WHERE id = ? AND status = ? AND updated_at = ?`,
+    ).bind(live.title, live.summary, live.category, live.city, live.locality, live.society, live.bedrooms, live.rent, live.furnishing, live.data, live.private, next === editJson(live) ? null : next, row.id, row.status, row.updated_at),
+    touch(env, row.id, at),
+  ]);
+  return res.meta.changes > 0;
+}
+
 export async function updateListing(env: Env, actor: Actor, id: string, raw: unknown, revision?: string) {
+  for (let tries = 1; ; tries++) {
+    const row = await editableRow(env, actor, id);
+    assertStillAt(row, revision);
+    if (row.status === 'archived') throw new HttpError(409, 'archived', 'Archived listings cannot be edited');
+    const parsed = ListingPatch.safeParse(raw);
+    if (!parsed.success) throw new HttpError(400, 'invalid_input', 'Invalid changes', parsed.error.issues);
+    const patch = parsed.data as Record<string, any>;
+    if (Object.keys(patch).length === 0) throw new HttpError(400, 'invalid_input', 'No changes given');
+    const t = after(row.updated_at);
+    if (await saveChange(env, row, patch, t)) {
+      const saved = await getOwnerListing(env, actor, id);
+      await audit(env, actor, saved.edit ? 'edit_waits' : 'edit', id, { fields: Object.keys(patch) });
+      return { ...saved, updatedAt: t }; // this change's own version, so an undo cannot reach past it
+    }
+    // Somebody else (or the same person's assistant) saved in between: make this change on top of theirs.
+    if (revision || tries === 4) throw new HttpError(409, 'conflict', 'The listing changed while you were editing. Reload and try again.');
+  }
+}
+
+/** Forget a waiting edit: the home is again what tenants see. */
+export async function discardEdit(env: Env, actor: Actor, id: string) {
   const row = await editableRow(env, actor, id);
-  assertStillAt(row, revision);
-  if (row.status === 'archived') throw new HttpError(409, 'archived', 'Archived listings cannot be edited');
-  const parsed = ListingPatch.safeParse(raw);
-  if (!parsed.success) throw new HttpError(400, 'invalid_input', 'Invalid changes', parsed.error.issues);
-  const patch = parsed.data as Record<string, any>;
-  if (Object.keys(patch).length === 0) throw new HttpError(400, 'invalid_input', 'No changes given');
-  const { nextData, nextPriv } = splitInput(patch, row);
-  const cols = columnsFrom(row, nextData);
-  const status = statusAfterEdit(row, isMaterial(patch));
   const t = now();
-  // Conditional on the status we read: if a concurrent edit changed it (say, sent the listing back to review),
-  // this write must not put it back to the stale value.
-  const res = await env.DB.prepare(
-    `UPDATE listings SET title = ?, summary = ?, category = ?, city = ?, locality = ?, society = ?, bedrooms = ?, rent = ?, furnishing = ?,
-       data = ?, private = ?, status = ?, submitted_at = ?, updated_at = ? WHERE id = ? AND status = ? AND updated_at = COALESCE(?, updated_at)`,
-  )
-    .bind(
-      patch.title ?? row.title,
-      patch.summary !== undefined ? patch.summary : row.summary,
-      patch.category ?? row.category,
-      cols.city, cols.locality, cols.society, cols.bedrooms, cols.rent, cols.furnishing,
-      JSON.stringify(nextData), JSON.stringify(nextPriv),
-      status,
-      status === 'submitted' && row.status !== 'submitted' ? t : row.submitted_at,
-      t, id, row.status, revision || null,
-    )
-    .run();
-  if (!res.meta.changes) throw new HttpError(409, 'conflict', 'The listing changed while you were editing. Reload and try again.');
-  await audit(env, actor, status !== row.status ? 'edit_back_to_review' : 'edit', id, { fields: Object.keys(patch) });
-  return { ...(await getOwnerListing(env, actor, id)), updatedAt: t }; // this change's own version, so an undo cannot reach past it
+  const [res, gone] = await env.DB.batch([
+    env.DB.prepare('UPDATE listings SET edit = NULL, edit_state = NULL, review_note = NULL, updated_at = ? WHERE id = ? AND edit_state IS NOT NULL').bind(t, row.id),
+    ...settlePhotos(env, id, false),
+  ]);
+  if (!res.meta.changes) throw new HttpError(409, 'bad_state', 'No change is waiting on this home');
+  await deleteBytes(env, id, gone);
+  await audit(env, actor, 'discard_edit', id);
+  return getOwnerListing(env, actor, id);
 }
 
 export async function submitListing(env: Env, actor: Actor, id: string) {
   const row = await editableRow(env, actor, id);
   // Drafts and rejected listings, plus paused/rented ones that were never approved (e.g. imported): they enter review without going public first.
-  const reviewable = ['draft', 'rejected'].includes(row.status) || (['paused', 'rented'].includes(row.status) && !row.published_at);
-  if (!reviewable) throw new HttpError(409, 'bad_state', `A ${row.status} listing cannot be submitted`);
-  const missing = missingForSubmit(row, await photosFor(env, id));
+  const whole = ['draft', 'rejected'].includes(row.status) || (['paused', 'rented'].includes(row.status) && !row.published_at);
+  if (!whole && row.edit_state === 'waiting') throw new HttpError(409, 'bad_state', 'This change is already with the reviewer');
+  if (!whole && row.edit_state !== 'sent_back') throw new HttpError(409, 'bad_state', `A ${row.status} listing cannot be submitted`);
+  const missing = missingForSubmit(workingRow(row), workingPhotos(await photosFor(env, id)));
   if (missing.length) throw new HttpError(400, 'incomplete', 'Listing is incomplete', { missing });
   const t = now();
-  await env.DB.prepare("UPDATE listings SET status = 'submitted', submitted_at = ?, review_note = NULL, updated_at = ? WHERE id = ?").bind(t, t, id).run();
+  const res = await env.DB.prepare(`UPDATE listings SET ${whole ? "status = 'submitted'" : "edit_state = 'waiting'"}, submitted_at = ?, review_note = NULL, updated_at = ? WHERE id = ? AND status = ? AND edit_state IS ?`)
+    .bind(t, t, id, row.status, row.edit_state)
+    .run();
+  if (!res.meta.changes) throw new HttpError(409, 'conflict', 'The listing changed in the meantime. Reload and try again.');
   await audit(env, actor, 'submit', id);
   return getOwnerListing(env, actor, id);
 }
@@ -406,11 +435,12 @@ export async function setAvailability(env: Env, actor: Actor, id: string, to: 'a
   }
   const status = to === 'available' ? 'published' : to;
   const t = now();
-  // Conditional on the approved state we checked: a material edit that landed in between must keep it in review.
+  // Conditional on the approved state we checked: a take-down that landed in between must stand. A blocked owner's home never opens.
   const res = await env.DB.prepare(
-    'UPDATE listings SET status = ?, updated_at = ?, last_confirmed_at = CASE WHEN ? = 1 THEN ? ELSE last_confirmed_at END WHERE id = ? AND status = ? AND updated_at = COALESCE(?, updated_at) AND published_at IS NOT NULL',
+    `UPDATE listings SET status = ?1, updated_at = ?2, last_confirmed_at = CASE WHEN ?3 = 1 THEN ?2 ELSE last_confirmed_at END
+     WHERE id = ?4 AND status = ?5 AND updated_at = COALESCE(?6, updated_at) AND published_at IS NOT NULL AND (?3 = 0 OR ${OWNER_ACTIVE})`,
   )
-    .bind(status, t, to === 'available' ? 1 : 0, t, id, row.status, revision || null)
+    .bind(status, t, to === 'available' ? 1 : 0, id, row.status, revision || null)
     .run();
   if (!res.meta.changes) throw new HttpError(409, 'conflict', 'The listing changed while you were editing. Reload and try again.');
   await audit(env, actor, `availability:${to}`, id);
@@ -425,26 +455,6 @@ export async function confirmStillAvailable(env: Env, actor: Actor, id: string) 
   return getOwnerListing(env, actor, id);
 }
 
-/** Daily housekeeping: stale live listings are paused so tenants never see a flat that is probably gone. Messages nobody. */
-export async function pauseStale(env: Env) {
-  const cutoff = new Date(Date.now() - PAUSE_AFTER_DAYS * 86_400_000).toISOString();
-  const { results } = await env.DB.prepare(
-    "SELECT id, slug FROM listings WHERE status = 'published' AND COALESCE(last_confirmed_at, published_at) < ? LIMIT 200",
-  )
-    .bind(cutoff)
-    .all<{ id: string; slug: string }>();
-  const paused: string[] = [];
-  for (const r of results) {
-    // Recheck the cutoff: an owner may have confirmed since the SELECT.
-    const res = await env.DB.prepare("UPDATE listings SET status = 'paused', updated_at = ? WHERE id = ? AND status = 'published' AND COALESCE(last_confirmed_at, published_at) < ?").bind(now(), r.id, cutoff).run();
-    if (res.meta.changes) {
-      paused.push(r.slug);
-      await audit(env, null, 'auto_pause', r.id, { afterDays: PAUSE_AFTER_DAYS });
-    }
-  }
-  return paused;
-}
-
 export async function archiveListing(env: Env, actor: Actor, id: string) {
   await editableRow(env, actor, id);
   await env.DB.prepare("UPDATE listings SET status = 'archived', updated_at = ? WHERE id = ?").bind(now(), id).run();
@@ -454,44 +464,63 @@ export async function archiveListing(env: Env, actor: Actor, id: string) {
 
 // ---------- review (web admin only) ----------
 
+/** Homes to read, and edits to live homes; the oldest first. For an edit, `live` is the version tenants see meanwhile. */
 export async function reviewQueue(env: Env, actor: Actor) {
   assertHumanAdmin(actor);
   const { results } = await env.DB.prepare(
-    "SELECT l.*, u.email AS owner_email FROM listings l JOIN users u ON u.id = l.owner_id WHERE l.status = 'submitted' ORDER BY l.submitted_at LIMIT 50",
+    `SELECT l.*, u.email AS owner_email FROM listings l JOIN users u ON u.id = l.owner_id
+     WHERE (l.status = 'submitted' OR (l.status IN ('published','paused','rented') AND l.edit_state = 'waiting')) AND u.disabled = 0 ORDER BY l.submitted_at LIMIT 50`,
   ).all<ListingRow & { owner_email: string }>();
   const out = [];
-  for (const r of results) out.push({ ownerEmail: r.owner_email, ...ownerView(r, await photosFor(env, r.id)) });
+  for (const r of results) {
+    const photos = await photosFor(env, r.id);
+    const view = ownerView(r, photos);
+    out.push({ ownerEmail: r.owner_email, checks: checkText(view), live: r.edit_state ? ownerView({ ...r, edit: null, edit_state: null }, livePhotos(photos)) : null, ...view });
+  }
   return out;
 }
 
 /** `revision` is the updatedAt the admin was looking at. If the owner changed anything since, approval is refused:
- *  an admin approves exactly what they saw, never a newer version. */
+ *  an admin approves exactly what they saw, never a newer version. Approving an edit never opens a paused or let home. */
 export async function approveListing(env: Env, actor: Actor, id: string, revision: string) {
   assertHumanAdmin(actor);
   if (!revision) throw new HttpError(400, 'invalid_input', 'revision is required');
   const row = await rowById(env, id);
   if (!row) throw new HttpError(404, 'not_found', 'Listing not found');
-  if (row.status !== 'submitted') throw new HttpError(409, 'bad_state', `Only a submitted listing can be approved (this one is ${row.status})`);
+  const edited = isApproved(row) && row.edit_state === 'waiting';
+  if (row.status !== 'submitted' && !edited) throw new HttpError(409, 'bad_state', `Only a home that waits for review can be approved (this one is ${row.status})`);
+  const missing = missingForSubmit(workingRow(row), workingPhotos(await photosFor(env, id)));
+  if (missing.length && row.updated_at === revision) throw new HttpError(409, 'incomplete', 'This home is not complete, so it cannot go live. Send it back with a note.', { missing });
   const t = now();
-  // One atomic batch: the publish and its audit row land together or not at all (changes() is the row count of the UPDATE just before).
-  const [res] = await env.DB.batch([
+  // One atomic batch: the publish, its audit row and its photos land together or not at all (changes() is the row count of the UPDATE just before).
+  const [res, , gone] = await env.DB.batch([
     env.DB.prepare(
-      "UPDATE listings SET status = 'published', published_at = COALESCE(published_at, ?), last_confirmed_at = ?, review_note = NULL, updated_at = ? WHERE id = ? AND status = 'submitted' AND updated_at = ?",
-    ).bind(t, t, t, id, revision),
-    env.DB.prepare("INSERT INTO audit (at, actor_id, via, action, listing_id, detail) SELECT ?, ?, ?, 'approve', ?, NULL WHERE changes() > 0").bind(t, actor.id, actor.via, id),
+      `UPDATE listings SET ${LAY_OVER}, review_note = NULL, updated_at = ?1, published_at = COALESCE(published_at, ?1),
+         last_confirmed_at = CASE WHEN status = 'submitted' THEN ?1 ELSE last_confirmed_at END, status = CASE WHEN status = 'submitted' THEN 'published' ELSE status END
+       WHERE id = ?2 AND updated_at = ?3 AND status = ?4 AND edit_state IS ?5 AND ${OWNER_ACTIVE}`,
+    ).bind(t, id, revision, row.status, row.edit_state),
+    env.DB.prepare('INSERT INTO audit (at, actor_id, via, action, listing_id, detail) SELECT ?, ?, ?, ?, ?, NULL WHERE changes() > 0').bind(t, actor.id, actor.via, edited ? 'approve_edit' : 'approve', id),
+    ...settlePhotos(env, id, true),
   ]);
-  if (!res.meta.changes) throw new HttpError(409, 'changed', 'The owner changed this listing after you opened it. Reload the queue and review the new version.');
+  if (!res.meta.changes) throw new HttpError(409, 'changed', 'The owner changed this home after you opened it. Read the new version first.');
+  await deleteBytes(env, id, gone);
   return ownerView((await rowById(env, id))!, await photosFor(env, id));
 }
 
+/** Sent back with a note: a new home stays off the site, and an edit leaves the live version as it is. */
 export async function rejectListing(env: Env, actor: Actor, id: string, note: string) {
   assertHumanAdmin(actor);
-  if (!note.trim()) throw new HttpError(400, 'invalid_input', 'Say what needs fixing');
+  note = note.trim().slice(0, 1000);
+  if (!note) throw new HttpError(400, 'invalid_input', 'Say what needs fixing');
   const row = await rowById(env, id);
   if (!row) throw new HttpError(404, 'not_found', 'Listing not found');
-  if (row.status !== 'submitted') throw new HttpError(409, 'bad_state', `Only a submitted listing can be rejected (this one is ${row.status})`);
-  await env.DB.prepare("UPDATE listings SET status = 'rejected', review_note = ?, updated_at = ? WHERE id = ?").bind(note.slice(0, 1000), now(), id).run();
-  await audit(env, actor, 'reject', id, { note });
+  const edited = isApproved(row) && row.edit_state === 'waiting';
+  if (row.status !== 'submitted' && !edited) throw new HttpError(409, 'bad_state', `Only a home that waits for review can be sent back (this one is ${row.status})`);
+  const res = await env.DB.prepare(`UPDATE listings SET ${edited ? "edit_state = 'sent_back'" : "status = 'rejected'"}, review_note = ?, updated_at = ? WHERE id = ? AND status = ? AND edit_state IS ?`)
+    .bind(note, now(), id, row.status, row.edit_state)
+    .run();
+  if (!res.meta.changes) throw new HttpError(409, 'conflict', 'This home changed in the meantime. Reload the queue.');
+  await audit(env, actor, edited ? 'send_back_edit' : 'reject', id, { note });
   return ownerView((await rowById(env, id))!, await photosFor(env, id));
 }
 

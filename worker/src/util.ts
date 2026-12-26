@@ -27,6 +27,14 @@ export function mergeData(base: Record<string, any>, patch: Record<string, any>)
   return out;
 }
 
+/** A search over several columns, any of which may contain the words. Without words everything matches. */
+export function likeAny(columns: string[], q?: string) {
+  const words = q?.trim().slice(0, 80);
+  if (!words) return { sql: '1 = 1', args: [] as string[] };
+  const like = `%${words.replace(/[%_\\]/g, (c) => '\\' + c)}%`;
+  return { sql: `(${columns.map((c) => `${c} LIKE ? ESCAPE '\\'`).join(' OR ')})`, args: columns.map(() => like) };
+}
+
 export function b64url(buf: ArrayBuffer | Uint8Array) {
   const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   let s = '';

@@ -112,7 +112,7 @@ describe('owner preview and full listing page', () => {
 });
 
 describe('housekeeping', () => {
-  it('tick pauses a live listing nobody confirmed for 37 days; the owner re-opens it in one tap', async () => {
+  it('the daily check reports a home nobody confirmed and leaves it live', async () => {
     const f = await user('friend@example.com');
     const admin = await user('admin@example.com');
     const fresh = await completeListing(f.cookie);
@@ -121,16 +121,19 @@ describe('housekeeping', () => {
       await api(f.cookie, 'POST', `/api/listings/${id}/submit`);
       await approve(admin.cookie, id);
     }
-    await E.DB.prepare('UPDATE listings SET last_confirmed_at = ? WHERE id = ?').bind(new Date(Date.now() - 38 * 86400000).toISOString(), stale).run();
+    expect((await api(admin.cookie, 'GET', '/api/admin/check')).json).toEqual({ lastRun: null, overdue: [] });
+    const since = new Date(Date.now() - 60 * 86400000).toISOString();
+    await E.DB.prepare('UPDATE listings SET last_confirmed_at = ? WHERE id = ?').bind(since, stale).run();
     const t = await api(null, 'POST', '/api/tick', undefined, { Authorization: 'Bearer test-tick-secret' });
-    expect(t.json.paused).toHaveLength(1);
-    expect((await api(f.cookie, 'GET', `/api/listings/${stale}`)).json.status).toBe('paused');
-    expect((await api(f.cookie, 'GET', `/api/listings/${fresh}`)).json.status).toBe('published');
-    expect((await api(null, 'GET', '/api/public/listings')).json.results).toHaveLength(1);
-    expect((await api(f.cookie, 'POST', `/api/listings/${stale}/availability`, { to: 'available' })).json.status).toBe('published');
+    expect(t.json.confirmDue.map((x: any) => x.title)).toEqual(['Another flat for rent here']);
+    expect(JSON.stringify(t.json)).not.toContain('@'); // it goes to a GitHub job: no owner's address
+    expect((await api(f.cookie, 'GET', `/api/listings/${stale}`)).json.status).toBe('published');
     expect((await api(null, 'GET', '/api/public/listings')).json.results).toHaveLength(2);
-    // running the tick again changes nothing
-    expect((await api(null, 'POST', '/api/tick', undefined, { Authorization: 'Bearer test-tick-secret' })).json.paused).toEqual([]);
+    const seen = (await api(admin.cookie, 'GET', '/api/admin/check')).json;
+    expect(Date.parse(seen.lastRun)).toBeGreaterThan(Date.now() - 60000);
+    expect(seen.overdue).toEqual([expect.objectContaining({ id: stale, title: 'Another flat for rent here', email: 'friend@example.com', since })]);
+    await api(f.cookie, 'POST', `/api/listings/${stale}/confirm`);
+    expect((await api(admin.cookie, 'GET', '/api/admin/check')).json.overdue).toEqual([]);
   });
 
   it('two uploads racing for the last slot cannot both take it; an unknown photo id leaves a live listing live', async () => {
@@ -141,9 +144,9 @@ describe('housekeeping', () => {
     await approve(admin.cookie, id);
     // approval and its audit row land together
     expect((await E.DB.prepare("SELECT COUNT(*) AS n FROM audit WHERE action = 'approve' AND listing_id = ?").bind(id).first<{ n: number }>())?.n).toBe(1);
-    // a retag of a photo that does not exist is a 404 and does not unpublish
+    // a retag of a photo that does not exist is a 404 and starts no review
     expect((await api(f.cookie, 'PATCH', `/api/listings/${id}/photos/not-a-photo`, { room: 'kitchen' })).status).toBe(404);
-    expect((await api(f.cookie, 'GET', `/api/listings/${id}`)).json.status).toBe('published');
+    expect((await api(f.cookie, 'GET', `/api/listings/${id}`)).json.edit).toBeNull();
     // only one slot left for this owner
     const left = 1;
     const used = (await E.DB.prepare("SELECT COUNT(*) AS n FROM audit WHERE action = 'add_photo' AND actor_id = ?").bind(f.actor.id).first<{ n: number }>())!.n;

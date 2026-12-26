@@ -6,6 +6,7 @@ URL: `https://easymylease.in/mcp` (streamable HTTP, stateless). Sign-in is OAuth
 
 ## Never possible through MCP
 - Publishing or approving a listing. Approval is web-only and needs a signed-in admin (`assertHumanAdmin`), and is bound to the exact revision the admin was looking at: if the owner changes anything meanwhile, approval is refused. There is no such tool, and the service refuses an MCP-origin actor even if one were added.
+- Anything else an admin does: reading all homes or people, taking a home down, blocking, naming admins, the history. An assistant connected by an admin gets none of it, only `usage_report`.
 - Posting to a portal, sending a message, or contacting a tenant. No such tool exists.
 - Reading another owner's drafts or private fields (owner phone, flat number, notes).
 
@@ -24,10 +25,10 @@ The server asks for both, and the approval page lets you untick `mcp:write`. Cla
 | `check_listing` | read | What is still missing before submit |
 | `suggest_rent` | read | Range from EML listings (live and rented) in the same city and BHK; says how many comparables; no market scraping |
 | `usage_report` | read, admin | Free-tier use, account-wide |
-| `create_listing_draft` | write | Private draft. Invite-only for now |
-| `update_listing` | write | Rent, deposit, available-from are instant on a live listing; other edits send it back to review |
-| `add_photo` / `delete_photo` | write | Base64 or https URL; 2 MB max; JPEG, PNG or WebP; 25 per listing |
-| `submit_listing_for_review` | write | Fails with the missing fields if incomplete |
+| `create_listing_draft` | write | Private draft |
+| `update_listing` | write | On an approved listing, rent, deposit, negotiable and available-from are instant. Any other edit waits for an admin beside the live version, which stays as it is |
+| `add_photo` / `delete_photo` | write | Base64 or https URL; 2 MB max; JPEG, PNG or WebP; 25 per listing. On an approved listing the change waits like an edit |
+| `submit_listing_for_review` | write | Fails with the missing fields if incomplete. Also sends an edit again that came back with a note |
 | `set_availability` | write | Pause, mark rented, re-open a previously approved listing |
 | `confirm_still_available` | write | Answers the 30-day check |
 | `archive_listing` | write | Removes it from view |

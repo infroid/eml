@@ -7,7 +7,6 @@
   "vars": {
     "BASE_URL": "https://eml.test",
     "ADMIN_EMAILS": "admin@example.com",
-    "ALLOWED_EMAILS": "friend@example.com",
     "ENVIRONMENT": "test",
     "SESSION_SECRET": "test-session-secret-test-session-secret",
     "TICK_SECRET": "test-tick-secret",

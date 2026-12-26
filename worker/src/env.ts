@@ -8,7 +8,6 @@ export interface Env {
   OAUTH_PROVIDER: OAuthHelpers;
   BASE_URL: string;
   ADMIN_EMAILS: string;
-  ALLOWED_EMAILS: string;
   ENVIRONMENT: string; // production | development | test
   SESSION_SECRET: string;
   TICK_SECRET: string;
@@ -19,14 +18,15 @@ export interface Env {
 }
 
 export type Via = 'web' | 'mcp';
+/** Everyone with an account is a member. `broker` is only a value until brokers are built (docs/ai-native-plan.md, step 5). */
+export type Role = 'member' | 'broker' | 'admin';
 
 /** Who is acting, and through which door. Every permission check takes one of these. */
 export interface Actor {
   id: string;
   email: string;
   name: string | null;
-  role: 'owner' | 'admin';
-  canList: boolean;
+  role: Role;
   via: Via;
 }
 

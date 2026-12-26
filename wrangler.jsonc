@@ -12,7 +12,6 @@
   "vars": {
     "BASE_URL": "https://easymylease.in",
     "ADMIN_EMAILS": "raiaman15@gmail.com",
-    "ALLOWED_EMAILS": "",
     "ENVIRONMENT": "production"
   },
   "d1_databases": [
@@ -27,7 +26,6 @@
       "vars": {
         "BASE_URL": "https://preview.invalid",
         "ADMIN_EMAILS": "raiaman15@gmail.com",
-        "ALLOWED_EMAILS": "",
         "ENVIRONMENT": "preview"
       },
       "d1_databases": [

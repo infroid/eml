@@ -1,9 +1,10 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { type DoorState, door } from '../../design/draw';
 import { areaOf, coinKey, inr, monthlyOf, perSqft, plural, sqft } from '../../design/html';
 import { FairRent } from './FairRent';
-import { type Me, api } from './api';
-import { Button, CoinPile, Door, DoorsSkeleton, EmptyState, MoneyField, Notice, TextField, Toast, useToast } from './ui';
+import { api } from './api';
+import { Button, CoinPile, Dialog, Door, DoorsSkeleton, EmptyState, MoneyField, Notice, TextField, Toast, useToast } from './ui';
 
 const MISSING: Record<string, string> = {
   title: 'a headline', summary: 'one line about it', description: 'a description', 'location.city': 'the city', 'location.locality': 'the area', 'unit.configuration': 'the size', 'unit.bedrooms': 'the number of bedrooms',
@@ -28,14 +29,16 @@ const STATE: Record<string, [DoorState, string, string]> = {
 const count = (items: any[]) => Object.entries(STATE).map(([k, [, , words]]) => [items.filter((l) => l.status === k).length, words] as const).filter(([n]) => n).map(([n, words]) => `${n} ${words}`).join(', ');
 const headline = (open: number) => (open === 0 ? 'No door is open' : open === 1 ? 'One door is open' : `${open} doors are open`);
 
+/** A change waits beside the approved version. */
+const change = (l: any) => l.edit && <>{l.edit === 'waiting' ? 'We are reading ' : 'We sent back '}<a class="eml-link" href={`/l/${l.slug}/preview`}>your change</a>. {l.status === 'published' ? 'Tenants see the earlier version until it is approved.' : ''}</>;
 const line = (l: any) => ({
   draft: l.missing.length ? `Still needs ${missingWords(l.missing)}.` : 'Ready to send for review.',
   submitted: 'It opens once we have read it.',
-  published: `Tenants can see it. ${plural(l.photos.length, 'photo')}.`,
-  rejected: '',
-  paused: 'Off the site until you open it again.',
-  rented: 'It is off the site.',
-} as Record<string, string>)[l.status];
+  published: change(l) || `Tenants can see it. ${plural(l.photos.length, 'photo')}.`,
+  rejected: l.publishedAt ? 'We took it off the site. Fix it and send it again.' : '',
+  paused: <>Off the site until you open it again. {change(l)}</>,
+  rented: <>It is off the site. {change(l)}</>,
+} as Record<string, ComponentChildren>)[l.status];
 
 /** Rent, deposit and date of a live home: the three things that change at once, without a new review. */
 function Terms({ l, onSaved, onError }: { l: any; onSaved: (text: string, undo?: () => Promise<unknown>) => Promise<unknown>; onError: (m: string) => void }) {
@@ -88,12 +91,13 @@ function Terms({ l, onSaved, onError }: { l: any; onSaved: (text: string, undo?:
   );
 }
 
-export function Dashboard({ me }: { me: Me }) {
+export function Dashboard() {
   const [items, setItems] = useState<any[] | null>(null);
   const [err, setErr] = useState('');
   const toast = useToast();
   const [picked, setPicked] = useState('');
   const [busy, setBusy] = useState('');
+  const [drop, setDrop] = useState<any>(null);
   const load = () => api<any[]>('GET', '/api/listings').then(setItems).catch((e) => setErr(e.message));
   useEffect(() => void load(), []);
   const run = async (id: string, fn: () => Promise<unknown>, text: string, undo?: () => Promise<unknown>) => {
@@ -107,7 +111,6 @@ export function Dashboard({ me }: { me: Me }) {
     const back = l.status === 'published' ? 'available' : l.status;
     return run(l.id, () => post(to, l.updatedAt).then((r) => (done = r.updatedAt)), text, () => post(back, done));
   };
-  const canList = me.canList || me.role === 'admin';
   const live = items?.filter((l) => l.status === 'published') ?? [];
   const current = live.find((l) => l.id === picked) ?? live[0];
   const add = <Button size="lg" icon="plus" variant="primary" href="#/new">Add a home</Button>;
@@ -121,6 +124,7 @@ export function Dashboard({ me }: { me: Me }) {
     const edit = (label: string) => <Button size="sm" href={`#/edit/${l.id}`}>{label}</Button>;
     const preview = <Button size="sm" href={`/l/${l.slug}/preview`}>Preview</Button>;
     const off = !!busy;
+    const waits = l.edit && <>{edit(l.edit === 'waiting' ? 'Edit the change' : 'Fix and resend')}<Button size="sm" disabled={off} onClick={() => setDrop(l)}>Drop the change</Button></>;
     if (l.status === 'draft') return <>{edit(l.missing.length ? 'Finish draft' : 'Check and send')}{preview}</>;
     if (l.status === 'submitted') return <>{preview}{edit('Edit')}</>;
     if (l.status === 'rejected') return <>{edit('Fix and resend')}{preview}</>;
@@ -128,8 +132,8 @@ export function Dashboard({ me }: { me: Me }) {
       <Button size="sm" onClick={() => terms(l)}>Rent and dates</Button>
       <Button size="sm" href={`/l/${l.slug}`}>View</Button>
       <Button size="sm" disabled={off} onClick={() => move(l, 'paused', 'Paused. Tenants cannot see it now.')}>Pause</Button>
-      <Button size="sm" disabled={off} onClick={() => rented(l)}>Mark rented</Button></>);
-    return <>{l.publishedAt && <Button size="sm" disabled={off} onClick={() => move(l, 'available', 'Live again.')}>Open again</Button>}{edit('Edit')}{preview}</>;
+      <Button size="sm" disabled={off} onClick={() => rented(l)}>Mark rented</Button>{waits}</>);
+    return <>{l.publishedAt && <Button size="sm" disabled={off} onClick={() => move(l, 'available', 'Live again.')}>Open again</Button>}{waits || <>{edit('Edit')}{preview}</>}</>;
   };
 
   const cell = (l: any) => {
@@ -141,7 +145,7 @@ export function Dashboard({ me }: { me: Me }) {
         <div class="words"><p class="st">{words}</p><h2 class="eml-subheading">{l.title}</h2>
         <p>{[sqft(areaOf(l.unit ?? {})), monthly ? `${inr(monthly)} a month` : 'Rent not set'].filter(Boolean).join(', ')}</p>
         {line(l) && <p class="eml-soft">{line(l)}</p>}
-        {l.status === 'rejected' && l.reviewNote && <Notice tone="wrong" title="From the reviewer">{l.reviewNote}</Notice>}
+        {(l.status === 'rejected' || l.edit === 'sent_back') && l.reviewNote && <Notice tone="wrong" title="From the reviewer">{l.reviewNote}</Notice>}
         <div class="do">{actions(l)}</div></div>
       </article>
     );
@@ -150,9 +154,8 @@ export function Dashboard({ me }: { me: Me }) {
 
   return (
     <>
-      <div class="eml-head eml-intro"><div class="eml-stack tight"><h1 class="eml-title">{items?.length ? headline(live.length) : 'Your homes'}</h1><p class="eml-lead" role="status">{!items ? (err ? '' : 'Loading') : !items.length ? 'Nothing here yet.' : `${plural(items.length, 'home')}: ${items.length === 1 ? count(items).slice(2) : count(items)}.`}</p></div>{canList && !!items?.length && add}</div>
+      <div class="eml-head eml-intro"><div class="eml-stack tight"><h1 class="eml-title">{items?.length ? headline(live.length) : 'Your homes'}</h1><p class="eml-lead" role="status">{!items ? (err ? '' : 'Loading') : !items.length ? 'Nothing here yet.' : `${plural(items.length, 'home')}: ${items.length === 1 ? count(items).slice(2) : count(items)}.`}</p></div>{!!items?.length && add}</div>
       <div class="eml-stack">
-        {!canList && <Notice title="Listing is by invitation for now">You are signed in as {me.email}. Ask Aman to switch on your account.</Notice>}
         {err && <Notice tone="wrong" title="That did not work">{err}</Notice>}
         {due.map((l) => (
           <section class="eml-still" key={l.id}><div><h2 class="eml-subheading">Is {l.title} still free?</h2><p>You last told us 30 days ago or more. Tenants count on this.</p></div><div class="eml-row">
@@ -160,10 +163,12 @@ export function Dashboard({ me }: { me: Me }) {
             <Button variant="primary" disabled={!!busy} onClick={() => run(l.id, () => api('POST', `/api/listings/${l.id}/confirm`, {}), 'Thank you. We will ask again in 30 days.')}>Yes, still free</Button></div></section>
         ))}
         {!items && !err && <DoorsSkeleton />}
-        {items?.length === 0 && canList && <EmptyState art={door('planned')} title="Add your first home" action={add}>Three photos and a few details. We read it, and then its door opens to tenants.</EmptyState>}
+        {items?.length === 0 && <EmptyState art={door('planned')} title="Add your first home" action={add}>Three photos and a few details. We read it, and then its door opens to tenants.</EmptyState>}
         {!!items?.length && <div class={`eml-cells eml-doors${items.length === 1 ? ' one' : items.length > 4 ? ' many' : ''}`} style={`--cols:${Math.min(4, items.length)}`}>{items.map(cell)}</div>}
       </div>
       {current && <Terms l={current} onError={(m) => (setErr(m), window.scrollTo(0, 0), void load())} onSaved={(text, undo) => (setErr(''), toast.say(text, undo), load())} />}
+      {drop && <Dialog title="Drop the change?" onClose={() => setDrop(null)} actions={<><Button onClick={() => setDrop(null)}>Keep it</Button><Button variant="primary" onClick={() => (setDrop(null), void run(drop.id, () => api('DELETE', `/api/listings/${drop.id}/edit`), 'Dropped. The approved version stays.'))}>Drop the change</Button></>}>
+        <p>What you changed on {drop.title} is deleted, new photos included. The approved version stays as it is.</p></Dialog>}
       {toast.said && <Toast said={toast.said} onDone={toast.clear} onUndo={toast.said.undo && (() => { const undo = toast.said!.undo!; toast.clear(); run('undo', undo, 'Undone.'); })} />}
     </>
   );

@@ -4,15 +4,17 @@ import { clearSession, googleCallback, googleStart, requireActor, safeNext, sess
 import { type Actor, type Env, HttpError } from './env';
 import { mountOAuthUi } from './oauth-ui';
 import { configStatus } from './config';
-import { assertAdmin, assertHumanAdmin } from './permissions';
+import { assertAdmin } from './permissions';
 import { SearchFilters } from './schemas';
+import { allHomes, dailyCheck, history, takeDown } from './services/admin';
 import * as L from './services/listings';
 import { addPhoto, deletePhoto, readPhoto, updatePhoto } from './services/photos';
 import { tick } from './services/tick';
 import { checkUsage } from './services/usage';
 import { safeEqual } from './util';
-import { listUsers, setCanList, upsertUser } from './services/users';
+import { listUsers, setBlocked, setRole, upsertUser } from './services/users';
 import { browsePage, listingPage, messagePage, notFoundPage } from './views';
+import SITE from '../../site/site.config.json';
 
 export const app = new Hono<{ Bindings: Env }>();
 
@@ -68,7 +70,14 @@ app.get('/auth/google', (c) => {
   }
   return googleStart(c, c.env, safeNext(c.req.query('next')));
 });
-app.get('/auth/google/callback', (c) => googleCallback(c, c.env));
+app.get('/auth/google/callback', async (c) => {
+  try {
+    return await googleCallback(c, c.env);
+  } catch (e) {
+    if (e instanceof HttpError && e.code === 'blocked') return c.html(messagePage('This account is blocked', `Its homes are off the site. If you think this is a mistake, write to ${SITE.contactEmail}.`), 403);
+    throw e;
+  }
+});
 app.post('/auth/logout', (c) => (clearSession(c), c.json({ ok: true })));
 // Local development only: sign in as anyone without Google. Disabled everywhere else.
 app.get('/auth/dev', async (c) => {
@@ -83,7 +92,7 @@ mountOAuthUi(app);
 
 app.get('/api/me', async (c) => {
   const a = await sessionActor(c, c.env);
-  return c.json(a ? { signedIn: true, id: a.id, email: a.email, name: a.name, role: a.role, canList: a.canList } : { signedIn: false });
+  return c.json(a ? { signedIn: true, id: a.id, email: a.email, name: a.name, role: a.role } : { signedIn: false });
 });
 
 // Setup check: shows what is configured (yes/no only, never values). Open it after a deploy.
@@ -143,15 +152,15 @@ app.get('/l/:slug', (c) =>
   }),
 );
 
-// The owner's private look at a listing that is not live (draft, in review, paused, rented). Never cached or indexed.
+// The owner's private look at a listing that is not live (draft, in review, paused, rented), or at an edit that waits. Never cached or indexed.
 app.get('/l/:slug/preview', async (c) => {
   c.header('Cache-Control', 'private, no-store');
   c.header('X-Robots-Tag', 'noindex');
   const actor = await sessionActor(c, c.env);
   if (!actor) return c.redirect(`/auth/google?next=${encodeURIComponent(new URL(c.req.url).pathname)}`);
   try {
-    const { listing, status } = await L.getPreview(c.env, actor, c.req.param('slug'));
-    return c.html(listingPage(listing, c.env.BASE_URL, status));
+    const { listing, status, edited } = await L.getPreview(c.env, actor, c.req.param('slug'));
+    return c.html(listingPage(listing, c.env.BASE_URL, status, edited));
   } catch (e) {
     if (e instanceof HttpError && e.status === 404) return c.html(notFoundPage(), 404);
     throw e;
@@ -178,6 +187,7 @@ app.post('/api/listings', async (c) => c.json(await L.createListing(c.env, await
 app.get('/api/listings/:id', async (c) => c.json(await L.getOwnerListing(c.env, await actorOr401(c), c.req.param('id'))));
 app.patch('/api/listings/:id', async (c) => c.json(await L.updateListing(c.env, await actorOr401(c), c.req.param('id'), await c.req.json().catch(() => null), c.req.query('revision'))));
 app.delete('/api/listings/:id', async (c) => c.json(await L.archiveListing(c.env, await actorOr401(c), c.req.param('id'))));
+app.delete('/api/listings/:id/edit', async (c) => c.json(await L.discardEdit(c.env, await actorOr401(c), c.req.param('id'))));
 app.post('/api/listings/:id/submit', async (c) => c.json(await L.submitListing(c.env, await actorOr401(c), c.req.param('id'))));
 app.post('/api/listings/:id/confirm', async (c) => c.json(await L.confirmStillAvailable(c.env, await actorOr401(c), c.req.param('id'))));
 app.post('/api/listings/:id/availability', async (c) => {
@@ -206,6 +216,7 @@ app.get('/api/suggest-rent', async (c) => {
 });
 
 // ---- admin (web only) ----
+const page = (v: string | undefined) => Math.min(1000, Math.max(1, Math.floor(Number(v)) || 1));
 app.get('/api/admin/queue', async (c) => c.json(await L.reviewQueue(c.env, await actorOr401(c))));
 app.post('/api/admin/listings/:id/approve', async (c) => {
   const b = await bodyObject(c);
@@ -215,16 +226,26 @@ app.post('/api/admin/listings/:id/reject', async (c) => {
   const b = await bodyObject(c);
   return c.json(await L.rejectListing(c.env, await actorOr401(c), c.req.param('id'), String(b.note ?? '')));
 });
-app.get('/api/admin/users', async (c) => {
-  assertHumanAdmin(await actorOr401(c));
-  return c.json(await listUsers(c.env));
-});
-app.post('/api/admin/users/:id/can-list', async (c) => {
-  assertHumanAdmin(await actorOr401(c));
+app.post('/api/admin/listings/:id/take-down', async (c) => {
   const b = await bodyObject(c);
-  if (!(await setCanList(c.env, c.req.param('id'), b.value !== false))) throw new HttpError(404, 'not_found', 'User not found');
-  return c.json({ ok: true });
+  return c.json(await takeDown(c.env, await actorOr401(c), c.req.param('id'), String(b.reason ?? '')));
 });
+app.get('/api/admin/listings', async (c) => c.json(await allHomes(c.env, await actorOr401(c), { q: c.req.query('q'), page: page(c.req.query('page')) })));
+app.get('/api/admin/users', async (c) => c.json(await listUsers(c.env, await actorOr401(c), { q: c.req.query('q'), page: page(c.req.query('page')) })));
+app.post('/api/admin/users/:id/blocked', async (c) => {
+  const actor = await actorOr401(c);
+  const b = await bodyObject(c);
+  if (typeof b.value !== 'boolean') throw new HttpError(400, 'invalid_input', 'value must be true or false');
+  return c.json(await setBlocked(c.env, actor, c.req.param('id'), b.value));
+});
+app.post('/api/admin/users/:id/role', async (c) => {
+  const actor = await actorOr401(c);
+  const b = await bodyObject(c);
+  if (b.role !== 'admin' && b.role !== 'member') throw new HttpError(400, 'invalid_input', 'role must be admin or member');
+  return c.json(await setRole(c.env, actor, c.req.param('id'), b.role));
+});
+app.get('/api/admin/history', async (c) => c.json(await history(c.env, await actorOr401(c), Number(c.req.query('before')) || undefined)));
+app.get('/api/admin/check', async (c) => c.json(await dailyCheck(c.env, await actorOr401(c))));
 app.get('/api/admin/usage', async (c) => {
   assertAdmin(await actorOr401(c));
   return c.json(await checkUsage(c.env));
