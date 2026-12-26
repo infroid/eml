@@ -333,7 +333,7 @@ function privacyPage() {
   const mail = D.link(SITE.contactEmail, `mailto:${SITE.contactEmail}`);
   const sections = [
     ['Browsing', ['You can browse listings without an account.', 'We do not run ads or advertising trackers.', 'Homes you save are kept in your browser only. We do not see them.', 'Pages load fonts from Google Fonts, maps from Google Maps and videos from YouTube, so Google receives your IP address when they load.', `The maps are Google’s: ${D.link('their terms', 'https://maps.google.com/help/terms_maps/', 'rel="noopener"')} and ${D.link('privacy policy', 'https://policies.google.com/privacy', 'rel="noopener"')} apply when you use one. The map in search loads only when you open it. We count how many times a day it is opened, not by whom.`]],
-    ['Signing in with Google', ['We receive your name, e-mail address and basic Google profile. We store only your name and e-mail address, with your account role and sign-in times.', 'We use them only to sign you in, show who owns a listing or takes part in an agreement, and run your account.', 'We do not get your Google password, Gmail, contacts or files.', 'We do not sell Google data, use it for ads or share it, except with the hosting provider below or if the law requires it.']],
+    ['Signing in with Google', ['We receive your name, e-mail address and basic Google profile. We store only your name and e-mail address, with your account role and sign-in times.', 'We use them only to sign you in, show who owns a listing or takes part in an agreement, and run your account.', 'We do not get your Google password, Gmail, contacts or files.', 'We do not sell Google data, use it for ads or share it, except with the hosting and message providers named below or if the law requires it.']],
     ['Listing a property', ['We store the details and photos you add. Approved listings are public.', 'Your phone number is public only if you choose to publish it. Flat number and private notes are not shown publicly.', 'If you put your home on the map, its pin is public once the listing is approved. You can have it shown as an area of about 300 metres instead: then only you and the person who reviews it see the exact place.', '“Go to where I am now” asks your browser for your location only when you press it. It moves the map; nothing is kept unless you put the pin there.', 'We keep a log of actions on listings and accounts, such as edits, approvals, a new role or a block.']],
     ['Asking for a home and making an agreement', [
       'If you ask to visit or rent a home, or let one, we ask for what the agreement and its registration need: name, age, gender, mobile number, PAN and address, and an email address if you like. Tenants also give their work, police station and the name, age and relation of one family member. Please tell that person.',
@@ -350,6 +350,13 @@ function privacyPage() {
       'One step can be an email from the owner to the society’s office. We fill in the flat, the dates, the tenants’ names and the registration number. The owner reads it and sends it from their own mail app; we do not send it. The tenants see where it goes and what it says about them.',
       'A request that comes to nothing is deleted after 30 days, unless a payment was written down in it. A registered agreement stays for its owner and tenants. If the owner removes one of its papers, the file is deleted, and a line stays that says who removed it, when and why. To have the rest deleted you can write to us.',
     ]],
+    ['Messages', [
+      'We may email you when something in a request, an agreement or a listing of yours waits for you. It is a short line, the title of the home and a link: no other person’s name, no phone number and no amount. You can switch these emails off in the app.',
+      'We write on WhatsApp only after you tick the box for it yourself, to the mobile number in your details. Untick the box or delete your details, and it stops.',
+      'If somebody adds your email address as a tenant, you may get one email about it.',
+      'Emails go out through Resend and WhatsApp messages through Meta. They receive your address or number and the message, may handle them outside India, and only for this. We do not send advertising.',
+      'We note which kind of message went out and whether it failed, without your address or number, for 90 days.',
+    ]],
     ['Using an AI app', [
       'An AI app can search the open homes without an account. We do not store what it looks for.',
       'If you sign in from an app such as Claude, it can read, draft and change your own listings and their steps for moving in, within the access you approve. It cannot open an agreement. That app then handles the data under its own policy.',
@@ -365,7 +372,7 @@ function privacyPage() {
     description: `What ${SITE.name} collects, why, and how to have it deleted.`,
     path: 'privacy/',
     depth: 1,
-    body: `<article class="eml-wrap"><div class="eml-legal"><div class="eml-intro"><h1 class="eml-title">Privacy policy</h1><p class="eml-lead">Updated 26 December 2026</p></div>
+    body: `<article class="eml-wrap"><div class="eml-legal"><div class="eml-intro"><h1 class="eml-title">Privacy policy</h1><p class="eml-lead">Updated 27 December 2026</p></div>
 ${sections.map(([h, items]) => `<h2 class="eml-heading">${h}</h2><ul class="eml-list">${items.map((t) => `<li>${t}</li>`).join('')}</ul>`).join('\n')}</div></article>`,
   });
 }

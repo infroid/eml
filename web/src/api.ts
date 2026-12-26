@@ -31,4 +31,4 @@ export function youtubeId(input: string): string | null {
   return m ? m[1] : null;
 }
 
-export interface Me { signedIn: boolean; id?: string; email?: string; name?: string; role?: 'member' | 'broker' | 'admin'; /** Google's map is switched on. */ map?: boolean }
+export interface Me { signedIn: boolean; id?: string; email?: string; name?: string; role?: 'member' | 'broker' | 'admin'; /** Google's map is switched on. */ map?: boolean; /** Which kinds of message are switched on. */ messages?: { email: boolean; whatsapp: boolean } }

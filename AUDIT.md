@@ -117,7 +117,7 @@ registered ──► living there ──► leaving ──► handed over ──
 
 ## Telling people when it is their turn
 
-**Decided (Aman, 26 December): build the provision for email and WhatsApp, and leave both off** until EaseMyLease has money and makes a profit. Until then people see what waits for them when they sign in. Being built in "Prepare email and WhatsApp messages".
+**Decided (Aman, 26 December): build the provision for email and WhatsApp, and leave both off** until EaseMyLease has money and makes a profit. Until then people see what waits for them when they sign in. Both are built and off: [how they work, what they cost, how to switch them on](docs/messages.md).
 
 - **The 9 handoffs that need a message:** visit asked, visit answered, co-tenant added, request sent, chosen, draft ready, everybody agreed, handed to the broker, registered.
 - *Suggestion until then:* a "Tell them" button after each step. It opens the phone's own share menu with a short line and the link, and the person sends it themselves. The app sends nothing and needs no new account.
