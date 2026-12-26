@@ -6,7 +6,7 @@ import { gapWords, wrongFields } from './words';
 
 type F = Record<string, any>;
 export const STATES = ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir', 'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal'];
-const GENDERS: [string, string][] = [['female', 'Female'], ['male', 'Male'], ['other', 'Other']];
+export const GENDERS: [string, string][] = [['female', 'Female'], ['male', 'Male'], ['other', 'Other']];
 
 /** Leaves out what is empty and turns the number fields into numbers: the server takes no empty text. */
 export function filled(o: F, numbers: string[] = []): F | undefined {
@@ -17,18 +17,19 @@ export function filled(o: F, numbers: string[] = []): F | undefined {
   return out.length ? Object.fromEntries(out) : undefined;
 }
 
-function AddressFields({ at, value, onValue, wrong, police }: { at: string; value: F; onValue: (v: F) => void; wrong: Record<string, string>; police: boolean }) {
+/** `police`: whether the police station has to be named. Left out, it is not asked for. */
+export function AddressFields({ at, value, onValue, wrong, police }: { at: string; value: F; onValue: (v: F) => void; wrong: Record<string, string>; police?: boolean }) {
   const f = (k: string) => ({ value: value[k] ?? '', onValue: (v: string) => onValue({ ...value, [k]: v }), error: wrong[`${at}.${k}`] });
   return (
     <div class="eml-form"><div class="full"><TextField label="House, street and area" autocomplete={at === 'home' ? 'street-address' : 'off'} {...f('line')} /></div>
       <TextField label="City or village" {...f('city')} /><TextField label="Taluka" note="Optional" {...f('taluka')} /><TextField label="District" {...f('district')} /><TextField label="State" list={STATES} {...f('state')} />
-      <TextField label="Pin code" inputMode="numeric" maxLength={6} {...f('pincode')} /><TextField label="Police station" note={police ? undefined : 'Only for tenants'} hint="The one nearest to this address" {...f('policeStation')} /></div>
+      <TextField label="Pin code" inputMode="numeric" maxLength={6} {...f('pincode')} />{police !== undefined && <TextField label="Police station" note={police ? undefined : 'Only for tenants'} hint="The one nearest to this address" {...f('policeStation')} />}</div>
   );
 }
 
 const TOLD: Record<string, string> = {
-  owner: 'The tenants read your name, age, address and mobile number in the draft, with most of your PAN hidden.',
-  tenant: 'The owner sees your name, age, work and mobile number once you send a request. Your address is in the draft, with most of your PAN hidden.',
+  owner: 'The tenants read your name, age, address, mobile number and email in the draft, with most of your PAN hidden.',
+  tenant: 'The owner sees your name, age, work and mobile number once you send a request. Your address and email are in the draft, with most of your PAN hidden.',
 };
 
 /** What an agreement needs to know about you. `as` is what you are in the agreement you came from, `back` leads to it. `name` is the one on the account. */
@@ -85,7 +86,8 @@ export function MyDetails({ as, back, name }: { as?: 'owner' | 'tenant'; back?: 
           <Choice label="Gender" options={GENDERS} value={f.gender ?? ''} onValue={(gender) => setF({ ...f, gender })} />
           <div class="eml-form"><TextField label="Mobile number linked to your Aadhaar" type="tel" inputMode="tel" autocomplete="tel-national" placeholder="9800000000" hint="The code for signing comes to this number." {...text('phone')} />
             {!f.noPan && <TextField label="PAN" autocomplete="off" maxLength={10} placeholder="ABCDE1234F" {...text('pan')} />}</div>
-          <Checkbox label="I have no PAN" checked={!!f.noPan} onValue={(noPan) => setF({ ...f, noPan })} /></>)}
+          <Checkbox label="I have no PAN" checked={!!f.noPan} onValue={(noPan) => setF({ ...f, noPan })} />
+          <TextField label="Email for notices" note="Optional" type="email" autocomplete="email" hint="It stands in the agreement, so the other side can write to you there." {...text('email')} /></>)}
         {group('Your permanent address', '', <><AddressFields at="home" police={as !== 'owner'} value={f.home} wrong={wrong} onValue={(home) => setF({ ...f, home })} />
           {as !== 'owner' && <Checkbox label="I live somewhere else now" hint="The police form asks where you lived before you move in." checked={elsewhere} onValue={setElsewhere} />}
           {as !== 'owner' && elsewhere && <div class="eml-stack"><h3 class="eml-subheading">Where you live now</h3><AddressFields at="now" police value={f.now} wrong={wrong} onValue={(now) => setF({ ...f, now })} /></div>}</>)}
