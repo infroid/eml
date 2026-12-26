@@ -9,16 +9,48 @@ Checked 26 December 2026. Not legal advice. A property lawyer should read the wo
 | Ask | Tenant | On a live home: asks for a visit (optional), adds co-tenants by email, fills in their own details, sends the request |
 | Join | Co-tenant | Signs in, says yes or no, fills in their own details. Nobody types them for somebody else |
 | Choose | Owner | Sees every request side by side and chooses one group. The others wait |
-| Write | Owner | Gets the agreement filled in from the home, the last agreement on it and everybody's details, and corrects what is off. Adds joint owners or who signs for them, and the witnesses. What was paid of the deposit comes from the [record of payments](#the-record-of-payments) |
-| Agree | Tenants | Read the draft and agree, or ask for a change. Any change to the words means that everybody reads it again |
+| Write | Owner | Gets the agreement filled in from the home, the last agreement on it and everybody's details, and corrects what is off. Adds joint owners or who signs for them, and the witnesses. Picks who registers it and who does the [police verification](#registration-and-police-verification-are-two-services): a partner broker, two of them, or the owner. What was paid of the deposit comes from the [record of payments](#the-record-of-payments) |
+| Agree | Tenants | Read the draft and who does what for which fee, and agree, or ask for a change. Any change to the words, to a broker or to a fee means that everybody reads it again |
 | Sign and register | Partner broker, or the owner | Gets the steps for that state, the words everybody agreed to and every field in one place, then adds the signed papers with their number |
+| Tell the police | A partner broker, or the owner | Gets what the police ask for, then adds their report. It starts when the agreement is registered and can take longer |
 | Keep | Owner and tenants | Open the papers here, and keep one [record of payments](#the-record-of-payments) together. The home is marked rented, and the other requests end |
 
 An agreement made elsewhere can be added too (Agreements > Add one you already have). Its tenants open the papers once they have signed in and said yes.
 
 Nothing is sent to anybody. People see what waits for them when they sign in.
 
-Code: `worker/src/services/` (`rentals.ts` the steps, `law.ts` what each state changes, `draft.ts` the words and the checks, `deposit.ts` the record of payments, `details.ts`, `papers.ts`, `seal.ts` the encryption), who may see what in `partIn` in `permissions.ts`, screens in `web/src/Rental*.tsx`. Admins and AI assistants have no part in it.
+Code: `worker/src/services/` (`rentals.ts` the steps, `law.ts` what each state changes, `draft.ts` the words and the checks, `deposit.ts` the record of payments, `police.ts` the police verification, `fees.ts` what partners ask for, `details.ts`, `papers.ts`, `seal.ts` the encryption), who may see what in `partIn` in `permissions.ts`, screens in `web/src/Rental*.tsx`. Admins and AI assistants have no part in it.
+
+## Registration and police verification are two services
+
+Decided by Aman, 26 December 2026. One broker can do both, two brokers can do one each, or the owner does either.
+
+```text
+everybody agreed ──► registration ──► agreement and number are here ──► police verification ──► report is here
+                     sees everything,  access ends                      sees no PAN, rent       access ends
+                     PAN included                                       or deposit
+```
+
+| | Registration | Police verification |
+| --- | --- | --- |
+| Opens | When the owner hands it over | When the agreement is registered and every tenant has said yes to that person |
+| Sees | The agreement, every field with PAN, and the papers | Home, dates, owner, tenants with work, addresses and family member, and the police report. No PAN, rent, deposit, payments or other papers |
+| Adds | The signed agreement and what comes with it | The police report only |
+| Ends | "It is registered", sent back, or taken back | "It is done" with a report, given back with a note, or somebody else is picked |
+
+- **Tenants say yes to a person, not to a service.** The draft names both brokers and their fees, so agreeing to it is the yes. If the owner picks somebody else after registration, each tenant is asked again, and that person sees nothing before.
+- **Fees:** an admin writes down what a partner said, under Waiting > People > Services and fees: a fee for each service, one for both, and what it includes. The owner sees it when picking, the tenants with the draft. A running agreement keeps the fee it started with. No money goes through the app. Fees of real partners live in the app, never in this repo.
+- **Outside Maharashtra, whoever only registers does not get what only the police ask for** (work, previous address, family member, police station). In Maharashtra the state's own form asks for it.
+- **An agreement added from elsewhere** has nobody named. The owner picks somebody, or adds the report under Papers.
+
+### What the police ask for
+
+Read 26 December 2026. The police sites themselves could not be opened from here, so these are blogs of rental services, and they do not agree with each other. Ask the police station before relying on it.
+
+- **Online registration in Pune sends the tenant's details to the police by itself** and gives a police information report ([RoomPin](https://roompin.in/rent-agreement-pune.html), [eRentAgreement](https://erentagreement.com/blog/police-verification-rent-agreement-maharashtra-2027)). The police still point owners to their own form, and both RoomPin and [Cohousy](https://cohousy.com/blog/tenant-police-verification-pune) advise to file it too. So the app keeps the step, and takes either paper as the report.
+- **Pune city** uses the [citizen portal](https://citizen.mahapolice.gov.in/Citizen/MH/index.aspx) of the state's police. **Pimpri-Chinchwad**, which covers Hinjewadi and Wakad, has a form of its own ([RoomPin](https://roompin.in/rent-agreement-pune.html)).
+- **They ask for** the owner, the flat, the dates, the tenant with workplace and two people who know the tenant. Pimpri-Chinchwad also wants a photo of the owner, a photo and an ID of the tenant, and a code sent to the owner's mobile ([Cohousy](https://cohousy.com/blog/tenant-police-verification-pune)). We keep no photos and no IDs: the broker asks for them directly.
+- **What comes back** differs: a certificate to download in Pimpri-Chinchwad, an acknowledgement in Pune city ([Cohousy](https://cohousy.com/blog/tenant-police-verification-pune)).
 
 ## The record of payments
 
@@ -53,7 +85,7 @@ Limits: one tenant's yes counts for all tenants, and the record shows whose it w
 The main duties of the Digital Personal Data Protection Act and its Rules apply from May 2027: a clear notice and consent, security with encryption and access logs, deletion when the purpose ends, notice of a breach ([Taxmann](https://www.taxmann.com/post/blog/analysis-indias-dpdp-act-and-rules/)). Built in now:
 
 - Consent with a tick, and what each person will see said beside the form.
-- Details, terms and papers encrypted with `DATA_KEY` before they reach D1 or KV. PAN shown as `ABCXXXXXXF` to everybody but the person who registers.
+- Details, terms and papers encrypted with `DATA_KEY` before they reach D1 or KV. PAN shown as `ABCXXXXXXF` to everybody but the person who registers, and not at all to whoever does the police verification.
 - Every opening of a paper or of the field sheet is in the history.
 - A person deletes their own details. A request that came to nothing is deleted after 30 days, with its papers, unless a payment was written down in it (`sweepClosed` in `papers.ts`).
 - Not built: notice of a breach, and deleting a registered agreement in the app. Both are by hand.
@@ -98,6 +130,7 @@ There is no new rent law for all of India. The "Rent Agreement Act 2025" in many
 ## Not verified
 
 - No agreement from this draft has been registered or stamped yet, in any state.
+- No police form has been filled in from this sheet yet, and no partner broker has used it.
 - Maharashtra: the text of Article 36A on stamp duty (only the sources above), and which fields the state's form asks for.
 - Goa: from which day the 5 days for Form I run.
 - Karnataka: the ₹3,500 is a limit on the "standard rent" and holds for the larger cities (₹2,000 elsewhere). The draft uses the higher number.

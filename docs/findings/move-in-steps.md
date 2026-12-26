@@ -11,7 +11,7 @@ owner, by hand or through their AI                       owner changes it, web o
 
 | Step | Who | What happens |
 | --- | --- | --- |
-| Write | Owner | My homes > Move-in steps. Six suggestions to start from, or any step of their own, up to 20. Each says who does it, by when (days from the first day), how, and holds a link if there is one |
+| Write | Owner | My homes > Move-in steps. Five suggestions to start from, or any step of their own, up to 20. Each says who does it, by when (days from the first day), how, and holds a link if there is one |
 | Or ask an AI | Owner's AI | `set_move_in_steps` ([mcp](../mcp.md)) writes the same list, for the home only |
 | Remind | App | While the agreement is being registered, the owner sees how many steps come next, or that there are none yet |
 | Copy | App | When it is registered, the agreement takes its own copy. Later changes to the home's list do not touch it |
