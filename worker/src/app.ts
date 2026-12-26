@@ -87,7 +87,7 @@ app.post('/auth/logout', (c) => (clearSession(c), c.json({ ok: true })));
 app.get('/auth/dev', async (c) => {
   if (c.env.ENVIRONMENT !== 'development') return c.notFound();
   const email = c.req.query('email') ?? 'dev@example.com';
-  const actor = await upsertUser(c.env, email, 'Dev user');
+  const actor = await upsertUser(c.env, email, c.req.query('name') ?? 'Dev user');
   await setSession(c, c.env, actor.id);
   return c.redirect(safeNext(c.req.query('next')));
 });

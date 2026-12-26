@@ -308,6 +308,18 @@ export function stamp() {
   s.dot([c[0], c[1] - 34], 12);
   return s.svg('stamp');
 }
+/** An agreement, standing: a line for each person, or for each step. The ones that are done carry a signature. */
+export function agreement(lines: number, done: number) {
+  const n = Math.max(1, Math.min(8, lines)), wide = 96, tall = 58 + n * 26;
+  const s = sheet().block(-14, -16, -6, wide + 14, 34, 0, { r: 10, b: 3 }).block(0, 0, 0, wide, 6, tall, { r: 2, b: 1.4 });
+  for (const [i, end] of [52, 82, 70].entries()) s.line([P(13, 6, tall - 15 - i * 10), P(end, 6, tall - 15 - i * 10)]);
+  for (let i = 0; i < n; i++) {
+    const z = tall - 64 - i * 26;
+    s.line([P(13, 6, z), P(wide - 13, 6, z)]);
+    if (i < done) s.line(Array.from({ length: 29 }, (_, k) => P(17 + k * 1.7, 6, z + 8 + Math.sin(k * 0.8) * (8 - k * 0.2))), i === done - 1 ? 'm hi' : 'm');
+  }
+  return s.svg('agreement');
+}
 /** Three framed photos on a ledge: the least a listing needs. */
 export function frames(filled = 3) {
   const s = sheet().block(-10, -8, -6, 178, 52, 0, { r: 10, b: 3 });

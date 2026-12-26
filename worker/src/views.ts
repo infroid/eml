@@ -63,6 +63,7 @@ export function listingPage(l: Public, baseUrl: string, previewStatus?: string, 
     ? D.notice('Private preview', `${edited ? 'This is the changed version of a' : 'This'} listing${edited ? ' that' : ''} is ${PREVIEW_NOTE[previewStatus] ?? previewStatus}. ${previewStatus !== 'published' ? 'Only you and the reviewer can see this page.' : edited ? 'Tenants see the earlier one until we have read it.' : 'Tenants see this same page.'}`, '', D.button('My homes', { href: '/app/', size: 'sm' }))
     : '';
   const phone = l.contact.phone;
+  const ask = canAsk && l.category === 'residential' ? `/app/#/rent/${l.slug}` : undefined;
   const rent = (l.rental as Record<string, any>).expectedRent as number | undefined;
   return page({
     title: `${l.title} · EaseMyLease`,
@@ -70,7 +71,7 @@ export function listingPage(l: Public, baseUrl: string, previewStatus?: string, 
     canonical: `${baseUrl}${url}`,
     image: l.photos[0] ? new URL(l.photos[0].url, baseUrl).href : undefined,
     noindex: !!previewStatus,
-    dock: open && phone && rent != null ? D.callBar(D.monthlyOf(l.rental), phone) : '',
+    dock: open && phone && rent != null ? D.callBar(D.monthlyOf(l.rental), phone, !!ask) : '',
     body: D.homeBody({
       title: l.title,
       lead: [where && `${where}.`, l.summary].filter(Boolean).join(' '),
@@ -87,7 +88,7 @@ export function listingPage(l: Public, baseUrl: string, previewStatus?: string, 
       notice,
       phone, portals: (l.portalLinks as { platform: string; url: string }[]).map((p) => ({ name: D.PORTALS[p.platform] ?? 'another site', url: p.url })),
       open, state: open ? undefined : 'Not live',
-      ask: canAsk && l.category === 'residential' ? `/app/#/rent/${l.slug}` : undefined,
+      ask,
       saveAs: previewStatus ? undefined : { url, slug: l.slug, photo: l.photos[0]?.url ?? null, name: l.title, detail: where, rent: rent ?? null },
     }),
   });

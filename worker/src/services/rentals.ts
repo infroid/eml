@@ -133,7 +133,7 @@ export async function getRental(env: Env, actor: Actor, id: string) {
 /** Every deal this person has a part in, with whose move it is. */
 export async function myRentals(env: Env, actor: Actor) {
   assertInPerson(actor);
-  if (!agreementsOn(env)) return { on: false, results: [] };
+  if (!agreementsOn(env)) return { on: false, owns: false, results: [] };
   const cutoff = new Date(Date.now() - CLOSED_SHOWN_DAYS * 86_400_000).toISOString();
   const { results } = await env.DB.prepare(
     `SELECT r.id, r.status, r.visit_on, r.visit_ok, r.partner_id, r.note, r.updated_at, r.registered_at, l.id AS listing_id, l.title, l.slug, l.owner_id, me.state, me.lead, me.agreed,
@@ -144,8 +144,9 @@ export async function myRentals(env: Env, actor: Actor) {
        AND (r.status != 'closed' OR r.updated_at > ?4)
      ORDER BY r.updated_at DESC LIMIT 100`,
   ).bind(actor.email, actor.id, actor.role, cutoff).all<any>();
+  const owns = await env.DB.prepare("SELECT 1 AS x FROM listings WHERE owner_id = ? AND status != 'archived' LIMIT 1").bind(actor.id).first();
   return {
-    on: true,
+    on: true, owns: !!owns,
     results: results.map((r) => {
       const part = partIn(actor, { ownerId: r.owner_id, partnerId: r.partner_id, status: r.status }, r.state ? { state: r.state } : undefined)!;
       const move = part === 'owner' ? r.status === 'sent' || r.status === 'chosen' || (r.status === 'open' && r.visit_ok == null) || (r.status === 'reading' && (!r.unread || r.asks > 0)) || (r.status === 'filing' && !r.partner_id)
@@ -192,6 +193,8 @@ async function move(env: Env, actor: Actor, r: Row, action: string, set: Set, al
 /** For statements that follow the UPDATE in `move`: true once the deal is in the state it was moved to. */
 const NOW_IN = (status: Status) => `EXISTS (SELECT 1 FROM rentals WHERE id = ?1 AND status = '${status}')`;
 const readAgain = (env: Env, id: string) => env.DB.prepare('UPDATE rental_people SET agreed = NULL WHERE rental_id = ? AND changes() > 0').bind(id);
+/** The same, and what they asked to change is answered by the new version. */
+const askAgain = (env: Env, id: string) => env.DB.prepare('UPDATE rental_people SET agreed = NULL, note = NULL WHERE rental_id = ? AND changes() > 0').bind(id);
 
 function need(c: Ctx, part: Part | Part[], states: Status[]) {
   if (![part].flat().includes(c.part)) throw new HttpError(403, 'not_yours', 'This step belongs to somebody else in the agreement');
@@ -257,7 +260,7 @@ async function startingTerms(env: Env, c: Ctx): Promise<Terms> {
   const old: Terms = last ? await unseal<Stored>(env, last.terms, inTerms(last.id)).catch(() => ({})) : {};
   const state = SITE.cities.find((x) => x.name.toLowerCase() === c.home.city?.toLowerCase())?.state;
   const known = Object.fromEntries(Object.entries({
-    flat, floor: d.unit?.floor, building: c.home.society, areaSqft: d.unit?.carpetAreaSqft ? Math.round(d.unit.carpetAreaSqft) : null, address: d.location?.line, district: c.home.city, state, pincode: d.location?.pincode,
+    flat, floor: d.unit?.floor, building: c.home.society, areaSqft: d.unit?.carpetAreaSqft ? Math.round(d.unit.carpetAreaSqft) : null, address: d.location?.line || [c.home.society, c.home.locality, c.home.city].filter(Boolean).join(', '), district: c.home.city, state, pincode: d.location?.pincode,
   }).filter(([, v]) => v !== undefined && v !== null && v !== ''));
   const draft = {
     months: 11, dueDay: 5, notice: 1, lockIn: 0, maintenanceBy: 'owner', costsBy: 'both', depositBy: 'bank', items: [...(d.unit?.furnishingItems ?? []), ...(d.amenities?.unit ?? [])],
@@ -390,13 +393,13 @@ const steps: Record<string, Step> = {
     if (!t.success) throw invalid(t.error.issues);
     const partner = b.partner ? String(b.partner) : null;
     if (partner && !(await partners(env, actor)).some((p) => p.id === partner)) throw new HttpError(400, 'invalid_input', 'This partner is not available any more. Pick another one.');
-    await move(env, actor, c.r, 'terms', { terms: await seal(env, t.data, inTerms(c.r.id)), partner_id: partner }, [readAgain(env, c.r.id)]);
+    await move(env, actor, c.r, 'terms', { terms: await seal(env, t.data, inTerms(c.r.id)), partner_id: partner }, [askAgain(env, c.r.id)]);
   },
   async share(env, actor, c) {
     need(c, 'owner', ['chosen']);
     const gaps = gapsOf(c, await dealNow(env, c, await termsOf(env, c.r)));
     if (!complete(gaps)) throw new HttpError(400, 'incomplete', 'Something is still missing', { gaps });
-    await move(env, actor, c.r, 'share', { status: 'reading', note: null }, [env.DB.prepare('UPDATE rental_people SET agreed = NULL, note = NULL WHERE rental_id = ? AND changes() > 0').bind(c.r.id)]);
+    await move(env, actor, c.r, 'share', { status: 'reading', note: null }, [askAgain(env, c.r.id)]);
   },
   async file(env, actor, c) {
     need(c, 'owner', ['reading']);

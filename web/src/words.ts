@@ -1,0 +1,57 @@
+// How an agreement and its parts are said on the screens (Rentals.tsx, Rental.tsx, Details.tsx, AgreementForm.tsx).
+import { longDate, plural } from '../../design/html';
+
+export const joinWords = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : (words[0] ?? ''));
+
+export const SLOTS: [string, string][] = [['morning', 'Morning, 9 to 12'], ['afternoon', 'Afternoon, 12 to 4'], ['evening', 'Evening, 4 to 8']];
+export const visitWords = (v: { on: string; slot: string }) => `${longDate(v.on)} in the ${v.slot}`;
+export const PAPERS: [string, string][] = [['agreement', 'Registered agreement'], ['index2', 'Index II'], ['police', 'Police verification report'], ['other', 'Another paper']];
+export const STAGES = ['Ask and choose', 'Agree on the draft', 'Register it'];
+export const stageOf = (status: string) => ({ open: 0, sent: 0, chosen: 1, reading: 1, filing: 2, registered: 3 } as Record<string, number>)[status] ?? 0;
+
+export interface RentalLine { id: string; status: string; part: 'owner' | 'tenant' | 'invited' | 'partner'; yourMove: boolean; listingId: string; title: string; first: string; people: number; visitOn: string | null; visitOk: boolean | null }
+/** Where it stands, said to the person who reads it. */
+export function lineOf(r: RentalLine): string {
+  const who = r.people > 1 ? `${r.first} and ${plural(r.people - 1, 'other')}` : r.first;
+  const day = r.visitOn && longDate(r.visitOn);
+  if (r.part === 'invited') return `${r.first} would like to rent this home with you.`;
+  if (r.part === 'partner') return 'Agreed by everybody. It is yours to register.';
+  if (r.status === 'filing') return 'It is being registered.';
+  if (r.status === 'registered') return r.part === 'owner' ? `Registered. Rented by ${who}.` : 'Registered. Your papers are here.';
+  if (r.status === 'closed') return 'This one is over.';
+  if (r.part === 'owner') {
+    if (r.status === 'open') return r.visitOk == null ? `${r.first} would like to visit on ${day}.` : r.visitOk ? `${r.first} visits on ${day}.` : `You said no to a visit by ${r.first} on ${day}.`;
+    if (r.status === 'sent') return `${who} would like to rent it.`;
+    return r.status === 'chosen' ? `You chose ${who}. The draft is yours to write.` : r.yourMove ? `${who} read the draft and answered.` : `${who} ${r.people > 1 ? 'are' : 'is'} reading the draft.`;
+  }
+  if (r.status === 'open') return !day ? 'You have not sent your request yet.' : r.visitOk == null ? `You asked to visit on ${day}.` : r.visitOk ? `You visit on ${day}.` : `The owner cannot do ${day}. Pick another day.`;
+  if (r.status === 'sent') return 'Sent. The owner has not chosen yet.';
+  return r.status === 'chosen' ? 'The owner chose you and is writing the draft.' : r.yourMove ? 'The draft is ready for you to read.' : 'You agreed. The others are still reading.';
+}
+
+/** What an agreement still needs, by the field names the server uses. */
+export const FIELDS: Record<string, string> = {
+  name: 'full name', age: 'age', gender: 'gender', phone: 'mobile number', pan: 'PAN', work: 'work', 'kin.name': 'family member', 'kin.age': 'age of the family member', 'kin.relation': 'relation of the family member',
+  'home.line': 'address', 'home.city': 'city', 'home.district': 'district', 'home.state': 'state', 'home.pincode': 'pin code', 'home.policeStation': 'police station',
+  'now.line': 'previous address', 'now.city': 'previous city', 'now.district': 'previous district', 'now.state': 'previous state', 'now.pincode': 'previous pin code', 'now.policeStation': 'previous police station',
+  'premises.flat': 'flat number', 'premises.building': 'building', 'premises.floor': 'floor', 'premises.areaSqft': 'area', 'premises.address': 'address', 'premises.surveyNumber': 'survey number', 'premises.village': 'village', 'premises.taluka': 'taluka',
+  'premises.district': 'district', 'premises.state': 'state', 'premises.pincode': 'pin code', 'premises.policeStation': 'police station', 'premises.municipal': 'whether it is inside a municipal corporation',
+  start: 'first day', months: 'number of months', rent: 'rent', dueDay: 'day the rent is due', deposit: 'deposit', depositBy: 'way the deposit is paid', maintenanceBy: 'who pays the maintenance', lockIn: 'lock-in', notice: 'notice', costsBy: 'who pays for the registration', place: 'place of signing',
+};
+export const gapWords = (gaps: string[]) => joinWords([...new Set(gaps.map((g) => FIELDS[g] ?? g))]);
+
+const FIX: Record<string, string> = {
+  name: 'The full name.', city: 'The name of the city or village.', district: 'The name of the district.', state: 'The name of the state.', relation: 'Like mother, husband or brother.', work: 'A few words, up to 120 letters.',
+  phone: 'Ten digits, without +91.', pan: 'Five letters, four digits, one letter, like ABCDE1234F.', pincode: 'Six digits.', age: 'A whole number. Tenants and owners are 18 or older.', line: 'House, street and area. At least five letters.',
+  start: 'Pick a day.', moveIn: 'Pick a day.', on: 'Pick a day.', months: 'Between 1 and 60.', dueDay: 'Between 1 and 28, so that every month has it.', lockIn: 'Between 0 and 60 months.', notice: 'Between 0 and 6 months.', floor: 'A whole number. 0 is the ground floor.',
+  rent: 'An amount above zero.', deposit: 'An amount, or 0.', areaSqft: 'An area in square feet.', renewalPercent: 'Between 0 and 50.', number: 'As printed on the agreement.',
+};
+/** The server's list of wrong fields as a line for each field: { 'home.pincode': 'Six digits.' }. */
+export function wrongFields(e: any): Record<string, string> {
+  if (!Array.isArray(e?.detail)) return {};
+  return Object.fromEntries(e.detail.filter((i: any) => i.path?.length).map((i: any) => {
+    const path = i.path.filter((p: unknown) => typeof p === 'string');
+    return [path.join('.'), /Aadhaar/.test(i.message) ? i.message : (FIX[path.at(-1)] ?? 'Check this one. It is too short, too long or empty.')];
+  }));
+}
+export const day = (d?: string | null) => (d ? longDate(d) : null);

@@ -12,13 +12,13 @@ export const Checks = ({ checks, missing }: { checks: { ok: boolean; text: strin
 );
 
 /** Asks for the words the owner will read. Used to send a home back and to take one down. */
-export function NoteDialog({ title, text, label, empty, action, onClose, onSend }: { title: string; text: string; label: string; empty: string; action: string; onClose: () => void; onSend: (note: string) => void }) {
+export function NoteDialog({ title, text, label, empty, optional, action, onClose, onSend }: { title: string; text: string; label: string; empty: string; optional?: boolean; action: string; onClose: () => void; onSend: (note: string) => void }) {
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
   return (
-    <Dialog title={title} onClose={onClose} actions={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => (note.trim() ? onSend(note.trim()) : setTried(true))}>{action}</Button></>}>
+    <Dialog title={title} onClose={onClose} actions={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => (note.trim() || optional ? onSend(note.trim()) : setTried(true))}>{action}</Button></>}>
       <p class="eml-soft">{text}</p>
-      <TextField label={label} multiline maxLength={1000} value={note} onValue={setNote} error={tried && !note.trim() ? empty : undefined} />
+      <TextField label={label} note={optional ? 'Optional' : undefined} multiline maxLength={optional === undefined ? 1000 : 600} value={note} onValue={setNote} error={tried && !optional && !note.trim() ? empty : undefined} />
     </Dialog>
   );
 }

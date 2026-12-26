@@ -267,9 +267,9 @@ ${h.after ? wrap(h.after) : ''}`;
 }
 /** What a tenant pays a month: the rent, and the maintenance when it is charged on top. */
 export const monthlyOf = (r: Terms): number | null => (r.expectedRent == null ? null : r.expectedRent + (r.maintenanceIncluded ? 0 : (r.maintenanceMonthly ?? 0)));
-/** Phones only: the rent and the call button stay in reach. */
-export const callBar = (rent: number | null | undefined, phone: string) =>
-  `<aside class="eml-callbar eml-phone-only" aria-label="Rent and phone"><span><b>${inr(rent)}</b><span class="eml-small eml-soft">a month</span></span>${button('Call the owner', { href: `tel:${phone.replace(/[^\d+]/g, '')}`, variant: 'primary', icon: 'phone' })}</aside>`;
+/** Phones only: the rent and the call button stay in reach. `quiet` when the page has another filled button. */
+export const callBar = (rent: number | null | undefined, phone: string, quiet = false) =>
+  `<aside class="eml-callbar eml-phone-only" aria-label="Rent and phone"><span><b>${inr(rent)}</b><span class="eml-small eml-soft">a month</span></span>${button('Call the owner', { href: `tel:${phone.replace(/[^\d+]/g, '')}`, variant: quiet ? undefined : 'primary', icon: 'phone' })}</aside>`;
 
 // ---------- the page around it ----------
 export interface PageOptions {

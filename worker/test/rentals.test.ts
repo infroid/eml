@@ -295,6 +295,8 @@ describe('choosing and agreeing', () => {
     expect((await see(p.owner, id)).people[1].wants).toBe('Rent by day 7, please');
     expect((await list(p.owner))[0].yourMove).toBe(true);
     await step(p.owner, id, 'terms', { terms: { ...TERMS, dueDay: 7 }, partner: null });
+    expect((await see(p.owner, id)).people[1].wants).toBeNull(); // answered by the new version
+    expect((await list(p.owner))[0].yourMove).toBe(false);
     expect((await step(p.co, id, 'agree', { version: (await see(p.co, id)).version })).json.people[1]).toMatchObject({ agreed: true, wants: null });
   });
 
@@ -365,7 +367,7 @@ describe('switched off', () => {
     expect((await api(null, 'GET', `/l/${p.slug}?a`)).text).toContain(`/app/#/rent/${p.slug}`);
     try {
       E.DATA_KEY = '';
-      expect(await myRentals(E, p.lead.actor as any)).toEqual({ on: false, results: [] });
+      expect(await myRentals(E, p.lead.actor as any)).toEqual({ on: false, owns: false, results: [] });
       await expect(startRental(E, p.lead.actor as any, p.slug)).rejects.toMatchObject({ code: 'not_ready' });
     } finally { E.DATA_KEY = key; }
   });

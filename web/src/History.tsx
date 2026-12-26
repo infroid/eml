@@ -14,7 +14,7 @@ const SAY: Record<string, (l: Line) => string> = {
   submit: () => 'sent {home} for review', approve: () => 'approved {home}', approve_edit: () => 'approved the change to {home}', reject: () => 'sent {home} back', send_back_edit: () => 'sent the change to {home} back',
   'availability:available': () => 'opened {home} again', 'availability:paused': () => 'paused {home}', 'availability:rented': () => 'marked {home} rented', confirm: () => 'said that {home} is still free', archive: () => 'removed {home}',
   take_down: () => 'took {home} down', offline_blocked: () => 'took {home} offline by blocking its owner', block: () => 'blocked {person}', unblock: () => 'unblocked {person}',
-  make_admin: () => 'made {person} an admin', remove_admin: () => 'removed {person} as an admin', admin_restored: () => 'became an admin again, from the site’s settings', auto_pause: () => 'paused {home}, nobody had confirmed it', tick: () => 'ran the daily check',
+  make_admin: () => 'made {person} an admin', remove_admin: () => 'removed {person} as an admin', make_partner: () => 'made {person} a partner broker', remove_partner: () => 'removed {person} as a partner broker', admin_restored: () => 'became an admin again, from the site’s settings', auto_pause: () => 'paused {home}, nobody had confirmed it', tick: () => 'ran the daily check',
 };
 
 function Sentence({ l }: { l: Line }) {
