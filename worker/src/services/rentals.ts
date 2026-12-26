@@ -116,7 +116,7 @@ function differences(h: ListingRow, terms: Terms) {
   return differencesFrom({ rent: h.rent, deposit: rental.securityDeposit, maintenance, building: h.society, address: d.location?.line, areaSqft: d.unit?.carpetAreaSqft, floor: d.unit?.floor, pincode: d.location?.pincode, pets: rental.petsAllowed }, terms);
 }
 
-const homeOf = (h: ListingRow) => ({ id: h.id, slug: h.slug, title: h.title, place: [h.society, h.locality, h.city].filter(Boolean).join(', '), live: h.status === 'published', rent: h.rent, deposit: parse(h.data).rental?.securityDeposit ?? null, availableFrom: parse(h.data).rental?.availableFrom ?? null, months: parse(h.data).rental?.leaseTermMonths ?? null });
+const homeOf = (h: ListingRow) => ({ id: h.id, slug: h.slug, title: h.title, place: [h.society, h.locality, h.city].filter(Boolean).join(', '), live: h.status === 'published', reopens: ['paused', 'rented'].includes(h.status) && !!h.published_at, rent: h.rent, deposit: parse(h.data).rental?.securityDeposit ?? null, availableFrom: parse(h.data).rental?.availableFrom ?? null, months: parse(h.data).rental?.leaseTermMonths ?? null });
 
 /** Every paper, and for the owner and the tenants also the ones that were taken out, with who did it and why. */
 async function papersOf(env: Env, actor: Actor, r: Row, part: Part) {
