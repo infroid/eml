@@ -6,7 +6,7 @@ import { plural } from '../../design/html';
 import { Other, other, todayIn, verb } from './Leaving';
 import { api, shrink } from './api';
 import { Button, Facts, Icon, More, Notice, Table, TextField } from './ui';
-import { day, dayAt, wrongFields } from './words';
+import { day, dayAt } from './words';
 
 type Kind = 'in' | 'out';
 interface Meter { name: string; reading: string }
@@ -35,7 +35,7 @@ export function AddFiles({ id, about, label, pdf, disabled, onDone, onError }: {
   };
   const off = !!at || disabled;
   return (
-    <label class={`eml-btn eml-btn-sm eml-file${off ? ' off' : ''}`}><span role="status">{at}</span>{!at && <><Icon name="plus" size={18} /><span>{label}</span></>}
+    <label class={`eml-btn eml-btn-sm eml-file${off ? ' off' : ''}`}>{at ? <span role="status">{at}</span> : <><Icon name="plus" size={18} /><span>{label}</span></>}
       <input type="file" multiple={!pdf} accept={pdf ? 'image/*,application/pdf' : 'image/*'} disabled={off} onChange={(e) => { const el = e.currentTarget, files = [...(el.files ?? [])]; el.value = ''; if (files.length) void add(files); }} /></label>
   );
 }
@@ -50,8 +50,8 @@ function Photos({ r, kind, open, reload }: { r: any; kind: Kind; open: boolean; 
   if (!open && !all.length) return null;
   return (
     <div class="eml-stack tight">{err && <Notice tone="wrong" title="That did not work">{err}</Notice>}
-      {here.length > 0 && <ul class="eml-proofs">{here.map((p, i) => { const alt = `Photo ${i + 1} of the ${DAY[kind]} day, by ${p.who ?? 'somebody'}`; return (
-        <li key={p.id}><a class="eml-photo" href={`/api/rentals/${r.id}/proofs/${p.id}`} target="_blank" rel="noopener"><img src={`/api/rentals/${r.id}/proofs/${p.id}`} alt={alt} loading="lazy" /></a><span class="eml-hint">{p.who ?? 'Somebody'}, {dayAt(p.at)}</span>
+      {here.length > 0 && <ul class="eml-shots small">{here.map((p, i) => { const alt = `Photo ${i + 1} of the ${DAY[kind]} day, by ${p.who ?? 'somebody'}`; return (
+        <li class="eml-shot" key={p.id}><a class="eml-photo" href={`/api/rentals/${r.id}/proofs/${p.id}`} target="_blank" rel="noopener"><img src={`/api/rentals/${r.id}/proofs/${p.id}`} alt={alt} loading="lazy" /></a><span class="eml-hint">{p.who ?? 'Somebody'}, {dayAt(p.at)}</span>
           {open && p.mine && (sure === p.id ? <Button size="sm" onClick={() => remove(p)}>Yes, delete it</Button> : <Button size="sm" onClick={() => setSure(p.id)}>Delete<span class="eml-sr"> photo {i + 1}</span></Button>)}</li>); })}</ul>}
       {gone > 0 && <p class="eml-hint">{plural(gone, 'photo was', 'photos were')} taken out again by whoever added {gone === 1 ? 'it' : 'them'}.</p>}
       {open && <div class="eml-row wide"><AddFiles id={r.id} about={kind} label="Add photos" disabled={mine >= MAX_PHOTOS} onDone={reload} onError={setErr} /><span class="eml-hint">{mine} of {MAX_PHOTOS} from your side. Every room, every mark, and the meters.</span></div>}</div>

@@ -412,6 +412,7 @@ body { margin: 0; background: var(--paper); color: var(--deep); font: 400 19px/1
 .eml-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
 .eml-drop:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
 .eml-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 24px; }
+.eml-shots.small { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 14px; }
 .eml-shot { position: relative; display: grid; gap: 8px; align-content: start; }
 .eml-shot .eml-photo { aspect-ratio: 4 / 3; }
 .eml-shot.waiting .eml-photo { opacity: .5; }

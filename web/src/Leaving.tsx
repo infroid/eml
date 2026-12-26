@@ -7,7 +7,7 @@ import { NoteDialog } from './Review';
 import { ReadyMail } from './MoveIn';
 import { api } from './api';
 import { Button, Dialog, Facts, More, Notice, NumberField, TextField } from './ui';
-import { day, dayAt, wrongFields } from './words';
+import { day, dayAt } from './words';
 
 type Step = (step: string, body?: unknown, said?: string) => Promise<any>;
 interface Props { r: any; busy: string; step: Step; reload: () => Promise<unknown> }
