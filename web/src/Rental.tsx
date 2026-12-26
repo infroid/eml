@@ -5,8 +5,8 @@ import { inr, plural } from '../../design/html';
 import { endOf } from '../../worker/src/services/draft';
 import { AgreementForm } from './AgreementForm';
 import { Differences, Draft, FilingSheet } from './Draft';
+import { Money } from './Money';
 import { Papers } from './Papers';
-import { Payments } from './Payments';
 import { NoteDialog } from './Review';
 import { api } from './api';
 import { Button, Dialog, DoorsSkeleton, EmptyState, Facts, Figure, Notice, NumberField, SelectField, Steps, Table, TextField, Toast, useToast } from './ui';
@@ -39,7 +39,7 @@ function People({ r, step, busy, edit, title = 'Who is moving in', note }: Pick<
     <section class="eml-stack tight"><h2 class="eml-heading">{title}</h2>{note && <p class="eml-soft">{note}</p>}
       <Table acts caption={title} columns={['Person', 'State', '']} rows={r.people.map((p: any) => ({ key: p.email, cells: [
         <>{p.name ?? p.email}{p.me && ' (you)'}<span class="eml-hint">{[p.name && p.email, p.age && `${p.age} years`, p.work].filter(Boolean).join(', ')}</span>{p.phone && <span class="eml-hint">{phoneLink(p.phone)}</span>}{p.wants && <span class="eml-words">“{p.wants}”</span>}</>,
-        state(p), edit && !p.lead && !p.me && <Button size="sm" disabled={!!busy || (registered && r.people.length === 1)} onClick={() => void step('remove', { email: p.email }, 'Taken off the list.')}>Remove<span class="eml-sr"> {p.name ?? p.email}</span></Button>] }))} />
+        state(p), edit && !p.lead && !p.me && !(registered && p.joined) && <Button size="sm" disabled={!!busy || (registered && r.people.length === 1)} onClick={() => void step('remove', { email: p.email }, 'Taken off the list.')}>Remove<span class="eml-sr"> {p.name ?? p.email}</span></Button>] }))} />
       {edit && r.people.length < 6 && <form class="eml-inline" onSubmit={add} noValidate><TextField label={registered ? 'Add a tenant by email' : 'Add a co-tenant by email'} type="email" autocomplete="off" value={email} onValue={setEmail} hint="The address they use with Google. We do not write to them, so tell them yourself." /><Button type="submit" busy={busy === 'invite'} disabled={!email.trim() || !!busy}>Add</Button></form>}</section>
   );
 }
@@ -119,6 +119,7 @@ function Waiting(p: Part & { ask: (q: Question) => void }) {
         {!me.ready && r.status !== 'filing' && <OwnDetails r={r} ready={false} />}</Head>
       <div class="eml-stack wide">
         {r.ownerPhone && <p>Questions? Call {owner}: {phoneLink(r.ownerPhone)}</p>}
+        <Money {...p} />
         {r.differences?.length > 0 && r.status === 'reading' && <Differences rows={r.differences} />}
         {r.draft && <Draft draft={r.draft} />}
         {reading && !r.draft && <Notice title="The draft waits for details">Somebody’s details are not complete any more. It shows again once they are.</Notice>}
@@ -150,6 +151,7 @@ function Choosing({ ask, others, ...p }: Part & { ask: (q: Question) => void; ot
     <><Head r={r} title={`${lead.name ?? lead.email} would like to rent it`} lead={<><HomeLine r={r} />.{others > 0 && <> <a class="eml-link" href="#/rentals">{plural(others, 'more request')}</a> for this home.</>}</>} />
       <div class="eml-stack wide">
         <Facts rows={[['Move in', day(r.wish.moveIn)], ['For', plural(r.wish.months ?? 0, 'month')], ['People who sign', String(r.people.length)], ['Also living there', r.wish.others?.join('; ')], ['Visit', r.visit?.ok ? `Agreed for ${visitWords(r.visit)}` : 'None through this site']]} />
+        <Money {...p} />
         {r.wish.note && <div><h2 class="eml-subheading">What they wrote</h2><p class="eml-copy eml-words">{r.wish.note}</p></div>}
         <People {...p} edit={false} />
         <Notice title="Meet them before you choose">Talk to them, and see an ID and proof of work. We have not checked any of this.</Notice>
@@ -175,6 +177,7 @@ function Writing({ ask, onChanged, ...p }: Part & { ask: (q: Question) => void; 
         {reading && !edit && <div class="eml-split form"><People {...p} edit={false} title="Who has read it" /><Figure svg={agreement(r.people.length, r.people.length - left.length)} /></div>}
         {reading && !edit && <div class="eml-row">{file}<Button size="lg" disabled={!!busy} onClick={() => setEdit(true)}>Change the terms</Button></div>}
         {reading && edit && <Notice title="A change asks everybody again" action={<Button size="sm" onClick={() => (setEdit(false), setDirty(false))}>Leave it as it is</Button>}>Everybody who agreed reads the new version.</Notice>}
+        <Money {...p} />
         {(!reading || edit) && <AgreementForm key={r.id} r={r} onDirty={setDirty} onChanged={(next) => { onChanged(next); if (reading) setEdit(false); }} onStep={(s, b) => step(s, b, 'Sent. The tenants can read it now.')} />}
         {r.differences.length > 0 && !edit && <Differences rows={r.differences} />}
         {r.draft && !edit && <Draft draft={r.draft} />}
@@ -194,7 +197,7 @@ function Filing({ ask, ...p }: Part & { ask: (q: Question) => void }) {
     : <Button disabled={!!busy} onClick={() => ask({ title: 'Take it back?', text: `${r.partnerName ? `${r.partnerName} no longer sees it. ` : ''}You can change the draft, and the tenants read it again.`, action: 'Take it back', run: () => void step('takeback', {}, 'It is yours again.') })}>Take it back</Button>;
   if (!r.mayFile) return (
     <><Head r={r} title={`${r.partnerName} registers it`} lead={<>For <HomeLine r={r} />. {paper ? `You sign on stamp paper when ${r.partnerName} calls you.` : `You sign on the state’s own website when ${r.partnerName} tells you.`} The papers land here.</>} />
-      <div class="eml-stack wide">{r.papers.length > 0 && <Papers id={r.id} papers={r.papers} mayAdd owner onChange={reload} />}{r.draft && <Draft draft={r.draft} />}<People {...p} edit={false} title="The tenants" /><div>{back}</div></div></>
+      <div class="eml-stack wide">{r.papers.length > 0 && <Papers id={r.id} papers={r.papers} mayAdd owner onChange={reload} />}<Money {...p} />{r.draft && <Draft draft={r.draft} />}<People {...p} edit={false} title="The tenants" /><div>{back}</div></div></>
   );
   return (
     <><Head r={r} title="Register it" lead={<>For <HomeLine r={r} />. Everybody agreed to this version.{partner && ' You see it until it is registered.'}</>} />
@@ -206,6 +209,7 @@ function Filing({ ask, ...p }: Part & { ask: (q: Question) => void }) {
         <form class="eml-stack" onSubmit={done} noValidate><div class="eml-form"><TextField label={r.how.number} value={f.number} onValue={(number) => setF({ ...f, number })} error={tried && !f.number.trim() ? 'As printed on the agreement.' : undefined} /><TextField label={paper ? 'Signed or registered on' : 'Registered on'} type="date" value={f.on} onValue={(on) => setF({ ...f, on })} error={tried && !f.on ? 'Pick a day.' : undefined} /></div>
           {tried && !has && <Notice tone="wrong" title="The agreement is missing">Add the {paper ? 'signed' : 'registered'} agreement as a PDF first.</Notice>}
           <div class="eml-row"><Button type="submit" size="lg" variant="primary" busy={busy === 'done'} disabled={!!busy}>{paper ? 'It is signed' : 'It is registered'}</Button>{back}</div></form>
+        <Money {...p} />
         {r.draft && !paper && <Draft draft={r.draft} />}</div></>
   );
 }
@@ -220,9 +224,9 @@ function Registered(p: Part) {
       <div class="eml-stack wide"><div class="eml-split form"><section class="eml-stack tight"><h2 class="eml-heading">The agreement</h2>
           <Facts rows={[['First day', day(l.start)], ['Last day', day(endOf(l.start, l.months))], ['Months', gone ? `${l.months}, ${gone} of them over` : String(l.months)], ['Rent', `${inr(l.rent)} a month${l.yearlyRise ? `, ${l.yearlyRise}% more after each 12 months` : ''}`], ['Deposit', l.deposit ? inr(l.deposit) : 'None'], ['Number of the agreement', l.registration?.number], ['Signed or registered on', day(l.registration?.on)], [owner ? '' : 'The owner’s number', !owner && r.ownerPhone && phoneLink(r.ownerPhone)]]} /></section>
           <Figure svg={months(l.months, gone)} /></div>
-        <Payments id={r.id} payments={l.payments} deposit={l.deposit} owner={owner} onChange={reload} />
-        <section class="eml-stack tight"><h2 class="eml-heading">Papers</h2><Papers id={r.id} papers={r.papers} mayAdd={owner} owner={owner} onChange={reload} /></section>
-        <People {...p} edit={owner} title={owner ? 'Who can open them' : 'Who lives here'} note={owner ? 'Add only the people who are in the agreement.' : undefined} />
+        <Money {...p} />
+        <section class="eml-stack tight"><h2 class="eml-heading">Papers</h2><Papers id={r.id} papers={r.papers} mayAdd={owner} owner={owner} trace onChange={reload} /></section>
+        <People {...p} edit={owner} title={owner ? 'Who can open them' : 'Who lives here'} note={owner ? 'Add only the people who are in the agreement. Who has said yes keeps the papers and payments.' : undefined} />
         {owner && <p class="eml-soft">For the next agreement on this home, we start from the terms of this one.</p>}</div></>
   );
 }
@@ -266,7 +270,7 @@ export function Rental({ id, others, onMoved }: { id: string; others: (r: R) => 
   };
   if (!r) return <div class="eml-under" aria-busy={!err}>{err ? <EmptyState level="h1" art={door('shut')} title="We could not open this" action={<Button href="#/rentals">See all agreements</Button>}>{err}</EmptyState> : <><h1 class="eml-sr">Agreement</h1><span class="eml-sr" role="status">Loading</span><DoorsSkeleton /></>}</div>;
   const p: Part = { r, busy, step, reload, fail };
-  const body = r.status === 'closed' ? <Head r={r} title="This one is over" lead={<><HomeLine r={r} />. {r.note}</>}><div><Button href={r.part === 'owner' ? '#/rentals' : '/browse'}>{r.part === 'owner' ? 'See all agreements' : 'Look at other homes'}</Button></div></Head>
+  const body = r.status === 'closed' ? <><Head r={r} title="This one is over" lead={<><HomeLine r={r} />. {r.note}</>}><div><Button href={r.part === 'owner' ? '#/rentals' : '/browse'}>{r.part === 'owner' ? 'See all agreements' : 'Look at other homes'}</Button></div></Head>{r.record && <div class="eml-stack wide"><Money {...p} /></div>}</>
     : r.part === 'invited' ? <Invited {...p} />
     : r.status === 'registered' ? <Registered {...p} />
     : r.part === 'partner' || (r.part === 'owner' && r.status === 'filing') ? <Filing {...p} ask={ask} />

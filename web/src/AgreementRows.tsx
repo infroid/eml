@@ -1,9 +1,7 @@
-// The parts of an agreement that come in rows: what was paid of the deposit, who else is on the owner's side, the witnesses.
+// The parts of an agreement that come in rows: who else is on the owner's side, the witnesses.
 import type { ComponentChildren } from 'preact';
-import { inr } from '../../design/html';
 import { AddressFields, GENDERS } from './Details';
-import { Button, Checkbox, Choice, MoneyField, NumberField, SelectField, TextField } from './ui';
-import { PAID_BY } from './words';
+import { Button, Checkbox, Choice, NumberField, TextField } from './ui';
 
 type F = Record<string, any>;
 interface Props { rows: F[]; onRows: (rows: F[]) => void; wrong: F }
@@ -17,18 +15,6 @@ function Rows({ rows, onRows, max, one, add, blank, children }: { rows: F[]; onR
   );
 }
 const fieldsOf = (row: F, put: (part: F) => void, wrong: F, at: string) => (k: string) => ({ value: row[k] ?? '', onValue: (v: string) => put({ [k]: v }), error: wrong[`${at}.${k}`] });
-
-/** What was paid of the deposit before the draft. It goes into the agreement as it was paid, and opens the list of payments later. */
-export const DepositPaid = ({ rows, onRows, wrong, deposit }: Props & { deposit: number }) => {
-  const paid = rows.reduce((n, r) => n + (Number(r.amount) || 0), 0);
-  return (
-    <><Rows rows={rows} onRows={onRows} max={6} one={(_, i) => `Payment ${i + 1}`} add={rows.length ? 'Add another payment' : 'Some of it is paid already'} blank={{ amount: '', on: '', by: 'upi', ref: '' }}>{(row, put, i) => {
-      const f = fieldsOf(row, put, wrong, `depositPaid.${i}`);
-      return <div class="eml-form pair"><MoneyField label="Amount" {...f('amount')} /><TextField label="Paid on" type="date" {...f('on')} /><SelectField label="Paid by" options={PAID_BY} {...f('by')} /><TextField label="Transaction ID" note="Optional" autocomplete="off" {...f('ref')} /></div>;
-    }}</Rows>
-    {rows.length > 0 && <p class="eml-soft">{paid < deposit ? `${inr(paid)} is paid. ${inr(deposit - paid)} is still open.` : paid === deposit ? 'All of it is paid.' : ''}</p>}</>
-  );
-};
 
 /** Joint owners, and the person who signs for the owner. */
 export const OwnersSide = ({ rows, onRows, wrong }: Props) => (

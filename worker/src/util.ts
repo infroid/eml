@@ -2,6 +2,8 @@ export { esc, inr } from '../../design/html';
 
 export const now = () => new Date().toISOString();
 export const uuid = () => crypto.randomUUID();
+/** The day it is in India. */
+export const today = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 
 export function slugify(s: string) {
   return (

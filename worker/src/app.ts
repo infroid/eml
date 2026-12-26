@@ -282,7 +282,11 @@ app.get('/api/rentals/:id/papers/:paperId', async (c) => {
     headers: { 'Content-Type': 'application/pdf', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': `inline; filename="paper.pdf"; filename*=UTF-8''${encodeURIComponent(p.name).replace(/[()]/g, (x) => (x === '(' ? '%28' : '%29'))}` },
   });
 });
-app.delete('/api/rentals/:id/papers/:paperId', async (c) => c.json(await deletePaper(c.env, await actorOr401(c), c.req.param('id'), c.req.param('paperId'))));
+app.delete('/api/rentals/:id/papers/:paperId', async (c) => {
+  const actor = await actorOr401(c);
+  const body = await c.req.json<any>().catch(() => null);
+  return c.json(await deletePaper(c.env, actor, c.req.param('id'), c.req.param('paperId'), body?.why));
+});
 app.post('/api/rentals/:id/:step', async (c) => {
   const actor = await actorOr401(c);
   return c.json(await act(c.env, actor, c.req.param('id'), c.req.param('step'), await bodyObject(c)));
