@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { door, tray } from '../../design/draw';
 import { cap, plural } from '../../design/html';
 import { History } from './History';
+import { MessageStatus } from './Messages';
 import { Checks, NoteDialog, Review } from './Review';
 import { type Me, api } from './api';
 import { changedWords, changesOf, day, when } from './changes';
@@ -30,10 +31,10 @@ function Waiting({ queue }: { queue: any[] }) {
   );
 }
 
-function Overdue({ check }: { check: any }) {
+function Overdue({ check, asked }: { check: any; asked: boolean }) {
   if (!check?.overdue.length) return null;
   return (
-    <section class="eml-section"><h2 class="eml-heading">Are these still free?</h2><p class="eml-soft eml-gap">Their owners have not said so for 30 days. They stay on the site, and nobody is written to. You could ask, or take one down.</p>
+    <section class="eml-section"><h2 class="eml-heading">Are these still free?</h2><p class="eml-soft eml-gap">Their owners have not said so for 30 days. They stay on the site. {asked ? 'We asked each of them once, unless they switched messages off.' : 'Nobody is written to.'} You could ask, or take one down.</p>
       <Table caption="Homes nobody confirmed for 30 days" columns={['Home', 'Last confirmed']} rows={check.overdue.map((h: any) => ({ key: h.id, cells: [<Home slug={h.slug} title={h.title} live>{h.email}</Home>, day(h.since)] }))} /></section>
   );
 }
@@ -120,7 +121,7 @@ export function Admin({ me, id, on }: { me: Me; id?: string; on: boolean }) {
       {problem}
       <div class="eml-intro"><h1 class="eml-title">{!queue ? 'Waiting' : n ? `${plural(n, 'home')} ${n === 1 ? 'waits' : 'wait'} for you` : 'Nothing waits for you'}</h1>{n > 0 && <p class="eml-lead">Oldest first. We looked for phone and flat numbers in the text before you opened this.</p>}</div>
       {queue ? <Waiting queue={queue} /> : !err && <DoorsSkeleton />}
-      <Overdue check={check} />
+      <Overdue check={check} asked={!!me.messages?.email} />
       <div class="eml-section eml-split form"><section>
         <div class="eml-head"><h2 class="eml-heading">All homes</h2><div class="eml-find"><TextField label="Find a home or a person" type="search" value={q} onValue={setQ} /></div></div>
         {homes?.results.length ? <Table acts caption="All homes" columns={['Home', 'State', '']} rows={homes.results.map((h) => ({ key: h.id, cells: [
@@ -132,8 +133,9 @@ export function Admin({ me, id, on }: { me: Me; id?: string; on: boolean }) {
         {people?.results.length ? <Table acts caption="People with an account" columns={['Person', 'Role', '']} rows={people.results.map((u) => ({ key: u.id, cells: [
           <>{u.name || u.email}<span class="eml-hint">{[u.name && u.email, u.homes ? `${plural(u.homes, 'home')}, ${u.live} live` : 'No homes'].filter(Boolean).join(', ')}</span></>, u.blocked ? 'Blocked' : u.role === 'broker' ? 'Partner broker' : cap(u.role), <div class="eml-row end">{personActions(u, me, on, setAsk, send)}</div>] }))} /> : <p class="eml-soft" role="status">{people ? 'Nobody fits these words.' : 'Loading'}</p>}
         {people && next('users', people)}</section>
+      <MessageStatus />
       <History version={version} />
-      {down && <NoteDialog title="Take it down?" text={`${down.title} leaves the site: its page and photos within a minute, search within ten. The owner reads your reason under My homes, fixes it and sends it again. We do not write to them.`} label="Why?" empty="Write a line first. The owner needs to know what to fix." action="Take down"
+      {down && <NoteDialog title="Take it down?" text={`${down.title} leaves the site: its page and photos within a minute, search within ten. The owner reads your reason under My homes, fixes it and sends it again.${me.messages?.email ? '' : ' We do not write to them.'}`} label="Why?" empty="Write a line first. The owner needs to know what to fix." action="Take down"
         onClose={() => setDown(null)} onSend={(reason) => (setDown(null), void send(`/api/admin/listings/${down.id}/take-down`, { reason }, `${down.title} is off the site.`))} />}
       {ask && <Dialog title={ask.title} onClose={() => setAsk(null)} actions={<><Button onClick={() => setAsk(null)}>Cancel</Button><Button variant="primary" onClick={() => (setAsk(null), ask.run())}>{ask.action}</Button></>}><p>{ask.text}</p></Dialog>}
       {said}
